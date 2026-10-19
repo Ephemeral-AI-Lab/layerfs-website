@@ -1,0 +1,190 @@
+---
+// fs-bench: a head-to-head, not a release history. Cloudflare Computer's own frozen
+// twelve-scenario benchmark runs once against pinned Computer and once against LayerFS on
+// the same image, and the page sets the two side by side: totals, one two-sided bar per
+// scenario (LayerFS left, Computer right, each row scaled to its slower side), the two
+// setups, and how each side ran. Computer is named only, in a neutral colour.
+import BenchShell from './BenchShell.astro';
+import Mark from '../Mark.astro';
+import SuiteHeader from './SuiteHeader.astro';
+import { SUITES } from './suites';
+import { latestFsBench, summary, ms } from './fsBench';
+
+const r = latestFsBench();
+const s = summary(r);
+const env = Object.fromEntries(r.env.map((e) => [e.field, e]));
+const SAME = 'same';
+const near = (x: number) => Math.abs(x - 1) < 0.01;
+const lead = (sc: (typeof r.scenarios)[number]) =>
+  near(sc.ratio) ? { side: 'tie', text: 'tie' } : sc.ratio > 1 ? { side: 'layerfs', text: sc.ratio.toFixed(2) + '× faster' } : { side: 'computer', text: (1 / sc.ratio).toFixed(2) + '× faster' };
+const SETUP: [string, string][] = [
+  ['command_route', 'How the script ran'],
+  ['runner_user', 'Runs as'],
+  ['setup', 'Setup'],
+  ['mount', 'Mount'],
+  ['container', 'Container'],
+  ['daemon', 'Filesystem daemon'],
+  ['client', 'Client'],
+  ['store', 'Store'],
+  ['load_1min', 'Host load (1 min)'],
+  ['collector_command_ns', 'Whole collector command'],
+];
+const show = (field: string, v: string) => (field === 'collector_command_ns' && /^\d+$/.test(v) ? (Number(v) / 1e9).toFixed(2) + ' s' : v);
+const SDK = [
+  ['project.init', '"/tmp/fs-bench-source"', 'one README'],
+  ['sandbox.create', '"bench", "fsbench", image', 'the Sandbox container and daemon'],
+  ['branch.fork', '"bench", "main"', 'its own Branch'],
+  ['sandbox.mount', '"bench", "bench"', '/workspaces/1'],
+  ['sandbox.exec', '× 3', 'check, run fs-bench.sh, collect'],
+  ['sandbox.unmount', '…, discard', 'then sandbox.close'],
+];
+---
+<BenchShell title="fs-bench" crumb="fs-bench">
+  <Fragment slot="lede">
+    Cloudflare Computer's own filesystem benchmark: twelve shell scenarios over a mounted FUSE
+    filesystem, from creating 1,000 files to a 100-file <code class="font-mono text-[14px] text-ink-2">git commit</code>.
+    We run its frozen script unchanged against pinned Cloudflare Computer and against LayerFS
+    v{r.version}, on the same image, one after the other.
+  </Fragment>
+
+  <SuiteHeader suite={SUITES['fs-bench']} />
+
+  <!-- Versus: the two sides and their totals -->
+  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Totals</h2>
+  <section aria-label="Totals" class="grid grid-cols-1 border border-line bg-white md:grid-cols-[1fr_auto_1fr]">
+    <div class="flex flex-col gap-2 p-5 sm:p-6">
+      <div class="flex items-center gap-2.5">
+        <Mark size={24} class="flex-none" />
+        <span class="font-mono text-[15px] font-semibold text-blue">LayerFS v{r.version}</span>
+      </div>
+      <p class="m-0 font-mono text-[clamp(34px,5vw,52px)] leading-none font-semibold text-ink tabular-nums">{(s.layerfs / 1e9).toFixed(2)} s</p>
+      <p class="m-0 font-mono text-[12.5px] text-faint">sum of the 12 scenarios · faster in {s.wins} of {s.total}</p>
+    </div>
+    <div class="flex items-center justify-center border-y border-line px-6 py-3 md:border-x md:border-y-0">
+      <div class="text-center">
+        <p class="m-0 font-mono text-[clamp(26px,3.4vw,38px)] leading-none font-semibold text-blue">{s.ratio.toFixed(2)}×</p>
+        <p class="m-0 mt-1.5 font-mono text-[11px] tracking-[0.08em] text-faint uppercase">less total time</p>
+      </div>
+    </div>
+    <div class="flex flex-col gap-2 p-5 sm:p-6 md:items-end md:text-right">
+      <span class="font-mono text-[15px] font-semibold text-ink-2">Cloudflare Computer</span>
+      <p class="m-0 font-mono text-[clamp(34px,5vw,52px)] leading-none font-semibold text-ghost tabular-nums">{(s.computer / 1e9).toFixed(2)} s</p>
+      <p class="m-0 font-mono text-[12.5px] text-faint">computerd at <code>de87919a4</code> · faster in {s.total - s.wins} of {s.total}</p>
+    </div>
+  </section>
+  <p class="m-0 mt-2 font-mono text-[12px] text-ghost">One sample per side, pair {r.pair}, LayerFS at main {r.commit}. The sum is a convenience total, not an agent-turn duration.</p>
+
+  <!-- Head to head: one two-sided bar per scenario -->
+  <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Scenario by scenario</h2>
+  <p class="m-0 mb-4 text-[14px] text-muted">LayerFS grows left, Computer grows right; each row is scaled to its slower side, so the shorter bar is the faster one.</p>
+  <div class="border border-line bg-white">
+    <div class="hidden grid-cols-[1fr_minmax(170px,230px)_1fr] border-b border-line px-4 py-2 font-mono text-[11.5px] sm:grid">
+      <span class="text-right text-blue">LayerFS</span>
+      <span></span>
+      <span class="text-ink-2">Cloudflare Computer</span>
+    </div>
+    <ol class="m-0 list-none p-0">
+      {r.scenarios.map((sc) => {
+        const max = Math.max(sc.layerfs, sc.computer);
+        const l = lead(sc);
+        return (
+          <li class="grid grid-cols-2 items-center gap-x-3 gap-y-1.5 border-b border-line-2 px-4 py-3 last:border-0 sm:grid-cols-[1fr_minmax(170px,230px)_1fr] sm:py-2.5">
+            <div class="col-span-2 flex flex-col items-start gap-0.5 sm:order-2 sm:col-span-1 sm:items-center sm:text-center">
+              <span class="font-mono text-[13px] font-medium text-ink">{sc.scenario}</span>
+              <span class={`font-mono text-[11px] ${l.side === 'layerfs' ? 'text-blue' : l.side === 'computer' ? 'text-ink-2' : 'text-faint'}`}>
+                {l.side === 'layerfs' ? '◀ ' : ''}{l.side === 'tie' ? `tie (${ms(Math.abs(sc.computer - sc.layerfs))} apart)` : l.text}{l.side === 'computer' ? ' ▶' : ''}
+                {sc.warm && <span class="ml-1 text-ghost" title="The scenario reads or rewrites data it has just written: warm-state behaviour, not a cold read">· warm</span>}
+              </span>
+            </div>
+            <div class="flex items-center justify-end gap-2 sm:order-1">
+              <span class={`w-[62px] flex-none text-right font-mono text-[12px] whitespace-nowrap tabular-nums ${l.side === 'layerfs' ? 'font-semibold text-blue' : 'text-muted'}`}>{ms(sc.layerfs)}</span>
+              <span class="relative h-3.5 w-full max-w-[360px] bg-[#F4F2EC]">
+                <span class="absolute top-0 right-0 h-full bg-blue" style={{ width: (sc.layerfs / max) * 100 + '%', opacity: l.side === 'layerfs' ? 1 : 0.55 }} />
+              </span>
+            </div>
+            <div class="flex items-center gap-2 sm:order-3">
+              <span class="relative h-3.5 w-full max-w-[360px] bg-[#F4F2EC]">
+                <span class="absolute top-0 left-0 h-full bg-[#8A8780]" style={{ width: (sc.computer / max) * 100 + '%', opacity: l.side === 'computer' ? 1 : 0.55 }} />
+              </span>
+              <span class={`w-[62px] flex-none font-mono text-[12px] whitespace-nowrap tabular-nums ${l.side === 'computer' ? 'font-semibold text-ink' : 'text-muted'}`}>{ms(sc.computer)}</span>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  </div>
+
+  <!-- The two setups side by side -->
+  <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Same workload, two systems</h2>
+  <p class="m-0 mb-4 text-[14px] text-muted">
+    Shared by both: {env.workload?.computer} · image <code class="font-mono text-[13px]">{env.image?.computer.split(' ')[0].slice(0, 19)}…</code> ({env.image?.computer.replace(/^\S+\s*/, '').replace(/^\(|\)$/g, '')}) · {env.host?.computer}.
+  </p>
+  <div class="scrollbars overflow-x-auto border border-line bg-white">
+    <table class="w-full min-w-[720px] border-collapse text-[13.5px]">
+      <thead>
+        <tr class="border-b border-line text-left font-mono text-[11.5px]">
+          <th scope="col" class="w-[18%] px-4 py-2 font-medium text-faint"></th>
+          <th scope="col" class="w-[41%] px-4 py-2 font-medium text-blue">LayerFS v{r.version}</th>
+          <th scope="col" class="w-[41%] px-4 py-2 font-medium text-ink-2">Cloudflare Computer</th>
+        </tr>
+      </thead>
+      <tbody>
+        {SETUP.filter(([f]) => env[f]).map(([f, label]) => (
+          <tr class="border-b border-line-2 align-top last:border-0">
+            <th scope="row" class="px-4 py-2.5 text-left font-mono text-[12px] font-medium text-faint">{label}</th>
+            <td class="px-4 py-2.5 leading-snug text-ink-2">{env[f].layerfs === SAME ? <span class="text-ghost">same</span> : show(f, env[f].layerfs)}</td>
+            <td class="px-4 py-2.5 leading-snug text-muted">{env[f].computer === '-' ? <span class="text-ghost">—</span> : show(f, env[f].computer)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- How each side ran -->
+  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">How each side ran</h2>
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div class="border border-line bg-white p-5">
+      <h3 class="m-0 flex items-center gap-2 font-mono text-[14px] font-semibold text-blue"><Mark size={20} />LayerFS, only through the JS SDK</h3>
+      <p class="m-0 mt-2 text-[14px] leading-relaxed text-muted">As an agent would: every step is a public <code class="font-mono text-[13px]">@layerfs/sdk</code> call, and the script runs through <code class="font-mono text-[13px]">sandbox.exec</code> as the Sandbox's user (501).</p>
+      <ol class="m-0 mt-3 list-none p-0 font-mono text-[12.5px]">
+        {SDK.map(([call, args, what]) => (
+          <li class="grid grid-cols-[minmax(0,auto)_1fr] gap-x-3 border-t border-line-2 py-1.5">
+            <span class="text-ink">{call}<span class="text-faint">({args})</span></span>
+            <span class="text-right text-ghost">{what}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+    <div class="border border-line bg-white p-5">
+      <h3 class="m-0 font-mono text-[14px] font-semibold text-ink-2">Cloudflare Computer, as its benchmark expects</h3>
+      <p class="m-0 mt-2 text-[14px] leading-relaxed text-muted">
+        <code class="font-mono text-[13px]">computerd</code> from the pinned commit's source CLI with its FUSE backend, mounted at
+        <code class="font-mono text-[13px]">/workspace</code> in a privileged container. The script runs through
+        <code class="font-mono text-[13px]">docker exec</code> as root, the owner of that mount.
+      </p>
+      <p class="m-0 mt-3 text-[14px] leading-relaxed text-muted">
+        Both sides run the same bytes of <code class="font-mono text-[13px]">fs-bench.sh</code> (hash-checked before each run), with one
+        sample, no warm-up and a fixed order. Each scenario is timed inside the script, so how it was launched is outside every timer.
+      </p>
+    </div>
+  </div>
+
+  <!-- Read with care -->
+  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Read with care</h2>
+  <ul class="m-0 grid list-none grid-cols-1 gap-px border border-line bg-line p-0 sm:grid-cols-2">
+    {[
+      ['One sample each', 'On this host, single rows have moved by up to about 2× between runs. Close rows such as read 64 MiB are a tie, not a win.'],
+      ['Each as deployed', 'Computer runs privileged with a larger max_read and auto_cache; LayerFS runs in a narrower Sandbox with writeback off. Kernel settings are not equalised.'],
+      ['Warm rows', 'pure read, pure copy and overwrite read or rewrite what the scenario just wrote: warm-state behaviour, not cold reads.'],
+      ['Not the whole call', 'Setup, mount, Commit and unmount are outside the timers. This is Docker Desktop on an arm64 Mac, not a native Linux host.'],
+    ].map(([h, t]) => (
+      <li class="bg-white p-4">
+        <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">{h}</h3>
+        <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">{t}</p>
+      </li>
+    ))}
+  </ul>
+  <p class="m-0 mt-4 font-mono text-[12px] text-faint">
+    Data: <code>benchmark/data/fs-bench/v{r.version}/</code> in the LayerFS repository (results, environment, raw receipts and the campaign record).
+  </p>
+</BenchShell>

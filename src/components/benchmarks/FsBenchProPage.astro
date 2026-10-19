@@ -5,6 +5,8 @@
 // draws a line between incomparable numbers.
 import BenchShell from './BenchShell.astro';
 import Chip from './Chip.astro';
+import SuiteHeader from './SuiteHeader.astro';
+import { SUITES } from './suites';
 import { RELEASES, FAMILIES, families, tally } from './fsBenchPro';
 
 const measured = RELEASES.filter((r) => r.measured);
@@ -32,7 +34,9 @@ const slug = (f: string) => f.replaceAll('_', '-');
     issue #332.
   </Fragment>
 
-  <dl class="m-0 grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-4">
+  <SuiteHeader suite={SUITES['fs-bench-pro']} />
+
+  <dl class="m-0 mt-6 grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-4">
     {[
       ['Releases measured', String(measured.length)],
       ['Families measured', String(fams.length)],

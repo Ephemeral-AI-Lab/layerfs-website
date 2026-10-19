@@ -1,13 +1,20 @@
 ---
-// The benchmarks index: one card per suite. fs-bench-pro is drawn from its release CSVs;
+// The benchmarks index: one card per suite. fs-bench (LayerFS against Cloudflare Computer)
+// and fs-bench-pro are drawn from their release CSVs;
 // the other suites have not run and their cards say so (mock data). Each card opens the
 // suite's own page, shaped for what that suite measures.
 import BenchShell from './BenchShell.astro';
 import Chip from './Chip.astro';
 import { RELEASES, families, latest, tally } from './fsBenchPro';
 import { MOCK_SUITES } from './mock';
+import SuiteHeader from './SuiteHeader.astro';
+import { SUITES } from './suites';
+import { latestFsBench, summary as fsSummary } from './fsBench';
 
 const last = latest();
+// fs-bench is a head-to-head against Cloudflare Computer, so its card shows both sides.
+const fb = latestFsBench();
+const fbs = fsSummary(fb);
 const measured = RELEASES.filter((r) => r.measured);
 // Each release as a small stacked bar of its results; unmeasured ones are outlined.
 const COLOR: Record<string, string> = { PASS: '#3E9B74', EXCEPTION: '#D9A441', WARN: '#E7B95A', MISS: '#E07A5A', FAIL: '#C2452A', REUSED: '#C9C3B8', 'N/A': '#DDD8CE' };
@@ -26,14 +33,36 @@ const rules = [
 
   <h2 class="m-0 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Suites</h2>
   <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-    <a href="/benchmarks/fs-bench-pro/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <div class="flex items-start justify-between gap-3">
+    <a href="/benchmarks/fs-bench/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <SuiteHeader suite={SUITES['fs-bench']} compact />
+      <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-3 border-y border-line-2 py-3">
         <div>
-          <h3 class="m-0 font-mono text-[17px] font-semibold text-ink">fs-bench-pro</h3>
-          <p class="m-0 mt-1 text-[14.5px] leading-snug text-muted">Agent filesystem workflows on a real Store: Branches, edits, dedup, history and mixed load. Results so far ran on the retired v0.1.6 reference.</p>
+          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{fb.version}</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{(fbs.layerfs / 1e9).toFixed(2)} s</p>
         </div>
-        <img src="/agents/crab.png" alt="" class="h-9 w-auto flex-none [image-rendering:pixelated]" />
+        <p class="m-0 pb-1 font-mono text-[15px] font-semibold text-blue">{fbs.ratio.toFixed(2)}×</p>
+        <div class="text-right">
+          <p class="m-0 font-mono text-[11px] text-ink-2">Computer</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ghost tabular-nums">{(fbs.computer / 1e9).toFixed(2)} s</p>
+        </div>
       </div>
+      <div aria-label="Each scenario, LayerFS left and Computer right" class="flex flex-col gap-[3px]">
+        {fb.scenarios.map((sc) => {
+          const max = Math.max(sc.layerfs, sc.computer);
+          return (
+            <div class="grid grid-cols-2 gap-1" title={`${sc.scenario}: LayerFS ${(sc.layerfs / 1e6).toFixed(1)} ms, Computer ${(sc.computer / 1e6).toFixed(1)} ms`}>
+              <span class="flex h-1.5 justify-end bg-[#F4F2EC]"><span class="h-full bg-blue" style={{ width: (sc.layerfs / max) * 100 + '%' }} /></span>
+              <span class="flex h-1.5 bg-[#F4F2EC]"><span class="h-full bg-[#8A8780]" style={{ width: (sc.computer / max) * 100 + '%' }} /></span>
+            </div>
+          );
+        })}
+      </div>
+      <p class="m-0 font-mono text-[12.5px] text-ink-2">LayerFS faster in {fbs.wins} of {fbs.total} scenarios · one sample each</p>
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the comparison <span aria-hidden="true">→</span></p>
+    </a>
+
+    <a href="/benchmarks/fs-bench-pro/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <SuiteHeader suite={SUITES['fs-bench-pro']} compact />
       <div class="flex flex-wrap gap-1">
         {families().slice(0, 7).map((f) => <span class="border border-line-2 px-1.5 font-mono text-[11px] text-faint">{f.replaceAll('_', ' ')}</span>)}
         <span class="px-1 font-mono text-[11px] text-ghost">+{families().length - 7} more</span>

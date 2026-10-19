@@ -25,6 +25,7 @@ src/
     docs/integrations/         /docs/integrations/ and /docs/integrations/dsh/
     architecture/index.astro   /architecture/
     benchmarks/index.astro     /benchmarks/
+    benchmarks/fs-bench/       /benchmarks/fs-bench/ (LayerFS against Cloudflare Computer)
     benchmarks/fs-bench-pro/   /benchmarks/fs-bench-pro/
     benchmarks/mount-bootstrap/ /benchmarks/mount-bootstrap/ (mock data)
     benchmarks/store-growth/   /benchmarks/store-growth/ (mock data)
@@ -92,7 +93,13 @@ src/
     architecture/ArchitecturePage.astro  how LayerFS works (placeholder)
     benchmarks/
       BenchmarksPage.astro     /benchmarks/: one card per suite, and how every suite is measured
+      fsBench.ts               reads each release's fs-bench CSVs (results, environment) into one pair
+      FsBenchPage.astro        LayerFS vs Cloudflare Computer: totals, a two-sided bar per scenario,
+                               the two setups side by side, how each side ran, limits
       BenchShell.astro         header, breadcrumb, title, lede; the mock-data banner on unrun suites
+      SuiteHeader.astro        the header every measured suite shares on its card and its page: the
+                               LayerFS versions it has results for and the environment each ran in
+      suites.ts                that header's data per suite: versions and their recorded run environment
       Chip.astro               one result as recorded (PASS, EXCEPTION, WARN, MISS, FAIL, REUSED, N/A)
       fsBenchPro.ts            reads each release's fs-bench-pro CSVs into one row shape
       FsBenchProPage.astro     releases, families by release, every case on a log axis
@@ -106,6 +113,7 @@ src/
     demo/Trace.jsx             history: Branch tree × time, one dot per Commit
   styles/global.css            Tailwind import, theme tokens, keyframes
 data/
+  fs-bench/v<version>/         each release's fs-bench CSVs, as in the LayerFS repo's benchmark/data/fs-bench
   fs-bench-pro/v<version>/     each release's benchmark CSVs, as in the LayerFS repo's benchmark/data/fs-bench-pro
 public/
   agents/*.png                 the 14 pixel agents
@@ -214,7 +222,11 @@ folder and a route; they show a placeholder until designed.
 ## Benchmarks
 
 `/benchmarks/` shows one card per suite, and each suite has its own page, laid out for what it
-measures. fs-bench-pro is the only suite with results: its page is built from the v0.1.4,
+measures. fs-bench is a head-to-head with Cloudflare Computer, not a release history: its page is
+built from `data/fs-bench/v<version>/benchmark-performance.csv` and `environment.csv`, the same files as
+`benchmark/data/fs-bench/` in the LayerFS repository (v1.0.0: pair `20261019T195401Z`, one sample per side),
+and shows the two systems side by side rather than releases. To add a release, copy its two CSVs and add it
+to `FS_BENCH` in `fsBench.ts`. fs-bench-pro's page is built from the v0.1.4,
 v0.1.5 and v0.1.6 CSVs in `data/fs-bench-pro/v<version>/`, the same files as `benchmark/data/fs-bench-pro/`
 in the LayerFS repository (themselves copies of `release-notes/<version>/`). Each release ran its own campaign over its
 own subset of the registered families and timed cases differently (per-case timers through
