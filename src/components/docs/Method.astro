@@ -1,0 +1,21 @@
+---
+// One SDK call in the reference: its heading (an anchor named after the call), the
+// positional signature, what it returns and the refusals worth handling, then its notes and
+// its examples (examples.ts), zero to three per call: a script and its output.
+import { callAnchor } from './sdk-calls';
+import Example from './Example.astro';
+import { opExamples } from './examples';
+
+const { name, sig, returns, refuses } = Astro.props as { name: string; sig: string; returns: string; refuses?: string };
+const [family, method] = name.split('.');
+const id = callAnchor(family, method);
+const examples = opExamples[name] ?? [];
+---
+<section>
+  <h3 id={id}><code>{name}</code></h3>
+  <p class="sig">{sig}</p>
+  <p class="returns"><span>Returns</span><Fragment set:html={returns} /></p>
+  {refuses && <p class="returns"><span>Refuses</span><Fragment set:html={refuses} /></p>}
+  <slot />
+  {examples.map((example) => <Example example={example} />)}
+</section>

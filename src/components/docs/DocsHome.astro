@@ -1,0 +1,127 @@
+---
+// The docs home, laid out like a site's front page and centred top to bottom: a headline,
+// the three steps of setting up, the install prompt, then the six docs sections in
+// reading order, numbered 01 to 06; the Integrations card lists every integration. From 1280px wide and 700px tall the header and the page
+// share exactly one screen: the prompt scrolls inside a bounded box and the sections sit in
+// one row. Smaller, the page scrolls.
+import Header from '../Header.astro';
+import CopyPrompt from './CopyPrompt.astro';
+import IdeaIcon from './IdeaIcon.astro';
+import { prompt } from './install-prompt';
+import { entry, sections } from './nav';
+import { ideas } from '../main/page3/ideas';
+import Lockup from '../Lockup.astro';
+import { integrations, STATUS } from './integrations';
+
+const steps = ['Copy the prompt', 'Paste it into your agent', 'It works on its own Branch'];
+
+// The 14 pixel agents, seven a side beside the headline and the prompt. Each stands a set
+// distance out from the prompt's edge (GAP plus its own step), so they keep clear of the
+// text without drifting off to the screen's edges: [image, step in px, top in %, height in px].
+const GAP = 44; // px between the prompt's edge (410px from centre) and the nearest agent
+const left = [
+  ['crab', 70, 2, 40], ['jelly', 8, 13, 50], ['shroom', 58, 31, 44], ['frog', 0, 44, 34],
+  ['ghost', 78, 60, 50], ['flame', 14, 73, 46], ['bot', 52, 89, 48],
+] as const;
+const right = [
+  ['sprout', 62, 3, 46], ['axolotl', 6, 15, 34], ['bat', 66, 30, 30], ['snail', 0, 45, 34],
+  ['penguin', 74, 59, 50], ['cactus', 10, 73, 50], ['cloud', 50, 88, 40],
+] as const;
+---
+<div class="flex flex-col xl:h-dvh xl:min-h-[700px]">
+  <Header />
+  <div class="mx-auto flex w-full max-w-[1240px] flex-col items-center gap-10 px-4 py-12 text-center sm:px-8 xl:min-h-0 xl:flex-1 xl:[justify-content:safe_center] xl:gap-[clamp(12px,2.4vh,36px)] xl:pt-[clamp(8px,1.6vh,28px)] xl:pb-[clamp(24px,5vh,56px)]">
+    <div class="relative flex w-full flex-none flex-col items-center gap-10 xl:gap-[clamp(10px,2vh,30px)]">
+    {/* the agents, drifting beside the headline and the prompt */}
+    {[{ side: 'left', list: left }, { side: 'right', list: right }].map(({ side, list }) =>
+      list.map(([name, x, y, h], k) => (
+        <span
+          class="agent-float pointer-events-none absolute hidden flex-col items-center xl:flex"
+          style={{ [side === 'left' ? 'right' : 'left']: `calc(50% + ${410 + GAP + x}px)`, top: y + '%', animationDelay: -(k * 0.53 + (side === 'right' ? 0.27 : 0)) + 's' }}
+          aria-hidden="true"
+        >
+          <img src={`/agents/${name}.png`} alt="" style={{ height: h + 'px' }} class="w-auto [image-rendering:pixelated]" />
+          <span class="agent-shadow mt-0.5 h-1.5 w-8 rounded-[50%] bg-[#1E2533]/10" />
+        </span>
+      )),
+    )}
+
+    {/* 1. the headline */}
+    <section aria-labelledby="docs-title" class="flex max-w-[720px] flex-none flex-col items-center gap-[clamp(8px,1.4vh,14px)]">
+      <p class="m-0 font-mono text-[12.5px] tracking-[0.14em] text-blue uppercase">LayerFS docs</p>
+      <h1 id="docs-title" class="m-0 text-[clamp(32px,min(5vw,5.8vh),58px)] leading-[1.05] font-semibold tracking-tight">Start with one paste.</h1>
+      <p class="m-0 max-w-[60ch] text-[clamp(16px,2.2vh,18.5px)] leading-[1.55] text-muted">
+        Setting LayerFS up is a prompt for your coding agent. It reads the setup guide, builds what it needs and
+        works on a Branch of its own, where every tool call is a Commit.
+      </p>
+    </section>
+
+    {/* 2. setting up: three steps, then the prompt in a bounded, scrolling box */}
+    <section aria-labelledby="docs-setup" class="flex w-full max-w-[820px] flex-none flex-col items-center gap-[clamp(10px,1.8vh,18px)]">
+      <h2 id="docs-setup" class="sr-only">Set up LayerFS</h2>
+      <ol class="m-0 flex list-none flex-col items-start gap-x-3 gap-y-2 p-0 font-mono text-[13px] text-ink-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
+        {steps.map((s, k) => (
+          <li class="flex items-center gap-2.5">
+            <span class="flex h-6 w-6 items-center justify-center bg-blue text-[12px] font-medium text-white">{k + 1}</span>
+            {s}
+            {k < steps.length - 1 && <span class="hidden text-ghost sm:inline" aria-hidden="true">→</span>}
+          </li>
+        ))}
+      </ol>
+      <div class="w-full text-left [&>.copy-prompt]:my-0">
+        <CopyPrompt prompt={prompt} bodyClass="h-[180px] xl:h-[clamp(76px,12vh,190px)]" />
+      </div>
+      <p class="m-0 font-mono text-[12.5px] text-ghost">
+        Needs a Linux host, Docker Engine and Node 20+
+      </p>
+    </section>
+    </div>
+
+    {/* 3. the docs, in reading order */}
+    <section aria-labelledby="docs-index" class="flex w-full flex-none flex-col items-center gap-[clamp(10px,1.8vh,18px)]">
+      <h2 id="docs-index" class="m-0 text-[clamp(20px,2.8vh,26px)] font-semibold tracking-tight">
+        Browse the docs <span class="font-normal text-muted">· six sections, in reading order</span>
+      </h2>
+      <ol class="m-0 grid w-full list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        {sections.map((s, k) => {
+          const href = entry(s);
+          const Box = href ? 'a' : 'div';
+          return (
+            <li class="flex">
+              <Box
+                href={href}
+                class={`group flex w-full flex-col items-center gap-[clamp(6px,1vh,10px)] border border-line bg-white px-4 py-[clamp(12px,2vh,18px)] text-ink no-underline shadow-[0_1px_0_#E2DED6] transition-colors ${href ? 'hover:border-blue' : ''}`}
+              >
+                <span class="font-mono text-[11.5px] tracking-[0.1em] text-ghost">{String(k + 1).padStart(2, '0')}</span>
+                <span class="flex items-center gap-2">
+                  <svg width="16" height="16" viewBox="0 0 12 12" aria-hidden="true" class="flex-none">
+                    <path d="M1 2H4.5L5.5 3H10V5H1Z" fill="#2F5BB5" opacity="0.55" />
+                    <path d="M2.2 5.2H11.5L10 10.5H0.7Z" fill="#2F5BB5" />
+                  </svg>
+                  <span class="text-[17px] leading-tight font-semibold">{s.section}</span>
+                </span>
+                <span class="text-[13.5px] leading-[1.45] text-muted">{s.blurb}</span>
+                {k === 0 && (
+                  <span class="grid grid-cols-5 gap-1" aria-hidden="true">{ideas.map((i) => <IdeaIcon idea={i.id} size={16} />)}</span>
+                )}
+                {s.section === 'Integrations' && (
+                  <span class="flex w-full flex-col gap-1">
+                    {integrations.map((i) => (
+                      <span class="flex items-center justify-between gap-2 border-t border-line-2 pt-1 font-mono text-[12px] text-ink-2">
+                        <Lockup integration={i} size={14} class="min-w-0" />
+                        <span class={`flex-none px-1 text-[10.5px] ${STATUS[i.status].tone}`}>{STATUS[i.status].label}</span>
+                      </span>
+                    ))}
+                  </span>
+                )}
+                <span class="mt-auto font-mono text-[12px]">
+                  {href ? <span class="text-blue group-hover:underline">Open →</span> : <span class="text-ghost">Coming soon</span>}
+                </span>
+              </Box>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  </div>
+</div>

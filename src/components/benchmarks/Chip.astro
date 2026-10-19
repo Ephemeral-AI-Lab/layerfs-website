@@ -1,0 +1,23 @@
+---
+// One result as its release recorded it, with an optional count: PASS green, EXCEPTION and
+// WARN amber, MISS and FAIL coral, REUSED and N/A grey (nothing new was measured).
+import type { Result } from './fsBenchPro';
+
+const { result, n, title } = Astro.props as { result: Result | 'MOCK' | 'PENDING' | 'NONE'; n?: number; title?: string };
+const tone: Record<string, string> = {
+  PASS: 'bg-[#E3F2EA] text-green-text',
+  EXCEPTION: 'bg-[#FBF0D9] text-[#8A5A0B]',
+  WARN: 'bg-[#FBF0D9] text-[#8A5A0B]',
+  MISS: 'bg-coral-pale text-coral-text',
+  FAIL: 'bg-coral-pale text-coral-text',
+  REUSED: 'bg-[#F0EEE8] text-faint',
+  'N/A': 'bg-[#F0EEE8] text-faint',
+  MOCK: 'border border-dashed border-[#D9A441] bg-[#FDF6E6] text-[#7A5410]',
+  PENDING: 'bg-blue-pale text-blue',
+  NONE: 'bg-[#F0EEE8] text-faint',
+};
+const label: Record<string, string> = { MOCK: 'mock data', PENDING: 'pending', NONE: 'not measured' };
+---
+<span title={title} class={`inline-flex items-center gap-1 px-1.5 py-px font-mono text-[11px] leading-[18px] whitespace-nowrap ${tone[result]}`}>
+  {n !== undefined && <b class="font-semibold">{n}</b>}{label[result] ?? result}
+</span>

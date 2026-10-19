@@ -1,0 +1,27 @@
+---
+// A docs page header with the site's pixel agents beside it: eyebrow, title and lede on the
+// left, a small cluster of agents drifting on the right (from 768px; hidden narrower).
+// `agents` is [image name, height in px] for up to four agents, drawn in a staggered row.
+const { eyebrow, title, agents = [] } = Astro.props as {
+  eyebrow: string;
+  title: string;
+  agents?: [string, number][];
+};
+// Staggered spots in the 200 x 150 cluster box: [left, top] in px.
+const spots = [[8, 58], [70, 8], [128, 70], [64, 104]];
+---
+<div class="doc-hero md:grid md:grid-cols-[minmax(0,1fr)_200px] md:items-center md:gap-6">
+  <div>
+    <p class="eyebrow">{eyebrow}</p>
+    <h1>{title}</h1>
+    <slot />
+  </div>
+  <div class="relative hidden h-[150px] md:block" aria-hidden="true">
+    {agents.slice(0, 4).map(([name, h], k) => (
+      <span class="agent-float absolute flex flex-col items-center" style={{ left: spots[k][0] + 'px', top: spots[k][1] + 'px', animationDelay: -(k * 0.71) + 's' }}>
+        <img src={`/agents/${name}.png`} alt="" style={{ height: h + 'px' }} class="w-auto [image-rendering:pixelated]" />
+        <span class="agent-shadow mt-0.5 h-1.5 w-8 rounded-[50%] bg-[#1E2533]/10" />
+      </span>
+    ))}
+  </div>
+</div>

@@ -1,0 +1,88 @@
+---
+// Concepts, Commit and Layer: publish overwrites. cart forked from L1; meanwhile search was
+// published as L2. Publishing cart directly makes L3 = cart's tree, so L2's changes leave
+// main. Merging main in first (a new Branch, cart-release) and publishing that keeps both.
+import { C } from './palette';
+
+const L = { L0: 110, L1: 200, L2: 290, L3: 470 };
+const rows = [
+  { oy: 0, ok: false, title: 'Publish directly' },
+  { oy: 150, ok: true, title: 'Merge main in first, then publish' },
+];
+---
+<svg viewBox="0 0 720 300" role="img" aria-labelledby="po-title po-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
+  <title id="po-title">Publishing overwrites main</title>
+  <desc id="po-desc">
+    main has Layers L0, L1 and L2; L2 holds search's published changes. cart forked from L1 and has Commits C1 and C2.
+    Publishing cart directly adds L3 equal to L1 plus cart's changes, so search's changes from L2 are no longer on main.
+    Merging cart with main first, into a new Branch cart-release with merge Commit M, and publishing that gives an L3 that
+    keeps both.
+  </desc>
+  <defs>
+    <marker id="po-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill={C.muted} />
+    </marker>
+  </defs>
+
+  {rows.map(({ oy, ok, title }) => {
+    const main = oy + 78;
+    const cart = oy + 122;
+    return (
+      <g>
+        <rect x="16" y={oy + 22} width="16" height="16" fill={ok ? C.green : C.coral} />
+        <text x="24" y={oy + 34} font-size="11" fill="#fff" text-anchor="middle" font-weight="700">{ok ? '✓' : '!'}</text>
+        <text x="40" y={oy + 34} font-size="12" fill={C.ink} font-weight="600">{title}</text>
+
+        {/* lanes */}
+        <text x="24" y={main + 4} font-size="11" fill={C.blue} font-weight="600">main</text>
+        <text x="24" y={cart + 4} font-size="11" fill={C.ink}>cart</text>
+        <line x1="99" y1={main} x2={L.L3} y2={main} stroke={C.blue} stroke-width="2.4" />
+        <path d={`M${L.L1} ${main + 11} C${L.L1} ${cart - 12} ${L.L1 + 10} ${cart} ${L.L1 + 26} ${cart} L310 ${cart}`} fill="none" stroke={C.ink} stroke-width="1.6" />
+
+        {/* Layers; L2 is search's work */}
+        {(['L0', 'L1', 'L2'] as const).map((l) => (
+          <g>
+            <rect x={L[l] - 11} y={main - 11} width="22" height="22" fill={C.blue} />
+            <text x={L[l]} y={main + 3.5} font-size="9.5" fill="#fff" text-anchor="middle" font-weight="600">{l}</text>
+          </g>
+        ))}
+        <text x={L.L2} y={main - 18} font-size="9.5" fill={C.muted} text-anchor="middle">search's work</text>
+        {!ok && <rect x={L.L2 - 15} y={main - 15} width="30" height="30" fill="none" stroke={C.coral} stroke-width="1.6" stroke-dasharray="4 3" />}
+
+        {/* cart's Commits */}
+        {[['C1', 250], ['C2', 310]].map(([l, x]) => (
+          <g>
+            <circle cx={x} cy={cart} r="11" fill="#fff" stroke={C.ink} stroke-width="1.6" />
+            <text x={x} y={cart + 3.4} font-size="9" fill={C.ink} text-anchor="middle" font-weight="600">{l}</text>
+          </g>
+        ))}
+
+        {ok ? (
+          <g>
+            {/* M merges cart's C2 with main's L2, then is published */}
+            <line x1={L.L2 + 8} y1={main + 8} x2="381" y2={oy + 96} stroke={C.green} stroke-width="1.4" />
+            <line x1="321" y1={cart - 4} x2="380" y2={oy + 104} stroke={C.green} stroke-width="1.4" />
+            <circle cx="392" cy={oy + 100} r="11" fill={C.greenPale} stroke={C.green} stroke-width="1.6" />
+            <text x="392" y={oy + 103.4} font-size="9" fill={C.greenText} text-anchor="middle" font-weight="600">M</text>
+            <text x="352" y={cart + 4} font-size="9.5" fill={C.greenText}>cart-release = merge(cart, main)</text>
+            <path d={`M403 ${oy + 95} C430 ${oy + 88} 446 ${main + 20} ${L.L3 - 8} ${main + 13}`} fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#po-arrow)" />
+          </g>
+        ) : (
+          <g>
+            <path d={`M321 ${cart - 4} C380 ${cart - 10} 430 ${main + 24} ${L.L3 - 8} ${main + 13}`} fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#po-arrow)" />
+            <text x="352" y={cart + 4} font-size="9.5" fill={C.muted}>branch.publish("cart")</text>
+          </g>
+        )}
+
+        {/* the new Layer and what it holds */}
+        <rect x={L.L3 - 11} y={main - 11} width="22" height="22" fill={C.blue} />
+        <text x={L.L3} y={main + 3.5} font-size="9.5" fill="#fff" text-anchor="middle" font-weight="600">L3</text>
+        <text x="496" y={main - 4} font-size="10.5" fill={C.ink}>{ok ? "L3 = search's + cart's" : "L3 = L1 + cart's changes"}</text>
+        <text x="496" y={main + 12} font-size="10.5" fill={ok ? C.greenText : C.coralText}>
+          {ok ? 'both are on main' : "search's L2 changes are gone"}
+        </text>
+        <text x="496" y={main + 28} font-size="10" fill={C.muted}>{ok ? 'test M before you publish' : 'publish lists L2 as overwritten'}</text>
+      </g>
+    );
+  })}
+</svg>

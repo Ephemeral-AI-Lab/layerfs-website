@@ -1,0 +1,64 @@
+---
+// SDK reference, the client: two routes. fs, branch and project calls open the Store in
+// your own process (Linux, Store on a local ext4/xfs/btrfs; elsewhere they fail
+// Unsupported with no fallback). sandbox.* calls go through Docker to the daemon in a
+// Sandbox, which serves Workspaces and opens the same Store directly.
+import { C } from './palette';
+---
+<svg viewBox="0 0 720 262" role="img" aria-labelledby="tr-title tr-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
+  <title id="tr-title">The SDK's two routes</title>
+  <desc id="tr-desc">
+    In your process, fs, branch and project calls open the Store file directly and read, save and publish there; this
+    works on Linux with the Store on a local ext4, xfs or btrfs filesystem, and fails Unsupported anywhere else. sandbox
+    calls go through Docker to the LayerFS daemon in a Sandbox, which mounts Workspaces and opens the same Store directly.
+  </desc>
+  <defs>
+    <marker id="tr-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill={C.muted} />
+    </marker>
+  </defs>
+
+  {/* your process */}
+  <rect x="16" y="56" width="164" height="112" fill={C.ink} />
+  <text x="30" y="80" font-size="12" fill="#fff" font-weight="600">your process</text>
+  <text x="30" y="96" font-size="10" fill="#C9CFDA">@layerfs/sdk</text>
+  <text x="30" y="128" font-size="10" fill="#C9CFDA">new LayerFS("shop",</text>
+  <text x="30" y="142" font-size="10" fill="#C9CFDA">  {'{'} storePath {'}'})</text>
+
+  {/* route 1: in-process */}
+  <line x1="182" y1="82" x2="580" y2="82" stroke={C.muted} stroke-width="1.4" marker-end="url(#tr-arrow)" />
+  <rect x="204" y="62" width="168" height="40" fill="#fff" stroke={C.line} />
+  <text x="216" y="79" font-size="11" fill={C.ink} font-weight="600">fs · branch · project</text>
+  <text x="216" y="94" font-size="9.5" fill={C.muted}>Store calls</text>
+  <text x="392" y="74" font-size="10.5" fill={C.ink}>opened in this process</text>
+  <text x="392" y="100" font-size="9.5" fill={C.muted}>Linux · local ext4/xfs/btrfs</text>
+
+  {/* route 2: through Docker */}
+  <polyline points="98,170 98,214 236,214" fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#tr-arrow)" />
+  <rect x="112" y="186" width="96" height="40" fill="#fff" stroke={C.line} />
+  <text x="124" y="203" font-size="11" fill={C.ink} font-weight="600">sandbox.*</text>
+  <text x="124" y="218" font-size="9.5" fill={C.muted}>via Docker</text>
+  <rect x="240" y="176" width="232" height="72" fill="#fff" stroke={C.ink} stroke-width="1.2" />
+  <rect x="240.6" y="176.6" width="230.8" height="24" fill={C.termHead} />
+  <text x="252" y="193" font-size="10.5" letter-spacing="1" fill={C.ink} font-weight="600">SANDBOX</text>
+  <text x="318" y="193" font-size="10" fill={C.muted}>LayerFS daemon</text>
+  <path d="M254 214h7l2 2h9v13h-18z" fill={C.blue} />
+  <text x="280" y="226" font-size="10.5" fill={C.ink}>/workspaces/1, /2 …</text>
+  <text x="254" y="242" font-size="9.5" fill={C.muted}>mount · exec · commit · unmount</text>
+  <path d="M474 212 C540 212 560 190 600 160" fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#tr-arrow)" />
+  <text x="488" y="234" font-size="10" fill={C.muted}>the daemon opens</text>
+  <text x="488" y="248" font-size="10" fill={C.muted}>the same Store</text>
+
+  {/* the Store */}
+  <path d="M584 56 Q644 42 704 56 V152 Q644 166 584 152 Z" fill={C.bluePale} stroke={C.blue} stroke-width="1.4" />
+  <path d="M584 56 Q644 70 704 56" fill="none" stroke={C.blue} stroke-width="1.4" />
+  <text x="644" y="100" font-size="11.5" fill={C.blue} text-anchor="middle" font-weight="600">Store</text>
+  <text x="644" y="116" font-size="9.5" fill={C.blue} text-anchor="middle">one SQLite file</text>
+  <text x="644" y="130" font-size="9.5" fill={C.blue} text-anchor="middle">shared volume</text>
+
+  {/* anywhere else */}
+  <rect x="204" y="16" width="16" height="16" fill={C.coral} />
+  <text x="212" y="28" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">!</text>
+  <text x="228" y="28" font-size="10.5" fill={C.coralText}>macOS, a network filesystem, another machine: Store calls fail</text>
+  <text x="228" y="42" font-size="10.5" fill={C.coralText}>Unsupported. There is no fallback route.</text>
+</svg>

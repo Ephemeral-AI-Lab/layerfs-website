@@ -1,0 +1,127 @@
+---
+// Docs Platform and limits: where LayerFS runs, how durable its Store is, how concurrent
+// work behaves, the size limits, and what history does not hold. Sources: sdk/js
+// (README, package.json, src) and core/docs/architecture/83 and 84 on main 00226a2290,
+// plus the owner rules in AGENTS.md (Disposable profile only, no retries).
+import { Code } from 'astro:components';
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+import Figure from './diagrams/Figure.astro';
+import WhereItRuns from './diagrams/WhereItRuns.astro';
+
+const toc = [
+  { id: 'platforms', text: 'Supported platforms' },
+  { id: 'durability', text: 'Durability' },
+  { id: 'concurrency', text: 'Concurrency model' },
+  { id: 'limits', text: 'Limits' },
+  { id: 'not-saved', text: "What isn't saved" },
+];
+
+const build = `npm --prefix sdk/js run build:native   # on the Linux host that loads it`;
+---
+<DocsLayout current="/docs/platform/" toc={toc}>
+  <DocHero eyebrow="Platform and limits" title="Platform and limits" agents={[['cactus', 50], ['penguin', 46], ['snail', 34], ['crab', 36]]}>
+    <p class="lede">
+      Where LayerFS runs today, what it promises about your data, how parallel work behaves, and the edges you can hit.
+    </p>
+  </DocHero>
+
+  <section>
+    <h2 id="platforms">Supported platforms</h2>
+    <p>
+      Everything that opens a project's Store must share <b>one Linux kernel</b>, and the Store must sit on a
+      <b>local</b> ext4, xfs or btrfs filesystem. SQLite's locks, and LayerFS's own coordination between writers, only work
+      within one kernel, so LayerFS checks this when it opens the Store and refuses anything else as
+      <code>Unsupported</code>, before any write. There is no fallback route.
+    </p>
+    <Figure caption="Your process and every Sandbox daemon open the same Store on one Linux host. From anywhere else, Store calls fail Unsupported.">
+      <WhereItRuns />
+    </Figure>
+    <div class="table"><table>
+      <thead><tr><th>You need</th><th>Details</th></tr></thead>
+      <tbody>
+        <tr><td>Linux</td><td>For Store calls (<code>fs</code>, <code>branch</code>, <code>project</code>). On a Mac, run your agent's process in a Linux container that mounts the Store's volume.</td></tr>
+        <tr><td>Local filesystem</td><td>ext4, xfs or btrfs for the Store. NFS, virtiofs and bind mounts from macOS are refused.</td></tr>
+        <tr><td>Docker Engine</td><td>Sandboxes are containers. <code>LAYERFS_DOCKER</code> names the socket, <code>/var/run/docker.sock</code> by default.</td></tr>
+        <tr><td>Node 20+</td><td>The SDK is <code>@layerfs/sdk</code> 0.1.7, a private package linked from the LayerFS checkout, not npm.</td></tr>
+        <tr><td>A native addon</td><td>Built for the host that loads it, with the pinned Rust toolchain.</td></tr>
+      </tbody>
+    </table></div>
+    <Code code={build} lang="bash" theme="github-light" />
+    <p>
+      Store formats change between versions, and an older Store is refused rather than migrated: start a fresh project
+      with the new version.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="durability">Durability</h2>
+    <p>
+      The Store runs one profile, <b>Disposable</b>: SQLite in WAL mode with <code>synchronous=OFF</code>. LayerFS never
+      waits for the disk to confirm a write, which keeps every Commit short.
+    </p>
+    <p class="note warn">
+      <b>Durability is not claimed.</b> A crash of LayerFS itself loses nothing it reported as committed, but an
+      operating-system crash or power loss can lose recent history or damage the Store. A durable profile exists in the
+      code but is turned off for now. Keep anything you can't afford to lose somewhere else as well, for example by
+      pushing Git from inside a Workspace.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="concurrency">Concurrency model</h2>
+    <p>
+      One project, one Store file, one writer at a time, with short holds. Agents' tool calls are separated by model
+      thinking time, so two Commits at the same instant are rare; LayerFS keeps them correct rather than racing them.
+      The <a href="/docs/concepts/#project">Store diagram</a> shows the shape.
+    </p>
+    <ul>
+      <li><b>Reads never wait.</b> They read a committed snapshot beside the writer.</li>
+      <li><b>Writes take turns.</b> Heavy work (building and encoding the new tree) runs side by side; only the short step that checks the head, merges and publishes is one at a time. A write waits its turn instead of failing.</li>
+      <li><b>Same Branch, many writers.</b> Each write merges with the head it meets: different paths both land, the same path is refused with <code>Conflict</code>. See <a href="/docs/concepts/#merge">Merge and conflicts</a>.</li>
+      <li><b>Create Sandboxes one at a time.</b> Creates take a lock per project; one that meets another is refused <code>Busy</code> before doing anything. After that, Sandboxes work independently.</li>
+      <li><b>Keep each agent sequential.</b> Give every agent its own Sandbox and let it run its calls one after another. One process can make up to six calls to one Sandbox at once.</li>
+      <li><b>Nothing is retried.</b> Every call is attempted once and answers its exact outcome. On <code>Unknown</code> or <code>Failed</code>, look before you act again.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="limits">Limits</h2>
+    <p>No file, Workspace or Commit has a size cap of its own; disk space and the filesystem are the limits. These are the edges of single calls:</p>
+    <div class="table"><table>
+      <thead><tr><th>What</th><th>Limit</th></tr></thead>
+      <tbody>
+        <tr><td>Project and Sandbox names</td><td>1 to 63 of <code>a-z 0-9 _ - .</code>, starting and ending with a letter or digit</td></tr>
+        <tr><td>Commit and run messages</td><td>4096 bytes of UTF-8</td></tr>
+        <tr><td>One request</td><td>65,519 bytes for paths, edit texts and messages; file bodies are streamed and uncapped</td></tr>
+        <tr><td><code>fs.read</code> window</td><td>2000 lines and 48 KiB per call; huge lines come back as a prefix</td></tr>
+        <tr><td>Pages</td><td>50 items by default, up to 1000</td></tr>
+        <tr><td><code>sandbox.exec</code> output</td><td>the first 1 MiB of stdout and of stderr; redirect more to a file</td></tr>
+        <tr><td><code>sandbox.exec</code> time</td><td>no timeout of its own: wrap long commands, <code>timeout 110 npm test</code></td></tr>
+        <tr><td>Store growth</td><td>history is never deleted; there is no garbage collection yet</td></tr>
+        <tr><td>Restarts</td><td>if a Sandbox's container dies, its Workspaces and their uncommitted changes are gone</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2 id="not-saved">What isn't saved</h2>
+    <p>
+      History is the filesystem: the files, folders, links and modes in a tree. It is not a snapshot of a running
+      machine.
+    </p>
+    <ul>
+      <li><b>Processes, memory and sockets.</b> A dev server or a database running in a Sandbox isn't in any Commit. Forking a Branch gives you its files, not its processes.</li>
+      <li><b>Command output.</b> <code>sandbox.exec</code> returns stdout and stderr to you; they aren't stored. Save what matters to a file in the Workspace, or in your own logs.</li>
+      <li><b>Uncommitted Workspace changes.</b> Nothing is saved until <code>sandbox.commit</code>. Unmounting with <code>discard</code>, or losing the container, drops them.</li>
+      <li><b>Files outside the Workspace.</b> <code>/tmp</code> and read-only volumes mounted into a Sandbox are not part of the tree.</li>
+      <li><b>Runs without changes.</b> A step that changes nothing makes no Commit, and a message on <code>sandbox.exec</code> creates no history.</li>
+      <li><b>Copy times.</b> <code>fs.cp</code> gives copies new timestamps; <code>fs.mv</code> keeps them.</li>
+      <li><b>Daemon logs.</b> <code>sandbox.close</code> deletes the container and its logs; save them first if you trace.</li>
+    </ul>
+    <p class="note">
+      A command's exit doesn't prove everything it started has finished. A Commit saves the Workspace as it stands at
+      that moment, including what background processes have written so far.
+    </p>
+  </section>
+</DocsLayout>

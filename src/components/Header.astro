@@ -1,0 +1,74 @@
+---
+// Site header: the logo, a version pill that opens Releases, four page links and a GitHub
+// button. From 768px the links show inline (short labels until 1024px); below that a menu
+// button opens a sheet with every link.
+import Mark from './Mark.astro';
+import GitHubIcon from './GitHubIcon.astro';
+import { VERSION, RELEASES, GITHUB, pages } from './nav';
+
+// The section this page belongs to, lit in the nav.
+const here = (href: string) => href !== '#' && Astro.url.pathname.startsWith(href);
+---
+<header class="relative z-10 border-b border-rule bg-paper">
+  <div class="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-3.5 sm:px-8">
+    <a href="/" class="flex items-center gap-2.5 text-ink no-underline">
+      <Mark size={30} />
+      <span class="text-xl font-semibold tracking-tight">Layer<span class="text-blue">FS</span></span>
+    </a>
+    <a
+      href={RELEASES}
+      title="Releases"
+      class="border border-[#B9C9E8] px-1.5 py-0.5 font-mono text-[12px] leading-tight text-blue no-underline transition-colors hover:border-blue hover:bg-blue-pale"
+    >
+      {VERSION} <span aria-hidden="true">→</span><span class="sr-only">releases</span>
+    </a>
+
+    <nav aria-label="Main" class="ml-auto hidden items-center gap-x-6 font-mono text-[13px] uppercase tracking-[0.04em] md:flex lg:gap-x-8 lg:text-[15px]">
+      {pages.map((p) => (
+        <a href={p.href} aria-current={here(p.href) ? 'page' : undefined} class={`py-3 no-underline hover:text-blue ${here(p.href) ? 'text-blue' : 'text-ink-2'}`}>
+          {p.short ? (
+            <>
+              <span class="lg:hidden" aria-hidden="true">{p.short}</span>
+              <span class="max-lg:sr-only">{p.label}</span>
+            </>
+          ) : (
+            p.label
+          )}
+        </a>
+      ))}
+    </nav>
+    <a
+      href={GITHUB}
+      aria-label="LayerFS on GitHub"
+      class="hidden h-9 w-9 flex-none items-center justify-center border border-line text-ink-2 no-underline transition-colors hover:border-blue hover:text-blue md:flex"
+    >
+      <GitHubIcon />
+    </a>
+
+    {/* below 768px: one menu button, a sheet with every link */}
+    <details class="group relative ml-auto md:hidden">
+      <summary
+        aria-label="Menu"
+        class="flex h-9 w-9 cursor-pointer list-none items-center justify-center border border-line text-ink-2 [&::-webkit-details-marker]:hidden"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="group-open:hidden">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
+        </svg>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="hidden group-open:block">
+          <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
+        </svg>
+      </summary>
+      <nav aria-label="Main" class="absolute top-full right-0 z-20 mt-2 flex w-60 flex-col border border-line bg-white font-mono text-[14px] uppercase tracking-[0.04em] shadow-[0_12px_32px_rgba(30,37,51,0.12)]">
+        {pages.map((p) => (
+          <a href={p.href} class="border-b border-line-2 px-4 py-3 text-ink-2 no-underline hover:text-blue">{p.label}</a>
+        ))}
+        <a href={RELEASES} class="border-b border-line-2 px-4 py-3 text-ink-2 no-underline hover:text-blue">
+          Releases <span class="text-[12px] normal-case text-blue">{VERSION}</span>
+        </a>
+        <a href={GITHUB} class="flex items-center gap-2 px-4 py-3 text-ink-2 no-underline hover:text-blue">
+          <GitHubIcon size={16} />GitHub
+        </a>
+      </nav>
+    </details>
+  </div>
+</header>

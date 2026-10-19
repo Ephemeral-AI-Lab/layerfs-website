@@ -1,0 +1,80 @@
+---
+// Concepts, Merge and conflicts: two agents commit to cart from the same head C1. When they
+// changed different files both land, the second merging onto the first; when they changed
+// the same file the second is refused with Conflict and nothing is committed.
+import { C } from './palette';
+
+const panels = [
+  { ox: 16, title: 'Different files', ok: true, bFile: 'src/search.js' },
+  { ox: 368, title: 'Same file', ok: false, bFile: 'src/cart.js' },
+];
+const LANE = 206;
+---
+<svg viewBox="0 0 720 300" role="img" aria-labelledby="tw-title tw-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
+  <title id="tw-title">Two writers on one Branch</title>
+  <desc id="tw-desc">
+    Agents A and B both start from cart's head C1. Left: A edits src/cart.js and commits C2 first; B edits src/search.js
+    and its Commit merges onto C2 as C3, so both land. Right: both edit src/cart.js; A commits C2 first and B's Commit is
+    refused with Conflict, so nothing is committed and B's Workspace holds conflict markers.
+  </desc>
+  <defs>
+    <marker id="tw-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill={C.muted} />
+    </marker>
+  </defs>
+
+  {panels.map(({ ox, title, ok, bFile }) => (
+    <g>
+      <rect x={ox} y="16" width="336" height="268" fill={C.term} stroke={C.line} />
+      <rect x={ox + 14} y="28" width="16" height="16" fill={ok ? C.green : C.coral} />
+      <text x={ox + 22} y="40" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">{ok ? '✓' : '!'}</text>
+      <text x={ox + 38} y="40" font-size="12" fill={C.ink} font-weight="600">{title}</text>
+
+      {/* the agents and the file each changed */}
+      {[
+        { x: ox + 120, img: 'frog', name: 'agent A', file: 'src/cart.js', note: '1st' },
+        { x: ox + 250, img: 'bot', name: 'agent B', file: bFile, note: '2nd' },
+      ].map((a) => (
+        <g>
+          <image href={`/agents/${a.img}.png`} x={a.x - 15} y="54" width="30" height="30" style="image-rendering: pixelated" />
+          <text x={a.x} y="98" font-size="10.5" fill={C.ink} text-anchor="middle">{a.name}</text>
+          <rect x={a.x - 52} y="106" width="104" height="20" fill="#fff" stroke={C.line} />
+          <text x={a.x} y="120" font-size="10" fill={C.ink2} text-anchor="middle">✎ {a.file}</text>
+          <text x={a.x + 8} y="160" font-size="9.5" fill={C.muted}>commits {a.note}</text>
+        </g>
+      ))}
+      <line x1={ox + 120} y1="128" x2={ox + 150} y2={LANE - 14} stroke={C.muted} stroke-width="1.4" marker-end="url(#tw-arrow)" />
+      <line x1={ox + 250} y1="128" x2={ox + 260} y2={LANE - 14} stroke={ok ? C.muted : C.coral} stroke-width="1.4" marker-end="url(#tw-arrow)" />
+
+      {/* cart */}
+      <text x={ox + 14} y={LANE + 4} font-size="11" fill={C.ink}>cart</text>
+      <line x1={ox + 52} y1={LANE} x2={ok ? ox + 260 : ox + 150} y2={LANE} stroke={C.ink} stroke-width="1.6" />
+      {[['C1', ox + 62], ['C2', ox + 150]].map(([l, x]) => (
+        <g>
+          <circle cx={x} cy={LANE} r="11" fill="#fff" stroke={C.ink} stroke-width="1.6" />
+          <text x={x} y={LANE + 3.4} font-size="9" fill={C.ink} text-anchor="middle" font-weight="600">{l}</text>
+        </g>
+      ))}
+      {ok ? (
+        <g>
+          <circle cx={ox + 260} cy={LANE} r="11" fill={C.greenPale} stroke={C.green} stroke-width="1.6" />
+          <text x={ox + 260} y={LANE + 3.4} font-size="9" fill={C.greenText} text-anchor="middle" font-weight="600">C3</text>
+        </g>
+      ) : (
+        <g>
+          <rect x={ox + 214} y={LANE - 13} width="92" height="26" fill={C.coralPale} stroke={C.coral} />
+          <text x={ox + 260} y={LANE + 4} font-size="10.5" fill={C.coralText} text-anchor="middle" font-weight="600">Conflict</text>
+        </g>
+      )}
+      <text x={ox + 62} y={LANE + 28} font-size="9.5" fill={C.ghost} text-anchor="middle">both start here</text>
+
+      {/* the outcome */}
+      <text x={ox + 14} y="258" font-size="10.5" fill={ok ? C.greenText : C.coralText}>
+        {ok ? "B's Commit merges onto C2:" : "B is refused; nothing is committed."}
+      </text>
+      <text x={ox + 14} y="273" font-size="10.5" fill={ok ? C.greenText : C.coralText}>
+        {ok ? 'both changes land.' : "From a Workspace, B now sees markers."}
+      </text>
+    </g>
+  ))}
+</svg>

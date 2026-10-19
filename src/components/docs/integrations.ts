@@ -1,0 +1,42 @@
+// LayerFS inside other tools, one entry each: the docs sidebar's Integrations folder, the
+// cards on /docs/integrations/ and the list on the docs home all read this. An entry without
+// `href` has no page yet and shows "soon". `status`: available (used and checked), preview
+// (works, partly checked) or planned (no build yet).
+export type Integration = {
+  id: string;
+  name: string; // the partner's name, after "LayerFS ×"
+  partner?: { name: string; url: string };
+  status: 'available' | 'preview' | 'planned';
+  blurb: string;
+  works?: string; // what it runs against
+  href?: string;
+  // The partner's own mark, unchanged, from public/integrations/. `scale` sizes it against
+  // the LayerFS mark so both read the same height (the Pi file has wide margins).
+  logo?: { src: string; scale: number };
+};
+
+export const integrations: Integration[] = [
+  {
+    id: 'dsh',
+    name: 'DSH',
+    partner: { name: 'DeepSeek Harness', url: 'https://github.com/deepseek-ai/deepseek-harness' },
+    status: 'preview',
+    blurb: 'Agents in a DeepSeek Harness session fork, test, merge and publish from bash, and a LayerFS tab draws what each did.',
+    works: 'LayerFS JS SDK 0.1.7 · dsh web',
+    href: '/docs/integrations/dsh/',
+    logo: { src: '/integrations/dsh.svg', scale: 0.92 },
+  },
+  {
+    id: 'pi',
+    name: 'Pi',
+    status: 'planned',
+    logo: { src: '/integrations/pi.svg', scale: 1.3 },
+    blurb: 'Planned. Its page arrives with the integration.',
+  },
+];
+
+export const STATUS: Record<Integration['status'], { label: string; tone: string }> = {
+  available: { label: 'available', tone: 'bg-[#E3F2EA] text-green-text' },
+  preview: { label: 'preview', tone: 'bg-blue-pale text-blue' },
+  planned: { label: 'planned', tone: 'bg-[#F0EEE8] text-faint' },
+};

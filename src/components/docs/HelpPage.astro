@@ -1,0 +1,120 @@
+---
+// Docs Help: troubleshooting (symptom, cause, fix), an FAQ whose questions the pixel agents
+// ask, and a glossary. Facts follow sdk/js on main 00226a2290 (README, src, errors.js),
+// the layerfs-js-sdk skill and core/docs/architecture/81, 83 and 84.
+import { Code } from 'astro:components';
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+
+const toc = [
+  { id: 'troubleshooting', text: 'Troubleshooting' },
+  { id: 'faq', text: 'FAQ' },
+  { id: 'glossary', text: 'Glossary' },
+];
+
+// [agent, refusal or symptom, what you see, why, what to do (HTML)]
+const troubles: [string, string, string, string, string][] = [
+  ['ghost', 'Unsupported', 'Every fs, branch or project call fails.', 'The process isn\'t on Linux, or the Store isn\'t on a local ext4, xfs or btrfs filesystem shared with the daemons.', 'Run your agent\'s process in a Linux container that mounts the Store\'s volume. See <a href="/docs/platform/#platforms">Supported platforms</a>.'],
+  ['bat', 'InvalidInput', '"Store calls need options.storePath" or "deploy.… is not configured".', 'An environment variable is missing for this process.', 'Set <code>LAYERFS_STORE_PATH</code>, <code>LAYERFS_HOME</code>, <code>LAYERFS_DOCKER</code>, <code>LAYERFS_IMAGE</code>, <code>LAYERFS_VOLUME</code> and <code>LAYERFS_DAEMON</code>, the same for every process of a run.'],
+  ['sprout', 'Exists', '<code>project.init</code> is refused.', 'The project was already initialized in this <code>LAYERFS_HOME</code>.', 'Nothing to fix: use it. <code>new LayerFS(name)</code> finds it.'],
+  ['snail', 'Busy', '<code>sandbox.create</code> is refused.', 'Another create for the same project was running.', 'Create Sandboxes one at a time, then start parallel work. Nothing was created, so create again once the other finishes.'],
+  ['flame', 'Failed', '<code>sandbox.create</code> fails with <code>detail.removed</code>.', 'The container never became ready, for example a daemon that exits at startup. It has been removed.', 'Read <code>detail.log</code> (the last daemon log lines, also in the message) and fix the cause before creating again.'],
+  ['jelly', 'Unknown', 'Every <code>sandbox.create</code> for the project is refused.', 'An earlier create\'s outcome is unknown, so LayerFS won\'t risk a second install.', 'A person cleans up what the message names (containers on the volume, then <code>create.intent</code>). Don\'t retry blindly.'],
+  ['frog', 'Conflict', 'A write or <code>sandbox.commit</code> is refused.', 'Someone changed the same path on the Branch first. Nothing was committed.', 'Read both sides. From a Workspace, fix the markers and commit again: see <a href="/docs/concepts/#merge">Merge and conflicts</a>.'],
+  ['penguin', 'Dirty', '<code>sandbox.unmount</code> is refused.', 'The Workspace has changes that aren\'t committed; <code>detail.changed</code> lists them.', 'Commit them, so the step is recorded. Pass <code>discard = true</code> only to abandon them.'],
+  ['cactus', 'MountsActive', '<code>sandbox.close</code> is refused.', 'A Workspace is still mounted in the Sandbox.', 'Commit or discard, unmount every Workspace, then close.'],
+  ['crab', 'NoMatch', '<code>fs.edit</code> is refused (or <code>AmbiguousMatch</code>).', '<code>oldText</code> isn\'t in the file, or appears more than once.', 'Read the file as it is now, then include enough surrounding lines to match exactly once.'],
+  ['axolotl', 'TooLarge', 'A write is refused before anything is sent.', 'Paths, edit texts and message together passed 65,519 bytes.', 'Make a smaller call, or do the change as one command in a Workspace.'],
+  ['shroom', 'exec hangs', '<code>sandbox.exec</code> doesn\'t return.', 'It waits for everything holding its output, including background processes, and has no timeout.', 'Wrap commands in <code>timeout</code> and send a server\'s output to a file: <code>node server.js &gt;/tmp/server.log 2&gt;&amp;1 &amp;</code>.'],
+  ['cloud', 'stale view', 'A Workspace doesn\'t show an <code>fs</code> write.', 'A Workspace shows its Branch as it was at mount.', 'Mount a new Workspace to see it. The next Commit merges it in anyway.'],
+];
+
+const logs = `docker logs "$(cat "$LAYERFS_HOME/_sandboxes/dev/container")" > daemon-dev.log 2>&1`;
+
+// [agent, question, answer (HTML)]
+const faq: [string, string, string][] = [
+  ['frog', 'Is the SDK on npm?', 'Not yet. <code>@layerfs/sdk</code> is a private package in the LayerFS repository; link <code>sdk/js</code> into your project. The <a href="/docs/">install prompt</a> has your agent do it.'],
+  ['bot', 'Does LayerFS replace Git?', 'No. Your <code>.git</code> folder is part of the tree like any other file, so Git works inside a Workspace as usual. LayerFS records every step underneath it, including the files Git ignores.'],
+  ['penguin', 'Are ignored files and node_modules really saved?', 'Yes. Init captures everything, and a Commit saves everything in the Workspace. Repeated content is stored once, so many copies cost little.'],
+  ['ghost', 'Can agents on different machines share one Store?', 'Not today. Every process that opens a Store must share one Linux kernel and a local filesystem. Agents on one host, each in its own Sandbox, share it fine.'],
+  ['cactus', 'Does mounting copy my project?', 'No. A mount binds the committed tree and creates only the Workspace\'s small overlay database. Content loads as it\'s read.'],
+  ['snail', 'Does LayerFS run or time out my commands?', '<code>sandbox.exec</code> launches <code>bash -c</code> in the container and returns its exit code and output. The LayerFS daemon only serves files; it doesn\'t supervise, time out, or commit for you.'],
+  ['flame', 'Should I commit a failed step?', 'Yes. Commit after every Bash call with a message like <code>"step 12: npm test (exit 1)"</code>, so the Branch shows what each step did. A step that changed nothing just answers <code>UpToDate</code>.'],
+  ['jelly', 'How do I undo a step?', 'Find the Commit before it with <code>branch.list_commits</code> and fork a new Branch from it. The bad step stays in history; nothing is rewritten.'],
+  ['bat', 'Is my data safe if the machine loses power?', 'Not guaranteed. The Store runs without waiting for the disk, so a power loss or OS crash can lose recent history. See <a href="/docs/platform/#durability">Durability</a>.'],
+  ['axolotl', 'Does Windows work?', 'Not for Store calls; they need Linux. Run your agent in a Linux container or VM that holds the Store on a local filesystem.'],
+];
+
+// [term, definition (HTML)]
+const glossary: [string, string][] = [
+  ['Branch', 'A named line of Commits where agents work. Forking one copies no files.'],
+  ['Commit', 'One saved change on a Branch: every <code>fs</code> write, every <code>sandbox.commit</code>, every merge. Immutable.'],
+  ['Conflict', 'The refusal when two writes changed the same path. Nothing is committed.'],
+  ['daemon', 'The LayerFS process in each Sandbox. It serves Workspaces and opens the Store directly.'],
+  ['Disposable', 'The Store\'s one profile: SQLite WAL with <code>synchronous=OFF</code>. Durability is not claimed.'],
+  ['fork', 'Starting a Branch from a ref. Records where it starts; copies nothing.'],
+  ['Layer', 'One published state of main. Init makes <code>main @ L0</code>; each publish adds one.'],
+  ['/.lww', 'A file of gitignore-style patterns. Matching paths changed on both sides keep the newer version instead of conflicting.'],
+  ['main', 'The project\'s published line of Layers. Read-only; changes only by <code>branch.publish</code>.'],
+  ['merge base', 'The newest state both sides of a merge share; a three-way merge compares each side with it.'],
+  ['overlay', 'A Workspace\'s own small database of changes on top of the committed tree. Deleted at unmount.'],
+  ['project', 'One source tree under LayerFS, with its own Store.'],
+  ['publish', 'Making a Branch\'s Commit main\'s next Layer. It overwrites; merge main in first to keep others\' work.'],
+  ['ref', 'What a read names: <code>main</code>, a Branch name, a Commit id or a Layer id.'],
+  ['Sandbox', 'A named container running one daemon, bound to one project and image. It holds Workspaces.'],
+  ['Store', 'The one SQLite file holding all of a project\'s committed state, on a shared local volume.'],
+  ['UpToDate', 'The answer when a write changed nothing: no Commit is made.'],
+  ['Workspace', 'A complete, writable view of a Branch mounted in a Sandbox, at <code>/workspaces/N</code>.'],
+];
+---
+<DocsLayout current="/docs/help/" toc={toc}>
+  <DocHero eyebrow="Help" title="Help" agents={[['ghost', 48], ['bat', 30], ['cloud', 40], ['jelly', 46]]}>
+    <p class="lede">Fixes for the refusals you'll meet, answers to common questions, and the words LayerFS uses.</p>
+  </DocHero>
+
+  <section>
+    <h2 id="troubleshooting">Troubleshooting</h2>
+    <p>
+      A refused call throws a <code>LayerFSError</code> whose <code>code</code> says what happened. Look before you act:
+      nothing is ever retried for you. Find the code below.
+    </p>
+    <div class="trouble-list">
+      {troubles.map(([agent, code, see, why, fix]) => (
+        <article class="trouble">
+          <img src={`/agents/${agent}.png`} alt="" />
+          <div>
+            <p class="trouble-head"><code>{code}</code> <span set:html={see} /></p>
+            <p><b>Why:</b> <Fragment set:html={why} /></p>
+            <p><b>Fix:</b> <Fragment set:html={fix} /></p>
+          </div>
+        </article>
+      ))}
+    </div>
+    <p>To see what a daemon did, save its container's log before you close the Sandbox:</p>
+    <Code code={logs} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="faq">FAQ</h2>
+    <div class="faq-list">
+      {faq.map(([agent, q, a]) => (
+        <div class="faq">
+          <p class="faq-q"><img src={`/agents/${agent}.png`} alt="" /><span>{q}</span></p>
+          <p class="faq-a" set:html={a} />
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section>
+    <h2 id="glossary">Glossary</h2>
+    <dl class="glossary">
+      {glossary.map(([term, def]) => (
+        <>
+          <dt id={`term-${term.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}`}>{term}</dt>
+          <dd set:html={def} />
+        </>
+      ))}
+    </dl>
+  </section>
+</DocsLayout>

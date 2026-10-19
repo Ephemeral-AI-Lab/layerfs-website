@@ -1,0 +1,50 @@
+---
+// Docs Integrations: one card per integration from integrations.ts, each "LayerFS × name",
+// drawn as a Lockup, with its status and what it runs against. A card without a page says "soon".
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+import Lockup from '../Lockup.astro';
+import { integrations, STATUS } from './integrations';
+---
+<DocsLayout current="/docs/integrations/">
+  <DocHero eyebrow="Integrations" title="Integrations" agents={[['bot', 44], ['sprout', 46], ['bat', 30], ['frog', 34]]}>
+    <p class="lede">
+      LayerFS inside the tools agents already run in. Each integration changes nothing in its host tool: it adds
+      LayerFS through the JavaScript SDK and has a page of its own here.
+    </p>
+  </DocHero>
+
+  <ul class="not-prose m-0 mt-8 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
+    {integrations.map((i) => {
+      const Box = i.href ? 'a' : 'div';
+      return (
+        <li class="flex">
+          <Box
+            href={i.href}
+            class={`group flex w-full flex-col gap-2.5 bg-white p-5 text-ink no-underline ${i.href ? 'border border-line shadow-[0_1px_0_#E2DED6] hover:border-blue' : 'border border-dashed border-[#C9C3B8]'}`}
+          >
+            <span class="flex items-center justify-between gap-2">
+              <Lockup integration={i} size={24} wordmark />
+              <span class={`px-1.5 py-px font-mono text-[11px] ${STATUS[i.status].tone}`}>{STATUS[i.status].label}</span>
+            </span>
+            {i.partner && <span class="font-mono text-[12px] text-faint">for {i.partner.name}</span>}
+            <span class="text-[15px] leading-relaxed text-muted">{i.blurb}</span>
+            {i.works && <span class="font-mono text-[12px] text-ink-2">{i.works}</span>}
+            <span class="mt-auto font-mono text-[12.5px]">
+              {i.href ? <span class="text-blue group-hover:underline">Open →</span> : <span class="text-ghost">Soon</span>}
+            </span>
+          </Box>
+        </li>
+      );
+    })}
+  </ul>
+
+  <section>
+    <h2 id="build-one">Build one</h2>
+    <p>
+      An integration is a client of the <a href="/docs/sdk/">JavaScript SDK</a>: Store calls run in your own process on
+      the Linux host, and Workspace calls go to the Sandbox daemon. Read <a href="/docs/platform/">Platform and limits</a>
+      first: everything that opens a project's Store must share one Linux kernel.
+    </p>
+  </section>
+</DocsLayout>

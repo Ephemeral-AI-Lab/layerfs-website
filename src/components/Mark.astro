@@ -1,0 +1,17 @@
+---
+// The LayerFS mark: a tall A without a crossbar, with a three-node network in front.
+interface Props {
+  size?: number;
+  pale?: string;
+  blue?: string;
+  class?: string;
+}
+const { size = 30, pale = '#93B1E0', blue = '#2F5BB5', class: className } = Astro.props;
+---
+<svg width={size} height={size} viewBox="0 0 200 200" class={className} aria-hidden="true">
+  <path d="M88.5 22 L111.5 22 L170 135 L148.5 135 L100 49.5 L51.5 135 L30 135 Z" fill={pale} stroke={pale} stroke-width="2" stroke-linejoin="round" />
+  <path d="M27 161 L57 161 L100 117 L143 161 L173 161" fill="none" stroke={blue} stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="100" cy="117" r="15.5" fill={blue} />
+  <circle cx="27" cy="161" r="15.5" fill={blue} />
+  <circle cx="173" cy="161" r="15.5" fill={blue} />
+</svg>

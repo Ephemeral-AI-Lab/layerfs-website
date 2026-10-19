@@ -1,0 +1,152 @@
+---
+// Docs LayerFS × DSH: the dsh-layerfs plugin bundle for DeepSeek Harness. Source:
+// dsh/README.md in the LayerFS repository (what it adds, the demos, install, limits).
+// The video is dsh/dsh-layerfs.mp4, copied to public/integrations/.
+import { Code } from 'astro:components';
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+import Lockup from '../Lockup.astro';
+import { integrations, STATUS } from './integrations';
+
+const dsh = integrations.find((i) => i.id === 'dsh')!;
+const toc = [
+  { id: 'adds', text: 'What it adds' },
+  { id: 'how', text: 'How it works' },
+  { id: 'demos', text: 'Demos' },
+  { id: 'install', text: 'Install' },
+  { id: 'reference', text: 'Reference' },
+  { id: 'limits', text: 'Limits' },
+];
+const adds = [
+  ['Bash environment', 'Every bash call in a session bound to a project gets the project, the SDK and a trace file per agent (DSH_LAYERFS_*).'],
+  ['LayerFS tab', 'Beside Chat and Trajectory: the project terminal, Branches and Sandboxes, History and Files, played in step with the run, subagents included.'],
+  ['Minimalist preset', 'Bash, subagents and compaction, with an SDK cheat-sheet and the working rules: one Workspace per agent, only the main agent publishes.'],
+  ['Mock model and demos', 'Scripted runs against a real LayerFS project, or the simulator, with no API key.'],
+];
+const flow = [
+  ['dsh session', 'agents, subagents, bash'],
+  ['layerfs-host', 'bash environment, records'],
+  ['LayerFS JS SDK', 'short Node scripts'],
+  ['Store and daemon', 'one Linux host'],
+];
+const demos = [
+  ['tour', 'root', 'fs Commits, a Sandbox that installs, fails lint, builds and serves, a fork from a Commit, two publishes'],
+  ['parallel', 'root + 2', 'two subagents on their own Branches; the root publishes one and asks the other to merge main in first'],
+  ['conflicts', 'root', 'a commit Conflict fixed in the Workspace, a merge Conflict fixed by making the Branches agree'],
+  ['merge', 'root', 'a clean stale commit, a commit Conflict, merge into a new Branch, a merge Conflict, publish'],
+  ['sandbox', 'root', 'one Sandbox with two Workspaces, a background build, and the MountsActive, Busy and Dirty refusals'],
+  ['agents', 'root + 5', 'five agents, 62 bash calls: stale merges, .lww, a same-line Conflict, a dev server, merge, publish and blame'],
+];
+const install = `cd dsh && pnpm install && pnpm run build`;
+const profile = `{
+  "dependencies": { "dsh-layerfs": "link:/path/to/layerfs/dsh/packages/dsh-layerfs" },
+  "dsh": { "profile": { "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-layerfs"] } }
+}`;
+const host = `- id: layerfs-host
+  config:
+    image: sha256:…          # LayerFS runtime image digest
+    daemon: /path/to/layerfs-daemon
+    # docker: /var/run/docker.sock   (default)`;
+---
+<DocsLayout current="/docs/integrations/dsh/" toc={toc}>
+  <DocHero eyebrow="Integrations" title="LayerFS × DSH" agents={[['crab', 36], ['jelly', 46], ['ghost', 44], ['frog', 32]]}>
+    <p class="m-0 mb-4"><Lockup integration={dsh} size={30} name={false} /></p>
+    <p class="lede">
+      <code>dsh-layerfs</code> is a plugin bundle for <a href={dsh.partner!.url}>DeepSeek Harness</a> (dsh). Agents in a
+      dsh session work on a LayerFS project from bash, through short Node scripts that use the JavaScript SDK: they fork
+      Branches, test them in Sandboxes, and merge and publish. It changes no dsh code.
+    </p>
+    <p class="m-0 flex flex-wrap gap-2 font-mono text-[12px]">
+      <span class={`px-1.5 py-px ${STATUS[dsh.status].tone}`}>{STATUS[dsh.status].label}</span>
+      <span class="bg-[#F0EEE8] px-1.5 py-px text-faint">{dsh.works}</span>
+      <span class="bg-[#F0EEE8] px-1.5 py-px text-faint">design: issue #346</span>
+    </p>
+  </DocHero>
+
+  <figure class="not-prose m-0 mt-6 border border-line bg-white p-2 shadow-[0_1px_0_#E2DED6]">
+    <video controls preload="metadata" playsinline class="block h-auto w-full bg-[#F6F4EF]" src="/integrations/dsh-layerfs.mp4#t=0.1" aria-label="A dsh session with the LayerFS tab drawing what each agent did"></video>
+    <figcaption class="px-1 pt-2 font-mono text-[12px] text-faint">A dsh session and its LayerFS tab, drawing each agent's Branches, Commits and merges.</figcaption>
+  </figure>
+
+  <section>
+    <h2 id="adds">What it adds</h2>
+    <div class="not-prose grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {adds.map(([h, t]) => (
+        <div class="border border-line bg-white p-4">
+          <h3 class="m-0 font-mono text-[14px] font-semibold text-ink">{h}</h3>
+          <p class="m-0 mt-1.5 text-[14.5px] leading-relaxed text-muted">{t}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section>
+    <h2 id="how">How it works</h2>
+    <ol class="not-prose m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-4">
+      {flow.map(([h, t], k) => (
+        <li class="relative border border-line bg-white px-3 py-2.5 text-center">
+          <span class="block font-mono text-[13px] font-semibold text-ink">{h}</span>
+          <span class="block text-[13px] text-muted">{t}</span>
+          {k < flow.length - 1 && <span class="absolute top-1/2 -right-2 z-[1] hidden -translate-y-1/2 font-mono text-ghost sm:block" aria-hidden="true">→</span>}
+        </li>
+      ))}
+    </ol>
+    <p class="mt-3">
+      Each finished SDK call becomes a <code>plugin:layerfs/call</code> record in the calling agent's own session, and the
+      client plugin reads those records back to draw the tab. Subagents are named by the label their parent gave them.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="demos">Demos</h2>
+    <p>
+      The <code>dsh-layerfs-demo</code> bundle adds a mock model, "LayerFS mock · …", that is explicitly not a language
+      model: it replies with scripted calls to the preset's own tools, and dsh runs them for real against a LayerFS
+      project (or the simulator, with no Docker). No API key is needed.
+    </p>
+    <div class="table"><table>
+      <thead><tr><th>Demo</th><th>Agents</th><th>Shows</th></tr></thead>
+      <tbody>{demos.map(([d, a, s]) => <tr><td><code>{d}</code></td><td>{a}</td><td>{s}</td></tr>)}</tbody>
+    </table></div>
+    <p>Three more replay recorded application runs on Live LayerFS only: <code>shop</code>, <code>depot</code> and <code>crew</code>.</p>
+  </section>
+
+  <section>
+    <h2 id="install">Install</h2>
+    <p>You need Node 22.19 or newer, pnpm and Docker; a dsh checkout beside the LayerFS repository (or <code>DSH_SOURCE</code> set to one); and a LayerFS runtime image digest with a built Linux <code>layerfs-daemon</code>.</p>
+    <p><b>1.</b> Install and build the bundle:</p>
+    <Code code={install} lang="bash" theme="github-light" />
+    <p><b>2.</b> Add it to the dsh profile's <code>package.json</code> (<code>$DSH_HOME/profiles/&lt;profile&gt;/</code>), then run <code>pnpm install</code> there:</p>
+    <Code code={profile} lang="json" theme="github-light" />
+    <p><b>3.</b> Give the host plugin its deployment settings in the profile's <code>cordis.patch.yml</code>:</p>
+    <Code code={host} lang="yaml" theme="github-light" />
+    <p>
+      Keep its <code>home</code> and <code>traceDir</code> in the OS temp area (the default): bash calls in Workspace Write
+      mode may only write there.
+    </p>
+    <p><b>4.</b> Start dsh web (<code>pnpm dsh web</code> with <code>DSH_HOME</code> set), open the LayerFS panel, Init a workspace and start a "New LayerFS session".</p>
+  </section>
+
+  <section>
+    <h2 id="reference">Reference</h2>
+    <div class="table"><table>
+      <thead><tr><th>Name</th><th>What it holds</th></tr></thead>
+      <tbody>
+        <tr><td><code>DSH_LAYERFS_PROJECT</code></td><td>The project the session is bound to, with the deployment settings.</td></tr>
+        <tr><td><code>DSH_LAYERFS_SDK</code>, <code>DSH_LAYERFS_OPERATOR</code></td><td>File URLs of the SDK and its operator. The SDK reads <code>DSH_LAYERFS_*</code> as fallbacks for its own <code>LAYERFS_*</code> settings.</td></tr>
+        <tr><td><code>DSH_LAYERFS_TRACE</code></td><td>The agent's trace file; the bash call id is the trace step.</td></tr>
+        <tr><td><code>/layerfs</code></td><td>The host plugin's web route, behind dsh's own connection checks: status, projects, Init jobs, a session's or project's state and trees.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2 id="limits">Limits</h2>
+    <ul>
+      <li>Only dsh web is checked. dsh desktop serves the same web client but was not tested; the headless profile has no preset registry, so the preset is not offered there.</li>
+      <li>A session's project is fixed at its first bash call that uses it.</li>
+      <li>File trees shown in the tab are bounded: 4,000 entries, 128 KB per file, 8 MB in all.</li>
+      <li>Everything else follows <a href="/docs/platform/">Platform and limits</a>: Store calls need Linux and a local filesystem.</li>
+    </ul>
+  </section>
+</DocsLayout>

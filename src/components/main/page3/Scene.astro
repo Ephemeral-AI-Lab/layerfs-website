@@ -1,0 +1,835 @@
+---
+// The animated figure on each page 3 card, cast from the 14 pixel agents.
+// SVG + SMIL like the page 1 hero, so it runs without JavaScript. A tiny script pauses every
+// scene on a representative frame under prefers-reduced-motion (see Page3.astro).
+import { bob, shown, timeline, travel } from './smil';
+import SceneMore from './SceneMore.astro';
+
+interface Props {
+  id: string;
+}
+const { id } = Astro.props;
+
+const img = (name: string) => `/agents/${name}.png`;
+const C = {
+  ink: '#1E2533', muted: '#5B6372', ghost: '#8A8780', line: '#D8D4CB', dash: '#CFCAC0',
+  blue: '#2F5BB5', bluePale: '#E6EEFA', blueLine: '#C9D6EE', coral: '#E07A5A',
+  coralText: '#B8502C', coralPale: '#FBE9E2', green: '#3E9B74', greenText: '#2E7D5B', greenPale: '#E7F4EE',
+};
+
+// 1. Ephemeral Computing, in a hurry: fs calls dart straight into the Store as atomic commits;
+//    one sandbox agent's Bash calls each pop their own workspace: mount -> exec -> commit -> unmount.
+//    A read-only call (cat) ends UpToDate, so it sends nothing to the Store.
+const D1 = 8;
+const FS_Y = 34;
+const SB = { cx: 96, cy: 86, w: 104, h: 26 };
+// Each fs op flies for 0.3 of the loop (about 2.4 s); the next leaves as it lands.
+const fsOps = ['write', 'edit', 'rm'].map((op, k) => {
+  const s = 0.03 + k * 0.3;
+  return { op, s, at: s + 0.3 };
+});
+const bashRuns = [
+  { cmd: 'mkdir out', writes: true },
+  { cmd: 'cat log.txt', writes: false },
+  { cmd: 'python train.py', writes: true },
+  { cmd: 'node build.js', writes: true },
+].map((run, r) => {
+  const s = 0.02 + r * 0.25;
+  return { ...run, s, exec: s + 0.03, commit: s + 0.15, at: s + 0.19, end: s + 0.22 };
+});
+const stages = (r: (typeof bashRuns)[number]) => [
+  { name: 'mount', x: 44, win: [r.s, r.exec] as [number, number], color: C.greenText },
+  { name: 'exec', x: 76, win: [r.exec, r.commit] as [number, number], color: C.coralText },
+  { name: 'commit', x: 102, win: [r.commit, r.at] as [number, number], color: C.blue },
+  { name: 'unmount', x: 138, win: [r.at, r.end] as [number, number], color: C.ghost },
+];
+const arrivals = [...fsOps.map((x) => x.at), ...bashRuns.filter((x) => x.writes).map((x) => x.at)].sort((a, b) => a - b);
+const pop = (r: (typeof bashRuns)[number]) => ({
+  ...timeline(D1, [[r.s, 0.01], [r.exec, 1], [r.at, 1], [r.end, 0.01]], 'transform'),
+  type: 'scale',
+  calcMode: 'linear',
+});
+
+// 2. Decentralized Agents: each agent works inside its own computer; all of them read and
+//    commit straight to one serverless Store drawn as a cloud above them. Commits go up,
+//    reads come down. (Today every opener shares one Linux kernel and local filesystem;
+//    see core/docs/issues/352/DIRECT_STORE.md.)
+const D2 = 8;
+const CLOUD = { cx: 150, bottom: 34 };
+const boxes = ['frog', 'bot', 'penguin', 'cactus'].map((agent, i) => {
+  const cx = 42 + i * 72;
+  return { agent, cx, path: `M${cx} 50 C${cx} 40 ${CLOUD.cx} 46 ${CLOUD.cx} ${CLOUD.bottom}` };
+});
+const writesTo = [[0, 0.05], [2, 0.17], [1, 0.3], [3, 0.42], [0, 0.56], [2, 0.68], [3, 0.8]].map(
+  ([b, s]) => ({ b, s, at: s + 0.1 }),
+);
+const readsFrom = [[1, 0.1], [3, 0.6]].map(([b, s]) => ({ b, s, at: s + 0.1 }));
+const dbHits = writesTo.map((w) => w.at);
+
+// 3. Multiagent Coordination: one project, many branches; one branch, many agents.
+//    Five rows: main; branch `auth`; its three agents; branch `ui`; its three agents.
+//    Agents throw each tool call's commit up onto their branch. On `ui`, two commits touching
+//    different files merge; a third touching the same file is refused with Conflict (nothing
+//    committed). LayerFS leaves the merge, with conflict markers, in ghost's workspace on the new
+//    head; ghost reads the blame of app.tsx (every line tied to the step that wrote it),
+//    resolves the markers and commits. Each branch reaches main only by
+//    publish, which adds a Layer.
+const D3 = 12;
+const ROW = { main: 12, auth: 35, authTeam: 55, ui: 80, uiTeam: 100 };
+const AGENT_X = [104, 148, 192];
+const lanes = {
+  auth: { y: ROW.auth, team: ROW.authTeam, end: 188, fork: `M52 ${ROW.main} C52 26 62 ${ROW.auth} 72 ${ROW.auth}` },
+  ui: { y: ROW.ui, team: ROW.uiTeam, end: 214, fork: `M52 ${ROW.main} C52 64 62 ${ROW.ui} 72 ${ROW.ui}` },
+};
+const team = {
+  auth: ['snail', 'cactus', 'frog'],
+  ui: ['jelly', 'bot', 'ghost'],
+};
+type Throw = { lane: 'auth' | 'ui'; who: number; x: number; s: number; file: string; refused?: boolean };
+const throws: Throw[] = [
+  { lane: 'auth', who: 0, x: 96, s: 0.08, file: 'login.ts' },
+  { lane: 'ui', who: 0, x: 96, s: 0.12, file: 'api.ts' },
+  { lane: 'auth', who: 1, x: 132, s: 0.17, file: 'session.ts' },
+  { lane: 'ui', who: 1, x: 130, s: 0.24, file: 'app.tsx' },
+  { lane: 'auth', who: 2, x: 170, s: 0.28, file: 'token.ts' },
+  { lane: 'ui', who: 2, x: 164, s: 0.34, file: 'app.tsx', refused: true },
+  { lane: 'ui', who: 2, x: 164, s: 0.56, file: 'app.tsx' },
+  { lane: 'ui', who: 0, x: 198, s: 0.66, file: 'nav.tsx' },
+];
+const throwPath = (t: Throw) => {
+  const l = lanes[t.lane];
+  const y = t.refused ? l.y + 7 : l.y;
+  return `M${AGENT_X[t.who]} ${l.team - 9} L${t.x} ${y}`;
+};
+// One color per file, so two commits to the same file read as the same color.
+const FILE_COLOR: Record<string, string> = {
+  'login.ts': '#2A9D8F', 'session.ts': '#C9921A', 'token.ts': '#C2557A',
+  'api.ts': '#2F5BB5', 'app.tsx': '#7B61C9', 'nav.tsx': '#B5622F',
+};
+const FLY = 0.06;
+const pubs = [
+  { lane: 'auth' as const, path: `M188 ${ROW.auth} C202 ${ROW.auth} 210 26 210 ${ROW.main + 4}`, s: 0.44, layer: 'L3', x: 210 },
+  { lane: 'ui' as const, path: `M214 ${ROW.ui} C246 ${ROW.ui} 264 40 264 ${ROW.main + 4}`, s: 0.78, layer: 'L4', x: 264 },
+];
+const END3 = 0.95;
+// The blame ghost reads after its Conflict: each line of app.tsx and the step (Commit) that
+// wrote it. Ghost's own line joins once its re-edit commits.
+const BLAME = { x: 206, y: 38, w: 90, open: 0.54, close: 0.75 };
+const MARKERS = { open: 0.44 };
+const markerRows = [
+  { text: '<<<<<<< head C44', color: C.coralText },
+  { text: '  <Cart />', color: C.ink },
+  { text: '=======', color: C.coralText },
+  { text: '  <Search />', color: C.ink },
+  { text: '>>>>>>> workspace', color: C.coralText },
+];
+const blameRows = [
+  { commit: 'C12', code: 'import Nav', color: C.ghost, agent: '', at: BLAME.open },
+  { commit: 'C44', code: '<Header />', color: '#7B61C9', agent: 'bot', at: BLAME.open },
+  { commit: 'C44', code: '<Cart />', color: '#7B61C9', agent: 'bot', at: BLAME.open },
+  { commit: 'C46', code: '<Search />', color: '#7B61C9', agent: 'ghost', at: 0.62 },
+];
+
+// 4. Recursive Filesystem: instant forks, shadow clones and a search. Three agents start on
+//    the root commit and each takes a branch; at every fork an agent shadow-clones itself into
+//    its new branches, each clone in its own color. A fork is metadata, so branches snap in
+//    with no files copied. Each branch is scored; the weakest are pruned (✗) before the next
+//    fork, the best path is picked (★) and its clone publishes.
+const D4 = 10;
+const N: Record<string, [number, number]> = {
+  r: [16, 58], a: [84, 24], b: [84, 58], c: [84, 92],
+  a1: [150, 14], a2: [150, 36], b1: [150, 64], b2: [150, 88],
+  a2x: [216, 26], a2y: [216, 46], b1x: [216, 70],
+};
+const parent: Record<string, string> = {
+  a: 'r', b: 'r', c: 'r', a1: 'a', a2: 'a', b1: 'b', b2: 'b', a2x: 'a2', a2y: 'a2', b1x: 'b1',
+};
+const FORK = [0.08, 0.28, 0.48];
+const PRUNE = 0.66;
+const born: Record<string, number> = {
+  r: 0, a: FORK[0], b: FORK[0], c: FORK[0],
+  a1: FORK[1], a2: FORK[1], b1: FORK[1], b2: FORK[1],
+  a2x: FORK[2], a2y: FORK[2], b1x: FORK[2],
+};
+// When a branch turns out to be a dead end (its whole subtree gone); kept nodes never die.
+const dies: Record<string, number> = { c: FORK[1], a1: FORK[2], b2: FORK[2], a2x: PRUNE, b1x: PRUNE, b1: PRUNE, b: PRUNE };
+const keep = new Set(['r', 'a', 'a2', 'a2y']);
+// Each clone sits on its node until it forks again (or its branch dies).
+const cloneUntil: Record<string, number> = {
+  a: FORK[1], b: FORK[1], c: FORK[1], a1: FORK[2], a2: FORK[2], b1: FORK[2], b2: FORK[2],
+  a2x: PRUNE, b1x: PRUNE, a2y: 0.97,
+};
+const forkPoofs = [['r', FORK[0]], ['a', FORK[1]], ['b', FORK[1]], ['a2', FORK[2]], ['b1', FORK[2]]] as const;
+const deathPoofs = Object.entries(dies).filter(([n]) => n in cloneUntil && cloneUntil[n] === dies[n]);
+// Each first-level branch belongs to one agent; its clones carry that agent down the subtree.
+const lineage = (n: string): string => {
+  let k = n;
+  while (parent[k] && parent[k] !== 'r') k = parent[k];
+  return { a: 'axolotl', b: 'frog', c: 'bat' }[k] ?? 'axolotl';
+};
+// Clones keep their agent's shape but each wears its own color (a hue shift in degrees);
+// the three originals on the first level keep their true colors.
+const tint: Record<string, number> = { a1: 70, a2: 200, b1: 120, b2: 260, a2x: 300, a2y: 150, b1x: 40 };
+const HUES = [...new Set(Object.values(tint))];
+// The score each branch earns once its clone has explored it (a test pass rate, say).
+const score: Record<string, string> = {
+  a: '0.62', b: '0.48', c: '0.21', a1: '0.40', a2: '0.78', b1: '0.66', b2: '0.30',
+  a2x: '0.71', a2y: '0.91', b1x: '0.69',
+};
+const pruned = Object.keys(score).filter((n) => n in cloneUntil && cloneUntil[n] === dies[n]);
+const clonesLive = [
+  { n: 3, win: [0.01, FORK[0]] }, { n: 3, win: [FORK[0], FORK[1]] }, { n: 4, win: [FORK[1], FORK[2]] },
+  { n: 3, win: [FORK[2], PRUNE] }, { n: 1, win: [PRUNE, 0.97] },
+] as { n: number; win: [number, number] }[];
+const curve = ([x1, y1]: [number, number], [x2, y2]: [number, number]) =>
+  `M${x1} ${y1} C${x1 + 32} ${y1} ${x2 - 32} ${y2} ${x2} ${y2}`;
+// Snaps in at birth (an instant fork), fades to a ghost when its branch dies, clears at the end.
+const life = (n: string) => {
+  const pts: [number, number][] = [[born[n], 0], [born[n] + 0.004, 1]];
+  if (n in dies) pts.push([dies[n], 1], [dies[n] + 0.03, 0.18], [0.97, 0.18]);
+  else pts.push([0.97, 1]);
+  pts.push([0.985, 0]);
+  return timeline(D4, n === 'r' ? [[0, 1], [0.97, 1], [0.985, 0], [0.995, 1]] : pts);
+};
+const poof = (t: number) => ({
+  r: timeline(D4, [[t, 0], [t + 0.06, 8]], 'r'),
+  o: timeline(D4, [[t, 0], [t + 0.003, 0.95], [t + 0.06, 0]]),
+});
+
+// 5. Ultra Storage Optimization. Four agents commit the same installed packages.
+//    Commit: each commit is a strip of 12 content-addressed chunks, colored by content. The
+//    first agent's commit is entirely new; every later commit matches 11 stored chunks (faded
+//    in its strip) and brings one new one in a new color.
+//    Layer 1, deduplication: only new chunks fly into the Store; matched ones just light up.
+//    Layer 2, compression: the stored chunks are pressed smaller. Ratios are illustrative
+//    until a store.stats receipt.
+const D5 = 10;
+// Chunk color is its content: four families (red, blue, yellow, green) of three distinct
+// chunks each. A later commit repeats all of them but one, which it replaces with new content
+// in a color of its own.
+const CHUNK_COLOR = [
+  '#E05A4F', '#2F5BB5', '#E8B923', '#3E9B74',
+  '#B8352A', '#6B93E8', '#C99A0E', '#6CC59A',
+  '#F29186', '#1F3F80', '#F5D35C', '#2A6E52',
+];
+const NEW_COLOR = ['', '#7B61C9', '#D9468C', '#3A3F4B'];
+const DD = { x: 74, y: 14, w: 116, h: 82 };
+const CP = { x: 202, y: 14, w: 94, h: 82 };
+const STRIP = { x: 30, cell: 6 };
+const PER_COMMIT = 12;
+const NEW_SLOT = [-1, 5, 8, 2]; // which strip cell is new in each later commit
+const installs = ['crab', 'jelly', 'ghost', 'frog'].map((agent, k) => {
+  const y = 8 + k * 24;
+  const s = 0.04 + k * 0.16;
+  return { agent, y, s, fly: s + 0.03, at: s + 0.1 };
+});
+const stripCell = (k: number, j: number): [number, number] => [
+  STRIP.x + (j % 6) * STRIP.cell,
+  installs[k].y + 6 + Math.floor(j / 6) * STRIP.cell,
+];
+const CELLS = [
+  [0, 0], [3, 1], [6, 0], [1, 2], [4, 3], [7, 2], [2, 1], [5, 0], [0, 3], [6, 3], [3, 2], [7, 0],
+  [1, 0], [5, 2], [2, 3],
+];
+const JIT = [[1, -1], [-1, 2], [2, 0], [0, 1], [-2, -1], [1, 1], [-1, -2], [2, 2], [0, -2], [-2, 1], [1, 0], [-1, 1], [2, -1], [0, 2], [-1, 0]];
+// Stored chunks: the first commit's 12, then one new chunk from each later commit.
+const chunks = CELLS.map(([c, r], i) => {
+  const owner = i < PER_COMMIT ? 0 : i - PER_COMMIT + 1;
+  const from = stripCell(owner, owner === 0 ? i : NEW_SLOT[owner]);
+  const to: [number, number] = [DD.x + 10 + c * 12.5 + JIT[i][0], DD.y + 20 + r * 13 + JIT[i][1]];
+  const fly = installs[owner].fly + (owner === 0 ? i * 0.004 : 0);
+  return { owner, from, to, fly, at: fly + 0.06, color: owner === 0 ? CHUNK_COLOR[i] : NEW_COLOR[owner] };
+});
+const stored = installs.map((_, k) => PER_COMMIT + k);
+const squeeze: [number, number] = [0.74, 0.82];
+const END5 = 0.95;
+
+// 6. Instant Bootstrap, two scenes in turn.
+//    Scene 1, without ignored files (a git clone): the agent runs its tests, hits a missing
+//    module, has to npm install, and only then runs. Scene 2, with LayerFS: the install was
+//    committed once, back then; the mount already holds node_modules, so the tests run at once.
+const D6 = 14;
+const SCENE1: [number, number] = [0.005, 0.49];
+const SCENE2: [number, number] = [0.51, 0.97];
+const CHIPS = [
+  { label: 'src/', w: 25, ignored: false },
+  { label: 'package.json', w: 58, ignored: false },
+  { label: '.git/', w: 29, ignored: false },
+  { label: 'node_modules/', w: 63, ignored: true },
+  { label: '.cache/', w: 38, ignored: true },
+].map((c, i, all) => ({ ...c, x: 40 + all.slice(0, i).reduce((n, d) => n + d.w + 4, 0) }));
+const TERM = { x: 40, y: 34, w: 256, h: 70 };
+const line = (k: number) => TERM.y + 12 + k * 11;
+const INSTALL: [number, number] = [0.17, 0.37];
+type Line = { k: number; at: number; text: string; color: string };
+const lines1: Line[] = [
+  { k: 0, at: 0.04, text: '$ npm test', color: C.ink },
+  { k: 1, at: 0.09, text: "✗ Error: Cannot find module 'react'", color: C.coralText },
+  { k: 2, at: 0.15, text: '$ npm install', color: C.ink },
+  { k: 3, at: 0.4, text: '$ npm test', color: C.ink },
+  { k: 4, at: 0.44, text: '✓ passed', color: C.greenText },
+];
+// Elapsed time, top right of each terminal. Scene 1's minutes are a typical clone + install
+// (illustrative); scene 2's mount is under 0.05 s (measured mounts run 5–20 ms).
+const clock1: [number, number, string][] = [
+  [0.04, 0.09, '0:05'], [0.09, 0.17, '0:20'], [0.17, 0.21, '1:00'], [0.21, 0.25, '2:00'],
+  [0.25, 0.29, '3:00'], [0.29, 0.33, '4:00'], [0.33, 0.4, '5:00'],
+];
+const lines2: Line[] = [
+  { k: 0, at: 0.55, text: '$ mount → workspace ready', color: C.greenText },
+  { k: 1, at: 0.59, text: '$ npm test', color: C.ink },
+  { k: 2, at: 0.62, text: '✓ passed', color: C.greenText },
+];
+
+const still: Record<string, number> = {
+  ephemeral: D1 * 0.6, decentralized: D2 * 0.7, coordination: D3 * 0.52,
+  recursive: D4 * 0.36, storage: D5 * 0.6, bootstrap: D6 * 0.3,
+  // Ideas 7 to 10 (SceneMore.astro), each on a 10 s loop.
+  checkpoints: 8, immutable: 7.2, lww: 7, bigfile: 4,
+};
+const label: Record<string, string> = {
+  ephemeral: 'fs calls go straight into the Store as atomic commits; each Bash call mounts a workspace, runs, commits and unmounts',
+  decentralized: 'Four agents, each in its own computer, read and commit directly to one serverless Store in the cloud',
+  coordination: 'Main, then two branches each with three agents beneath it; a commit to an already-changed file is refused with Conflict and the merge markers land in the agent workspace; the agent reads the blame, resolves the markers and commits; both branches publish to main as new Layers',
+  recursive: 'Three agents fork instantly and shadow-clone themselves, each clone in its own color, into new branches; each branch is scored, the weakest are pruned, the best is picked and published',
+  storage: 'Four agents commit the same packages; the first commit stores all its chunks, each later commit matches the stored chunks and adds only one new chunk; compression then shrinks them',
+  bootstrap: 'Scene one: without ignored files the tests fail on a missing module, so the agent installs packages before it can run. Scene two: with LayerFS the install was committed once and every mount runs the tests at once',
+  checkpoints: 'Each tool call that changes files drops a commit on the branch; a read-only test run commits nothing; after a bad rm -rf the agent forks from the checkpoint before it and the tests pass',
+  immutable: 'A writer appends sealed packs, each named by its content hash, to an append-only Store while a reader keeps reading an older pack; an attempt to overwrite a sealed pack is refused',
+  lww: 'Two agents change the same lockfile and source file; the lockfile matches a /.lww rule so the newer edit wins, the source file has no rule and ends in a conflict with markers',
+  bigfile: 'A write lands on one extent in the middle of a large file; the commit rebuilds only that extent and its path in the file tree, and the rest of the file is shared',
+};
+---
+<svg viewBox="0 0 300 110" class="h-full w-full" role="img" aria-label={label[id]} data-still={still[id]} font-family="IBM Plex Mono, monospace">
+  {id === 'ephemeral' && (
+    <g>
+      <defs>
+        <g id="streak">
+          <line x1="-30" y1="-2" x2="-7" y2="-2" stroke={C.blue} stroke-width="1.2" opacity="0.45" />
+          <line x1="-20" y1="2" x2="-7" y2="2" stroke={C.blue} stroke-width="1.2" opacity="0.3" />
+          <rect x="-4.5" y="-4.5" width="9" height="9" fill={C.blue} />
+        </g>
+      </defs>
+
+      {/* fs lane: atomic writes straight to the Store, no workspace */}
+      <text x="40" y="12" font-size="8" fill={C.ghost}>fs · atomic write → Store</text>
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0 0;0 -2;0 0" dur="1.8s" repeatCount="indefinite" />
+        <image href={img('crab')} x="2" y="20" width="30" height="26" preserveAspectRatio="xMidYMax meet" />
+      </g>
+      <line x1="40" y1={FS_Y} x2="234" y2={FS_Y} stroke={C.dash} stroke-width="1" stroke-dasharray="1 5" />
+      {fsOps.map((f) => (
+        <g opacity="0">
+          <animateMotion {...travel(D1, `M40 ${FS_Y} L232 ${FS_Y}`, f.s, f.at)} />
+          <animate {...shown(D1, [[f.s, f.at + 0.005]])} />
+          <use href="#streak" />
+          <text x="0" y="-8" text-anchor="middle" font-size="7.5" fill={C.blue}>{f.op}</text>
+        </g>
+      ))}
+
+      {/* sandbox lane: one workspace per Bash call — mount, exec, commit, unmount */}
+      <text x="40" y="58" font-size="8" fill={C.ghost}>sandbox · workspace per bash</text>
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0 0;0 -2;0 0" dur="2s" repeatCount="indefinite" />
+        <image href={img('jelly')} x="4" y="72" width="26" height="28" preserveAspectRatio="xMidYMax meet" />
+      </g>
+      {['mount', 'exec', 'commit', 'unmount'].map((name, k) => (
+        <text x={stages(bashRuns[0])[k].x} y="69" font-size="7.5" fill={C.dash}>{name}</text>
+      ))}
+      {bashRuns.map((r) => stages(r).map((st) => (
+        <text x={st.x} y="69" font-size="7.5" font-weight="600" fill={st.color} opacity="0">
+          {st.name}
+          <animate {...shown(D1, [st.win])} />
+        </text>
+      )))}
+      {bashRuns.map((r) => (
+        <g transform={`translate(${SB.cx} ${SB.cy})`}>
+          <g transform="scale(0.01)">
+            <animateTransform {...pop(r)} />
+            <rect x={-SB.w / 2} y={-SB.h / 2} width={SB.w} height={SB.h} fill={C.coralPale} stroke={C.coral} stroke-width="1.5" />
+            <text x={-SB.w / 2 + 6} y="-1" font-size="8" fill={C.coralText}>{`>_ ${r.cmd}`}</text>
+            <rect x={-SB.w / 2 + 6} y="5" width="0" height="3" fill={C.coral}>
+              <animate {...timeline(D1, [[r.exec, 0], [r.commit, SB.w - 12]], 'width')} calcMode="linear" />
+            </rect>
+          </g>
+        </g>
+      ))}
+      {bashRuns.map((r) => r.writes ? (
+        <g opacity="0">
+          <animateMotion {...travel(D1, `M${SB.cx + SB.w / 2} ${SB.cy} L232 84`, r.commit, r.at)} />
+          <animate {...shown(D1, [[r.commit, r.at + 0.005]])} />
+          <use href="#streak" />
+        </g>
+      ) : (
+        <text x={SB.cx + SB.w / 2 + 6} y={SB.cy + 3} font-size="7.5" fill={C.ghost} opacity="0">
+          UpToDate
+          <animate {...shown(D1, [[r.commit, r.end]])} />
+        </text>
+      ))}
+
+      {/* the Store: every arrival is one atomic commit */}
+      <rect x="236" y="14" width="60" height="86" fill={C.bluePale} stroke={C.blue} stroke-width="1.5">
+        <animate {...timeline(D1, arrivals.flatMap((t): [number, number][] => [[t - 0.002, 1.5], [t, 3.5], [t + 0.04, 1.5]]), 'stroke-width')} calcMode="linear" />
+      </rect>
+      <text x="242" y="27" font-size="8.5" font-weight="500" fill="#1F4590">Store</text>
+      {arrivals.map((t, k) => (
+        <text x="242" y="42" font-size="10" font-weight="600" fill={C.blue} opacity="0">
+          {`C${41 + k}`}
+          <animate {...shown(D1, [[t, k + 1 < arrivals.length ? arrivals[k + 1] : 0.995]])} />
+        </text>
+      ))}
+      {arrivals.map((t, k) => (
+        <rect x={242 + (k % 4) * 12} y={52 + Math.floor(k / 4) * 12} width="8" height="8" fill={C.blue} opacity="0">
+          <animate {...shown(D1, [[t, 0.995]])} />
+        </rect>
+      ))}
+    </g>
+  )}
+
+  {id === 'decentralized' && (
+    <g>
+      {boxes.map((m) => (
+        <path d={m.path} fill="none" stroke={C.blueLine} stroke-width="1.5" stroke-dasharray="2 4" />
+      ))}
+      {/* one Store, drawn as a cloud */}
+      <path d="M118 34 C104 34 104 18 118 18 C118 6 136 2 145 10 C152 0 172 2 173 15 C186 13 192 34 180 34 Z" fill={C.bluePale} stroke={C.blue} stroke-width="1.5">
+        <animate {...timeline(D2, dbHits.flatMap((t): [number, number][] => [[t - 0.002, 1.5], [t, 3.2], [t + 0.04, 1.5]]), 'stroke-width')} calcMode="linear" />
+      </path>
+      <text x={CLOUD.cx} y="26" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1F4590">store.db</text>
+      {dbHits.map((t, k) => (
+        <text x="100" y="24" text-anchor="end" font-size="9" font-weight="600" fill={C.blue} opacity="0">
+          {`C${41 + k}`}
+          <animate {...shown(D2, [[t, k + 1 < dbHits.length ? dbHits[k + 1] : 0.97]])} />
+        </text>
+      ))}
+
+      {/* the computers, each with its agent inside the screen */}
+      {boxes.map((m, i) => (
+        <g>
+          <rect x={m.cx - 25} y="52" width="50" height="34" fill="#FFFFFF" stroke={C.ink} stroke-width="1.5" />
+          <g>
+            <animateTransform {...bob(i)} dur={`${1.8 + i * 0.2}s`} />
+            <image href={img(m.agent)} x={m.cx - 12} y="55" width="24" height="21" preserveAspectRatio="xMidYMax meet" />
+          </g>
+          <rect x={m.cx - 20} y="80" width="0" height="2.5" fill={C.blue}>
+            <animate attributeName="width" values="0;40;40;0" keyTimes="0;0.6;0.9;1" dur={`${2.2 + i * 0.4}s`} repeatCount="indefinite" />
+          </rect>
+          <rect x={m.cx - 4} y="86" width="8" height="4" fill={C.ink} />
+          <rect x={m.cx - 13} y="90" width="26" height="2" fill={C.ink} />
+          <text x={m.cx} y="104" text-anchor="middle" font-size="7.5" fill={C.ghost}>{`computer ${i + 1}`}</text>
+        </g>
+      ))}
+      {writesTo.map((w) => (
+        <rect x="-4" y="-4" width="8" height="8" fill={C.blue} opacity="0">
+          <animateMotion {...travel(D2, boxes[w.b].path, w.s, w.at)} />
+          <animate {...shown(D2, [[w.s, w.at + 0.005]])} />
+        </rect>
+      ))}
+      {readsFrom.map((r) => (
+        <circle r="3" fill={C.green} opacity="0">
+          <animateMotion {...travel(D2, boxes[r.b].path, r.s, r.at, true)} />
+          <animate {...shown(D2, [[r.s, r.at + 0.005]])} />
+        </circle>
+      ))}
+    </g>
+  )}
+
+  {id === 'coordination' && (
+    <g>
+      {/* row 1: main, changed only by publish */}
+      <line x1="30" y1={ROW.main} x2="296" y2={ROW.main} stroke={C.ink} stroke-width="2" />
+      <text x="0" y={ROW.main + 2.5} font-size="7.5" font-weight="600" fill={C.ink}>main</text>
+      {[30, 52].map((x) => <rect x={x - 4} y={ROW.main - 4} width="8" height="8" fill={C.ink} />)}
+
+      {/* rows 2 and 4: the branches; rows 3 and 5: the agents working on each */}
+      {(['auth', 'ui'] as const).map((name) => (
+        <g>
+          <path d={lanes[name].fork} fill="none" stroke={C.ghost} stroke-width="1.5" />
+          <line x1="72" y1={lanes[name].y} x2={lanes[name].end} y2={lanes[name].y} stroke={C.ghost} stroke-width="2" />
+          <text x="62" y={lanes[name].y + 2.5} text-anchor="end" font-size="7.5" font-weight="500" fill={C.muted}>{name}</text>
+          {team[name].map((agent, i) => (
+            <g>
+              <animateTransform {...bob(i + (name === 'ui' ? 3 : 0))} dur={`${1.8 + i * 0.25}s`} />
+              <image href={img(agent)} x={AGENT_X[i] - 9} y={lanes[name].team - 8} width="18" height="16" preserveAspectRatio="xMidYMax meet" />
+            </g>
+          ))}
+        </g>
+      ))}
+
+      {/* each tool call throws its commit up onto the branch head */}
+      {throws.map((t) => (
+        <g>
+          <rect x="-4" y="-4" width="8" height="8" fill={FILE_COLOR[t.file!]} opacity="0">
+            <animateMotion {...travel(D3, throwPath(t), t.s, t.s + FLY)} />
+            <animate {...shown(D3, [[t.s, t.refused ? t.s + FLY + 0.01 : END3]])} />
+          </rect>
+          {t.file && !t.refused && (
+            <text x={t.x} y={lanes[t.lane].y - 7} text-anchor="middle" font-size="6.5" font-weight="500" fill={FILE_COLOR[t.file]} opacity="0">
+              {t.file}
+              <animate {...shown(D3, [[t.s + FLY, END3]])} />
+            </text>
+          )}
+        </g>
+      ))}
+      {/* ghost's call touched app.tsx after bot committed it: refused, nothing committed */}
+      <g opacity="0">
+        <animate {...shown(D3, [[0.4, 0.5]])} />
+        <rect x="159.5" y={ROW.ui + 2.5} width="9" height="9" fill={FILE_COLOR['app.tsx']} />
+        <path d={`M157 ${ROW.ui} L171 ${ROW.ui + 14} M171 ${ROW.ui} L157 ${ROW.ui + 14}`} stroke={C.coralText} stroke-width="1.5" />
+        <rect x="124" y={ROW.ui - 6} width="12" height="12" fill="none" stroke={C.coral} stroke-width="1.5" />
+        <text x="204" y={ROW.uiTeam + 3} font-size="7.5" font-weight="600" fill={C.coralText}>Conflict: app.tsx</text>
+      </g>
+
+      {/* ghost reads the blame of app.tsx, then re-edits on the new head */}
+      <path d={`M200 ${ROW.uiTeam - 8} L${BLAME.x + 10} ${BLAME.y + 40}`} fill="none" stroke={C.ghost} stroke-width="1" stroke-dasharray="1.5 2.5" opacity="0">
+        <animate {...shown(D3, [[MARKERS.open, 0.56]])} />
+      </path>
+      {/* first, the merge LayerFS left in ghost's workspace, markers and all */}
+      <g opacity="0">
+        <animate {...shown(D3, [[MARKERS.open, BLAME.open]])} />
+        <rect x={BLAME.x} y={BLAME.y} width={BLAME.w} height="40" fill="#FFFFFF" stroke={C.coral} />
+        <text x={BLAME.x + 4} y={BLAME.y + 7.5} font-size="6" font-weight="600" fill={C.coralText}>app.tsx · merge markers</text>
+        {markerRows.map((r, k) => (
+          <text x={BLAME.x + 4} y={BLAME.y + 14 + k * 5.6} font-size="5" fill={r.color} xml:space="preserve">{r.text}</text>
+        ))}
+      </g>
+      <g opacity="0">
+        <animate {...shown(D3, [[BLAME.open, BLAME.close]])} />
+        <rect x={BLAME.x} y={BLAME.y} width={BLAME.w} height="40" fill="#FFFFFF" stroke={C.line} />
+        <text x={BLAME.x + 4} y={BLAME.y + 7.5} font-size="6" font-weight="600" fill={C.muted}>blame app.tsx</text>
+        {blameRows.map((r, k) => {
+          const y = BLAME.y + 14 + k * 7;
+          return (
+            <g opacity={r.at === BLAME.open ? 1 : 0}>
+              {r.at !== BLAME.open && <animate {...shown(D3, [[r.at, BLAME.close]])} />}
+              <rect x={BLAME.x + 3} y={y - 2.5} width="2.5" height="6" fill={r.color} />
+              <text x={BLAME.x + 8} y={y + 2.5} font-size="5.5" font-weight="600" fill={r.color}>{r.commit}</text>
+              <text x={BLAME.x + 24} y={y + 2.5} font-size="5.5" fill={C.ink}>{r.code}</text>
+              {r.agent && <image href={img(r.agent)} x={BLAME.x + BLAME.w - 10} y={y - 3} width="7" height="7" preserveAspectRatio="xMidYMid meet" />}
+            </g>
+          );
+        })}
+      </g>
+
+      {/* publish: each branch reaches main once, as a new Layer */}
+      {pubs.map((p) => (
+        <g>
+          <path d={p.path} fill="none" stroke={C.blue} stroke-width="1.5" stroke-dasharray="3 3" opacity="0">
+            <animate {...shown(D3, [[p.s, END3]])} />
+          </path>
+          <rect x="-4" y="-4" width="8" height="8" fill={C.blue} opacity="0">
+            <animateMotion {...travel(D3, p.path, p.s, p.s + FLY)} />
+            <animate {...shown(D3, [[p.s, p.s + FLY + 0.005]])} />
+          </rect>
+          <g opacity="0">
+            <animate {...shown(D3, [[p.s + FLY, END3]])} />
+            <rect x={p.x - 5} y={ROW.main - 5} width="10" height="10" fill={C.green} />
+            <text x={p.x} y="4.5" text-anchor="middle" font-size="6.5" font-weight="600" fill={C.greenText}>{`${p.layer} · publish`}</text>
+          </g>
+        </g>
+      ))}
+    </g>
+  )}
+
+  {id === 'recursive' && (
+    <g>
+      {Object.keys(parent).map((n) => (
+        <path d={curve(N[parent[n]], N[n])} fill="none" stroke={C.line} stroke-width="1.5" opacity="0">
+          <animate {...life(n)} />
+        </path>
+      ))}
+      {[...keep].filter((n) => n !== 'r').map((n) => (
+        <path d={curve(N[parent[n]], N[n])} fill="none" stroke={C.blue} stroke-width="2" opacity="0">
+          <animate {...shown(D4, [[0.7, 0.97]])} />
+        </path>
+      ))}
+      <path d={`M${N.a2y[0]} ${N.a2y[1]} L276 ${N.a2y[1]}`} stroke={C.blue} stroke-width="2" stroke-dasharray="3 3" opacity="0">
+        <animate {...shown(D4, [[0.8, 0.97]])} />
+      </path>
+      {Object.keys(N).map((n) => (
+        <rect x={N[n][0] - 4} y={N[n][1] - 4} width="8" height="8" fill={n === 'r' ? C.blue : C.ghost} opacity={n === 'r' ? 1 : 0}>
+          {n !== 'r' && <animate {...life(n)} />}
+          {keep.has(n) && n !== 'r' && <animate attributeName="fill" {...{ dur: `${D4}s`, repeatCount: 'indefinite', values: `${C.ghost};${C.ghost};${C.blue};${C.blue}`, keyTimes: '0;0.7;0.72;1' }} />}
+        </rect>
+      ))}
+
+      <defs>
+        {HUES.map((h) => (
+          <filter id={`clone-hue-${h}`} color-interpolation-filters="sRGB">
+            <feColorMatrix type="hueRotate" values={h} />
+          </filter>
+        ))}
+      </defs>
+      {/* three agents start on the root commit, then each takes a branch */}
+      <g>
+        <animate {...shown(D4, [[0.01, FORK[0]]])} />
+        {['axolotl', 'frog', 'bat'].map((a, i) => (
+          <g>
+            <animateTransform {...bob(i)} dur={`${1.8 + i * 0.2}s`} />
+            <image href={img(a)} x={i * 17} y={N.r[1] - 22} width="17" height="15" preserveAspectRatio="xMidYMax meet" />
+          </g>
+        ))}
+      </g>
+      {/* shadow clones: one per branch, each in its own color, gone in a puff when the branch
+          forks or is pruned */}
+      {Object.entries(cloneUntil).map(([n, until], i) => (
+        <g opacity="0">
+          <animate {...shown(D4, [[born[n], until]])} />
+          {n === 'a2y' && <animateTransform attributeName="transform" type="translate" values="0 0;0 0;54 -12;54 -12" keyTimes="0;0.8;0.86;1" dur={`${D4}s`} repeatCount="indefinite" calcMode="linear" />}
+          <g>
+            <animateTransform {...bob(i)} dur={`${1.6 + (i % 4) * 0.2}s`} />
+            <image href={img(lineage(n))} x={N[n][0] + 5} y={N[n][1] - 9} width="18" height="14" preserveAspectRatio="xMidYMax meet" filter={n in tint ? `url(#clone-hue-${tint[n]})` : undefined} />
+          </g>
+        </g>
+      ))}
+      {forkPoofs.map(([n, t]) => [[-5, -2], [4, -4], [0, 4]].map(([dx, dy]) => {
+        const p = poof(t);
+        return (
+          <circle cx={N[n][0] + 12 + dx} cy={N[n][1] - 3 + dy} r="0" fill="#BFD0EE" opacity="0">
+            <animate {...p.r} calcMode="linear" />
+            <animate {...p.o} calcMode="linear" />
+          </circle>
+        );
+      }))}
+      {deathPoofs.map(([n, t]) => [[-4, -1], [4, -3], [0, 3]].map(([dx, dy]) => {
+        const p = poof(t);
+        return (
+          <circle cx={N[n][0] + 12 + dx} cy={N[n][1] - 3 + dy} r="0" fill="#CFCAC0" opacity="0">
+            <animate {...p.r} calcMode="linear" />
+            <animate {...p.o} calcMode="linear" />
+          </circle>
+        );
+      }))}
+
+      <g opacity="0">
+        <animate {...shown(D4, [[0.84, 0.97]])} />
+        <rect x="276" y={N.a2y[1] - 6} width="12" height="12" fill={C.green} />
+        <text x="296" y={N.a2y[1] + 16} text-anchor="end" font-size="8" fill={C.greenText}>publish</text>
+      </g>
+      {/* scores, pruning and the pick */}
+      {Object.entries(score).map(([n, v]) => (
+        <text x={N[n][0]} y={N[n][1] + 12} text-anchor="middle" font-size="6.5" font-weight="600" fill={C.muted} opacity="0">
+          {v}
+          <animate {...shown(D4, [[born[n] + 0.1, n === 'a2y' ? PRUNE : cloneUntil[n] ?? 0.97]])} />
+        </text>
+      ))}
+      {pruned.map((n) => (
+        <g opacity="0">
+          <animate {...shown(D4, [[dies[n] - 0.02, dies[n] + 0.06]])} />
+          <path d={`M${N[n][0] - 5} ${N[n][1] - 5} L${N[n][0] + 5} ${N[n][1] + 5} M${N[n][0] + 5} ${N[n][1] - 5} L${N[n][0] - 5} ${N[n][1] + 5}`} stroke={C.coralText} stroke-width="1.8" />
+          <text x={N[n][0]} y={N[n][1] + 12} text-anchor="middle" font-size="6.5" font-weight="600" fill={C.coralText}>pruned</text>
+        </g>
+      ))}
+      <text x={N.a2y[0]} y={N.a2y[1] + 12} text-anchor="middle" font-size="7" font-weight="700" fill={C.greenText} opacity="0">
+        ★ best 0.91
+        <animate {...shown(D4, [[PRUNE, 0.97]])} />
+      </text>
+      {clonesLive.map((c) => (
+        <text x="296" y="8" text-anchor="end" font-size="8" font-weight="600" fill={C.blue} opacity="0">
+          {`explorers ×${c.n}`}
+          <animate {...shown(D4, [c.win])} />
+        </text>
+      ))}
+      <text x="2" y="8" font-size="7" fill={C.ghost}>fork: no files copied</text>
+    </g>
+  )}
+
+  {id === 'storage' && (
+    <g>
+      <text x={STRIP.x} y="7" font-size="6.5" fill={C.ghost}>commits</text>
+      {installs.map((d, k) => (
+        <g>
+          <g>
+            <animateTransform {...bob(k)} />
+            <image href={img(d.agent)} x="2" y={d.y} width="24" height="21" preserveAspectRatio="xMidYMax meet" />
+          </g>
+          {/* the commit: 12 chunks; later commits are all already stored but one */}
+          <g opacity="0">
+            <animate {...shown(D5, [[d.s, END5]])} />
+            {Array.from({ length: PER_COMMIT }, (_, j) => {
+              const [x, y] = stripCell(k, j);
+              const fresh = j === NEW_SLOT[k];
+              return (
+                <rect x={x} y={y} width="4.5" height="4.5" fill={fresh ? NEW_COLOR[k] : CHUNK_COLOR[j]} opacity={k === 0 || fresh ? 1 : 0.35} stroke={fresh ? C.ink : 'none'} stroke-width="0.8" />
+              );
+            })}
+          </g>
+        </g>
+      ))}
+
+      {/* layer 1: deduplication into content-addressed chunks */}
+      <rect x={DD.x} y={DD.y} width={DD.w} height={DD.h} fill="#FFFFFF" stroke={C.blue} stroke-width="1.2" />
+      <text x={DD.x + 5} y={DD.y + 9} font-size="7" font-weight="600" fill="#1F4590">1 · dedupe</text>
+      {stored.map((n, k) => (
+        <text x={DD.x + DD.w - 5} y={DD.y + 9} text-anchor="end" font-size="6.5" fill={C.muted} opacity="0">
+          {`${n} chunks`}
+          <animate {...shown(D5, [[installs[k].at, k + 1 < installs.length ? installs[k + 1].at : END5]])} />
+        </text>
+      ))}
+      {chunks.map((c) => (
+        <g>
+          {/* only new chunks travel from the commit into the Store */}
+          <rect x="-2.25" y="-2.25" width="4.5" height="4.5" fill={c.color} opacity="0">
+            <animateMotion {...travel(D5, `M${c.from[0] + 2.25} ${c.from[1] + 2.25} L${c.to[0] + 3.5} ${c.to[1] + 3.5}`, c.fly, c.at)} />
+            <animate {...shown(D5, [[c.fly, c.at + 0.005]])} />
+          </rect>
+          <rect x={c.to[0]} y={c.to[1]} width="7" height="7" fill={c.color} stroke={C.ink} stroke-width="0" opacity="0">
+            <animate {...shown(D5, [[c.at, END5]])} />
+            {/* later commits light up the chunks they matched instead of storing them again */}
+            {installs.filter((_, k) => k > c.owner).length > 0 && (
+              <animate {...timeline(D5, installs.filter((_, k) => k > c.owner).flatMap((d): [number, number][] => [[d.fly, 0], [d.fly + 0.005, 2.2], [d.at + 0.02, 0]]), 'stroke-width')} calcMode="linear" />
+            )}
+          </rect>
+        </g>
+      ))}
+      {installs.slice(1).map((d, j) => (
+        <text x={DD.x + DD.w / 2} y={DD.y + DD.h - 4} text-anchor="middle" font-size="6.5" fill={C.muted} opacity="0">
+          <tspan fill={C.ink}>{`${PER_COMMIT - 1} matched`}</tspan>{' · '}<tspan fill={NEW_COLOR[j + 1]} font-weight="600">+1 new</tspan>
+          <animate {...shown(D5, [[d.fly, d.at + 0.06]])} />
+        </text>
+      ))}
+      <text x={DD.x + DD.w / 2} y={DD.y + DD.h - 4} text-anchor="middle" font-size="7" font-weight="600" fill={C.blue} opacity="0">
+        dedup → ≈1.05 copies
+        <animate {...shown(D5, [[installs[3].at + 0.06, END5]])} />
+      </text>
+
+      <text x="196" y="58" text-anchor="middle" font-size="9" fill={C.ghost}>→</text>
+
+      {/* layer 2: compression presses the stored chunks smaller */}
+      <rect x={CP.x} y={CP.y} width={CP.w} height={CP.h} fill="#FFFFFF" stroke={C.green} stroke-width="1.2" />
+      <text x={CP.x + 5} y={CP.y + 9} font-size="7" font-weight="600" fill={C.greenText}>2 · compress</text>
+      <g transform={`translate(${CP.x + CP.w / 2} ${CP.y + 44})`} opacity="0">
+        <animate {...shown(D5, [[0.68, END5]])} />
+        <g>
+          <animateTransform {...timeline(D5, [[squeeze[0], '1'], [squeeze[1], '0.55']], 'transform')} type="scale" calcMode="linear" />
+          {chunks.map((c, i) => (
+            <rect x={-23 + (i % 4) * 12} y={-23 + Math.floor(i / 4) * 12} width="9" height="9" fill={c.color} />
+          ))}
+        </g>
+      </g>
+      <text x={CP.x + CP.w / 2} y={CP.y + CP.h - 4} text-anchor="middle" font-size="7" font-weight="600" fill={C.greenText} opacity="0">
+        ≈0.31 copies
+        <animate {...shown(D5, [[squeeze[1], END5]])} />
+      </text>
+
+      <text x="296" y="106" text-anchor="end" font-size="6.5" fill={C.ghost}>illustrative · store.stats</text>
+    </g>
+  )}
+
+  {id === 'bootstrap' && (
+    <g>
+      {/* scene 1: without ignored files — oops, install first */}
+      <g opacity="0">
+        <animate {...shown(D6, [SCENE1])} />
+        <text x="4" y="9" font-size="7.5" font-weight="600" fill={C.coralText}>1 · git / other AgentFS without .gitignore files</text>
+        <g>
+          <animateTransform {...bob(0)} />
+          <image href={img('bat')} x="4" y="52" width="30" height="24" preserveAspectRatio="xMidYMax meet" />
+        </g>
+        <g opacity="0">
+          <animate {...shown(D6, [[0.09, 0.2]])} />
+          <rect x="2" y="34" width="32" height="13" rx="6" fill={C.coralPale} stroke={C.coral} />
+          <text x="18" y="43" text-anchor="middle" font-size="7" font-weight="700" fill={C.coralText}>oops!</text>
+        </g>
+        {CHIPS.map((c) => (
+          <g>
+            <rect x={c.x} y="16" width={c.w} height="12" fill={c.ignored ? '#FFFFFF' : '#FFFFFF'} stroke={c.ignored ? C.coral : C.line} stroke-dasharray={c.ignored ? '2 2' : undefined} />
+            <text x={c.x + 4} y="24.5" font-size="7" fill={c.ignored ? C.coralText : C.ink}>{c.label}</text>
+            {c.ignored && (
+              <g opacity="0">
+                <animate {...shown(D6, [[INSTALL[1], SCENE1[1]]])} />
+                <rect x={c.x} y="16" width={c.w} height="12" fill={C.greenPale} stroke={C.green} />
+                <text x={c.x + 4} y="24.5" font-size="7" fill={C.greenText}>{c.label}</text>
+              </g>
+            )}
+          </g>
+        ))}
+        <rect x={TERM.x} y={TERM.y} width={TERM.w} height={TERM.h} fill="#FFFFFF" stroke={C.line} />
+        {lines1.map((l) => (
+          <text x={TERM.x + 6} y={line(l.k)} font-size="7.5" fill={l.color} opacity="0">
+            {l.text}
+            <animate {...shown(D6, [[l.at, SCENE1[1]]])} />
+          </text>
+        ))}
+        <rect x={TERM.x + 72} y={line(2) - 6} width="170" height="6" fill="#FFFFFF" stroke={C.line} opacity="0">
+          <animate {...shown(D6, [[INSTALL[0], SCENE1[1]]])} />
+        </rect>
+        <rect x={TERM.x + 72} y={line(2) - 6} width="0" height="6" fill={C.coral}>
+          <animate {...timeline(D6, [[INSTALL[0], 0], [INSTALL[1], 170], [SCENE1[1], 170], [SCENE1[1] + 0.01, 0]], 'width')} calcMode="linear" />
+        </rect>
+        {clock1.map(([a, b, t]) => (
+          <text x={TERM.x + TERM.w - 6} y={line(0)} text-anchor="end" font-size="7.5" font-weight="600" fill={C.coralText} opacity="0">
+            {`⏱ ${t}`}
+            <animate {...shown(D6, [[a, b]])} />
+          </text>
+        ))}
+        <text x={TERM.x + TERM.w - 6} y={line(0)} text-anchor="end" font-size="7.5" font-weight="700" fill={C.coralText} opacity="0">
+          ⏱ ≈5 min before the first run
+          <animate {...shown(D6, [[0.4, SCENE1[1]]])} />
+        </text>
+        <text x={TERM.x + TERM.w - 6} y={TERM.y + TERM.h - 4} text-anchor="end" font-size="6" fill={C.ghost}>clone + install, typical</text>
+        {/* the slow part: a pulsing warning while the agent waits on the install */}
+        <g opacity="0">
+          <animate {...shown(D6, [[INSTALL[0] + 0.02, 0.4]])} />
+          <text x={TERM.x + 6} y={line(3)} font-size="7.5" font-weight="700" fill={C.coralText}>
+            ⚠ wasting time · waiting on install
+            <animate attributeName="opacity" values="1;0.25;1" dur="0.9s" repeatCount="indefinite" />
+          </text>
+          <text x="19" y="48" text-anchor="middle" font-size="12" font-family="Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif">
+            ⌛
+            <animateTransform attributeName="transform" type="rotate" values="0 19 44;180 19 44;180 19 44" keyTimes="0;0.4;1" dur="1.6s" repeatCount="indefinite" />
+          </text>
+        </g>
+      </g>
+
+      {/* scene 2: with LayerFS — installed once, back then; the mount runs at once */}
+      <g opacity="0">
+        <animate {...shown(D6, [SCENE2])} />
+        <text x="4" y="9" font-size="7.5" font-weight="600" fill={C.greenText}>2 · LayerFS</text>
+        <text x="296" y="9" text-anchor="end" font-size="7" fill={C.ghost}>npm install committed once, back then (C12)</text>
+        <g>
+          <animateTransform {...bob(1)} />
+          <image href={img('penguin')} x="4" y="52" width="30" height="24" preserveAspectRatio="xMidYMax meet" />
+        </g>
+        <g opacity="0">
+          <animate {...shown(D6, [[0.55, SCENE2[1]]])} />
+          {CHIPS.map((c) => (
+            <g>
+              <rect x={c.x} y="16" width={c.w} height="12" fill={c.ignored ? C.greenPale : '#FFFFFF'} stroke={c.ignored ? C.green : C.line} />
+              <text x={c.x + 4} y="24.5" font-size="7" fill={c.ignored ? C.greenText : C.ink}>{c.label}</text>
+            </g>
+          ))}
+        </g>
+        <rect x={TERM.x} y={TERM.y} width={TERM.w} height={TERM.h} fill="#FFFFFF" stroke={C.line} />
+        {lines2.map((l) => (
+          <text x={TERM.x + 6} y={line(l.k)} font-size="7.5" fill={l.color} opacity="0">
+            {l.text}
+            <animate {...shown(D6, [[l.at, SCENE2[1]]])} />
+          </text>
+        ))}
+        <text x={TERM.x + 52} y={line(2)} font-size="7" font-weight="600" fill={C.greenText} opacity="0">
+          instant · no install
+          <animate {...shown(D6, [[0.64, SCENE2[1]]])} />
+        </text>
+        <text x={TERM.x + TERM.w - 6} y={line(0)} text-anchor="end" font-size="7.5" font-weight="700" fill={C.greenText} opacity="0">
+          ⚡ mount 0.05 s
+          <animate {...shown(D6, [[0.55, SCENE2[1]]])} />
+        </text>
+        <text x={TERM.x + TERM.w - 6} y={TERM.y + TERM.h - 4} text-anchor="end" font-size="6" fill={C.ghost}>measured mounts: 5–20 ms</text>
+        {/* fast: a lightning bolt pops beside the agent as the mount lands */}
+        <g transform="translate(19 42)" opacity="0">
+          <animate {...shown(D6, [[0.55, SCENE2[1]]])} />
+          <g>
+            <animateTransform {...timeline(D6, [[0.55, '0.2'], [0.58, '1.4'], [0.61, '1']], 'transform')} type="scale" calcMode="linear" />
+            <text x="0" y="5" text-anchor="middle" font-size="14" font-family="Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif">⚡</text>
+          </g>
+        </g>
+        <text x={TERM.x + 6} y={line(3)} font-size="7.5" font-weight="700" fill={C.greenText} opacity="0">
+          ⚡ ready the moment it mounts
+          <animate {...shown(D6, [[0.62, SCENE2[1]]])} />
+        </text>
+      </g>
+    </g>
+  )}
+  <SceneMore id={id} />
+</svg>

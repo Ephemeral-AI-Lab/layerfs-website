@@ -1,0 +1,42 @@
+---
+// One conflict demonstration on the Concepts page: an animated scene above a terminal that
+// types the calls. As each numbered call finishes, the terminal's `term-stage` event moves
+// the scene to that step; Replay starts both again. The page renders the scene's final
+// state, which stays as it is without script or with reduced motion.
+import ConflictScenes from './diagrams/ConflictScenes.astro';
+import Example from './Example.astro';
+import { conflictDemos, type ConflictCase } from './conflict-demos';
+
+const { kind, agent } = Astro.props as { kind: ConflictCase; agent?: string };
+---
+<div class="conflict-demo my-5" data-conflict-demo>
+  <div class="diagram my-0! border-b-0!">
+    <div class="diagram-scroll"><ConflictScenes kind={kind} /></div>
+  </div>
+  <div class="[&_.term-ex]:mt-0">
+    <Example example={conflictDemos[kind]} agent={agent} slow />
+  </div>
+</div>
+
+<style is:global>
+  .conflict-scene [data-at], .conflict-scene [data-before] { transition: opacity 0.45s ease; }
+  .conflict-scene .off { opacity: 0; }
+</style>
+
+<script>
+  // Show the shapes of a stage: `at` ones from their step on, `before` ones until theirs.
+  const show = (demo: Element, stage: number) => {
+    for (const el of demo.querySelectorAll<SVGElement>('[data-at], [data-before]')) {
+      const at = Number(el.dataset.at ?? 0);
+      const before = el.dataset.before === undefined ? Infinity : Number(el.dataset.before);
+      el.classList.toggle('off', stage < at || stage >= before);
+    }
+  };
+
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const demo of document.querySelectorAll('[data-conflict-demo]')) {
+      show(demo, 0);
+      demo.addEventListener('term-stage', (e) => show(demo, (e as CustomEvent<number>).detail));
+    }
+  }
+</script>

@@ -1,0 +1,213 @@
+---
+// One example of an SDK operation, shown as a terminal session: each call under a numbered
+// comment saying what it does, typed at a prompt, then the output it prints. When the
+// terminal scrolls into view the script below types each call and then shows its output;
+// Replay runs it again. Every line is in the page from the start and only hidden while it
+// plays, so the box keeps its height, and without script or with reduced motion the whole
+// session simply shows. The LayerFS mark sits faintly behind the text, and one of the site's
+// pixel agents rides beside the cursor as it types (the same agent for the same title, or
+// the one `agent` names). As each numbered call finishes, the terminal sends a `term-stage`
+// event with its number (0 when it starts again), so a scene beside it can follow along
+// (ConflictDemo.astro).
+// Outputs are examples with shortened ids, not recorded runs.
+import { Code } from 'astro:components';
+import Mark from '../Mark.astro';
+import type { Example } from './examples';
+
+// `slow` holds each output longer, so a scene beside the terminal can be read as it changes.
+const { example, agent: chosen, slow = false } = Astro.props as { example: Example; agent?: string; slow?: boolean };
+
+// The agents no wider than the 48px the body keeps free on its right for them (bat is wider).
+const agents = ['ghost', 'bot', 'frog', 'penguin', 'jelly', 'sprout', 'flame', 'shroom', 'axolotl', 'cloud', 'crab', 'snail', 'cactus'];
+let hash = 0;
+for (const c of example.title) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+const agent = chosen ?? agents[hash % agents.length];
+
+let k = 0;
+const steps = example.steps.map((step) => {
+  if (step.call) k += 1;
+  return {
+    k: step.call ? k : undefined,
+    comment: step.call ? `// ${k}. ${step.say}` : `// ${step.say}`,
+    call: step.call,
+    out: step.out?.replaceAll('← ', ''),
+  };
+});
+---
+<figure class="term-ex my-4 border border-line bg-term shadow-[0_1px_0_#E2DED6]" data-term data-slow={slow ? '' : undefined}>
+  <figcaption class="flex items-center gap-2 border-b border-line bg-term-head px-3 py-2 font-mono text-[12px]">
+    <span class="flex flex-none gap-1.5" aria-hidden="true">
+      <span class="size-[9px] bg-coral"></span>
+      <span class="size-[9px] bg-[#E3B341]"></span>
+      <span class="size-[9px] bg-green"></span>
+    </span>
+    <span class="ml-1 font-medium text-ink">Example</span>
+    <span class="min-w-0 flex-1 truncate text-muted">{example.title}</span>
+    <button type="button" class="hidden cursor-pointer border border-line bg-white px-2 py-0.5 font-mono text-[11px] text-muted hover:border-blue hover:text-blue" data-replay>
+      ↻ Replay
+    </button>
+  </figcaption>
+
+  <div class="relative isolate flex flex-col gap-3 py-3 pr-12 pl-4 font-mono text-[12.5px] leading-[1.65] text-ink-2">
+    <div class="pointer-events-none absolute inset-0 -z-10 flex items-center justify-center overflow-hidden" aria-hidden="true">
+      <Mark size={200} class="h-[min(82%,210px)] w-auto opacity-[0.13]" />
+    </div>
+    {steps.map((step) => (
+      <div data-k={step.k}>
+        <div class="whitespace-pre-wrap text-ghost" data-t="c">{step.comment}</div>
+        {step.call && (
+          <div class="grid grid-cols-[1.5ch_minmax(0,1fr)] gap-x-[1ch]" data-t="in">
+            <span class="text-blue select-none" aria-hidden="true">›</span>
+            <div class="whitespace-pre-wrap break-words [&_code]:bg-transparent! [&_code]:p-0! [&_code]:text-[1em]!">
+              {/* One inline block per line: Astro's inline Code keeps only a snippet's first line. */}
+              {step.call.split('\n').map((line) => (
+                <div><Code code={line} lang="js" theme="github-light" inline /></div>
+              ))}
+            </div>
+          </div>
+        )}
+        {step.out && (
+          <div
+            class:list={['whitespace-pre-wrap break-words', step.out.startsWith('LayerFSError') ? 'text-coral-text' : 'text-ink-2']}
+            data-t="out"
+          >{step.out}</div>
+        )}
+      </div>
+    ))}
+    <div class="grid grid-cols-[1.5ch_minmax(0,1fr)] gap-x-[1ch]" data-t="end" aria-hidden="true">
+      <span class="text-blue">›</span>
+      <span><span class="term-caret"></span><span class="term-hero" aria-hidden="true"><img src={`/agents/${agent}.png`} alt="" /></span></span>
+    </div>
+  </div>
+</figure>
+
+<style is:global>
+  /* While a session plays, lines not reached yet keep their space but stay hidden, and
+     characters not typed yet are transparent. The block caret sits on the next character. */
+  .term-ex.is-anim [data-t]:not(.on) { visibility: hidden; }
+  .term-ex .ch.off { color: transparent !important; }
+  .term-ex .ch.caret { background: var(--color-ink); }
+  .term-ex .term-caret { display: inline-block; width: 1ch; height: 1.15em; vertical-align: text-bottom; background: var(--color-ink); }
+  .term-ex.done .term-caret { animation: term-blink 1.06s steps(1) infinite; }
+  @keyframes term-blink { 50% { opacity: 0; } }
+
+  /* The agent. Without the animation it stands beside the final caret; while a session plays
+     the script moves it to the cursor, hopping as it types and bobbing once it's done. */
+  .term-ex .term-hero { display: inline-block; margin-left: 6px; vertical-align: bottom; line-height: 0; }
+  .term-ex .term-hero img { height: 24px; width: auto; image-rendering: pixelated; }
+  .term-ex.is-anim .term-hero { position: absolute; left: 0; top: 0; margin: 0; visibility: visible; opacity: 0; transition: transform 80ms linear, opacity 200ms; }
+  .term-ex.is-anim .term-hero.shown { opacity: 1; }
+  .term-ex.typing .term-hero img { animation: term-hop 0.32s ease-in-out infinite; }
+  .term-ex.done .term-hero img { animation: term-bob 2.6s ease-in-out infinite; }
+  @keyframes term-hop { 50% { transform: translateY(-3px); } }
+  @keyframes term-bob { 50% { transform: translateY(-4px); } }
+</style>
+
+<script>
+  // Type each call, then show its output, the first time a session scrolls into view.
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const runs = new WeakMap<Element, number>();
+  const anchors = new Map<Element, Element>();
+
+  // Stand the agent just right of an element (the character under the cursor, or the final
+  // caret), on its line, inside the body's free right margin at most.
+  function place(fig: Element, el: Element) {
+    const hero = fig.querySelector<HTMLElement>('.term-hero');
+    const body = hero?.offsetParent;
+    if (!hero || !body) return;
+    const b = body.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const x = Math.min(r.right - b.left + 6, b.width - hero.offsetWidth - 4);
+    const y = r.bottom - b.top - hero.offsetHeight + 1;
+    hero.style.transform = `translate(${x}px, ${y}px)`;
+    hero.classList.add('shown');
+    anchors.set(fig, el);
+  }
+  const stage = (fig: Element, k: number) => fig.dispatchEvent(new CustomEvent('term-stage', { bubbles: true, detail: k }));
+  addEventListener('resize', () => anchors.forEach((el, fig) => place(fig, el)));
+
+  // Split each call's highlighted text into one span per character, keeping its colours.
+  function split(fig: Element) {
+    for (const code of fig.querySelectorAll('[data-t="in"] code')) {
+      const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+      const nodes: Text[] = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+      for (const node of nodes) {
+        const frag = document.createDocumentFragment();
+        for (const c of node.data) {
+          const s = document.createElement('span');
+          s.className = 'ch';
+          s.textContent = c;
+          frag.append(s);
+        }
+        node.replaceWith(frag);
+      }
+    }
+  }
+
+  async function play(fig: Element) {
+    const run = (runs.get(fig) ?? 0) + 1;
+    runs.set(fig, run);
+    const alive = () => runs.get(fig) === run;
+    const parts = [...fig.querySelectorAll<HTMLElement>('[data-t]')];
+    fig.classList.remove('done', 'typing');
+    fig.classList.add('is-anim');
+    fig.querySelector('.term-hero')?.classList.remove('shown');
+    anchors.delete(fig);
+    for (const p of parts) p.classList.remove('on');
+    for (const c of fig.querySelectorAll('.ch')) c.classList.add('off');
+    stage(fig, 0);
+    await sleep(250);
+    for (const p of parts) {
+      if (!alive()) return;
+      p.classList.add('on');
+      if (p.dataset.t === 'in') {
+        const chars = [...p.querySelectorAll('.ch')];
+        // About 25 ms a character, but no call takes much over a second and a half to type.
+        const delay = Math.max(5, Math.min(25, 1500 / chars.length));
+        fig.classList.add('typing');
+        for (const c of chars) {
+          c.classList.add('caret');
+          place(fig, c);
+          await sleep(delay);
+          c.classList.remove('caret', 'off');
+          if (!alive()) return;
+        }
+        fig.classList.remove('typing');
+        await sleep(380);
+      }
+      // The step's last line is out: its scene moves on, then the reader gets a moment.
+      const step = p.parentElement;
+      if (step?.dataset.k && p === step.lastElementChild) stage(fig, Number(step.dataset.k));
+      const hold = (fig as HTMLElement).dataset.slow === undefined ? 650 : 1700;
+      if (p.dataset.t !== 'in') await sleep(p.dataset.t === 'out' ? hold : 180);
+    }
+    const caret = fig.querySelector('.term-caret');
+    if (caret) place(fig, caret);
+    fig.classList.add('done');
+  }
+
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          seen.unobserve(e.target);
+          play(e.target);
+        }
+      },
+      { threshold: 0.4 },
+    );
+    for (const fig of document.querySelectorAll('[data-term]')) {
+      split(fig);
+      fig.classList.add('is-anim');
+      const replay = fig.querySelector<HTMLButtonElement>('[data-replay]');
+      replay?.classList.remove('hidden');
+      replay?.addEventListener('click', () => {
+        seen.unobserve(fig);
+        play(fig);
+      });
+      seen.observe(fig);
+    }
+  }
+</script>

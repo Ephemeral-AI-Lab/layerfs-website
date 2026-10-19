@@ -1,0 +1,37 @@
+---
+// "On this page": the page's sections, with the one in view lit as you scroll.
+const { toc = [] } = Astro.props as { toc?: { id: string; text: string }[] };
+---
+{toc.length > 0 && (
+  <nav aria-label="On this page" class="docs-toc font-mono text-[12.5px]">
+    <div class="mb-2 text-[11.5px] tracking-[0.06em] text-ghost uppercase">On this page</div>
+    <ul class="m-0 list-none border-l border-line p-0">
+      {toc.map((h) => (
+        <li>
+          <a href={'#' + h.id} data-toc={h.id} class="-ml-px block border-l-2 border-transparent py-1 pl-3 text-muted no-underline hover:text-blue">
+            {h.text}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+)}
+
+<script>
+  // Light the link of the last section whose heading has scrolled past the top third.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.docs-toc [data-toc]')];
+  const heads = links.map((a) => document.getElementById(a.dataset.toc!)).filter(Boolean) as HTMLElement[];
+  const light = () => {
+    let on = heads[0];
+    for (const h of heads) if (h.getBoundingClientRect().top < innerHeight / 3) on = h;
+    for (const a of links) {
+      const lit = a.dataset.toc === on?.id;
+      a.classList.toggle('!border-blue', lit);
+      a.classList.toggle('!text-blue', lit);
+    }
+  };
+  if (heads.length) {
+    addEventListener('scroll', light, { passive: true });
+    light();
+  }
+</script>

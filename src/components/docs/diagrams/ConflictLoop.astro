@@ -1,0 +1,79 @@
+---
+// Concepts, Merge and conflicts: fixing a Workspace conflict. A Commit whose Branch moved
+// and changed the same file is refused with Conflict; the merge, with marker blocks, is
+// now in the Workspace, which follows the new head. Fix the files with ordinary commands
+// and commit again; a Commit is refused while a complete marker block remains.
+// Marker labels follow core/docs/architecture/81: `workspace` and `<branch>@<head>`.
+import { C } from './palette';
+
+const W = 160;
+const X = (k: number) => 16 + k * (W + 16);
+const steps = [
+  { n: '1', name: 'commit', lines: ['sandbox.commit(id, ws)', 'cart moved to C2 and', 'changed cart.js too'] },
+  { n: '2', name: 'Conflict', lines: [] },
+  { n: '3', name: 'fix', lines: ['edit the file with', 'ordinary commands,', 'then check:', "grep -rn '^<<<<<<<'"] },
+  { n: '4', name: 'commit again', lines: ['merges onto C2', 'as one Commit'] },
+];
+const markers = ['<<<<<<< workspace', 'total = price * qty', '=======', 'total = cents(price) * qty', '>>>>>>> cart@C2'];
+---
+<svg viewBox="0 0 720 244" role="img" aria-labelledby="cl-title cl-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
+  <title id="cl-title">Fixing a Workspace conflict</title>
+  <desc id="cl-desc">
+    1: a Workspace Commit finds that cart moved to C2, which changed the same file. 2: it is refused with Conflict and
+    nothing is committed; the file in the Workspace now holds a marker block with the Workspace's line and C2's line, and
+    the Workspace follows C2. 3: fix the file with ordinary commands and check that no markers remain. 4: commit again; it
+    lands as one Commit on C2. A Commit made while a complete marker block remains is refused again.
+  </desc>
+  <defs>
+    <marker id="cl-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill={C.muted} />
+    </marker>
+    <marker id="cl-arrow-coral" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill={C.coral} />
+    </marker>
+  </defs>
+
+  {steps.map((s, k) => {
+    const x = X(k);
+    const bad = s.name === 'Conflict';
+    const good = k === 3;
+    return (
+      <g>
+        <rect x={x} y="16" width={W} height="176" fill={bad ? C.coralPale : good ? C.greenPale : C.term} stroke={bad ? C.coral : good ? C.green : C.line} />
+        <text x={x + 12} y="38" font-size="12.5" fill={bad ? C.coralText : good ? C.greenText : C.blue} font-weight="600">{s.n} {s.name}</text>
+        {s.lines.map((l, i) => (
+          <text x={x + 12} y={60 + i * 16} font-size={l.startsWith('sandbox') || l.startsWith('grep') ? '9.5' : '10.5'} fill={l.startsWith('sandbox') || l.startsWith('grep') ? C.muted : C.ink2}>{l}</text>
+        ))}
+        {bad && (
+          <g>
+            <text x={x + 12} y="58" font-size="10" fill={C.coralText}>nothing committed</text>
+            <rect x={x + 8} y="68" width={W - 16} height="88" fill="#fff" stroke={C.coral} />
+            <text x={x + 14} y="82" font-size="8.6" fill={C.ghost}>src/cart.js</text>
+            {markers.map((m, i) => (
+              <text x={x + 14} y={98 + i * 12} font-size="8.6" fill={m.startsWith('<') || m.startsWith('=') || m.startsWith('>') ? C.coralText : C.ink}>{m}</text>
+            ))}
+            <text x={x + 12} y="174" font-size="9.5" fill={C.coralText}>the Workspace now</text>
+            <text x={x + 12} y="186" font-size="9.5" fill={C.coralText}>follows C2</text>
+          </g>
+        )}
+        {good && (
+          <g>
+            <circle cx={x + 40} cy="136" r="11" fill="#fff" stroke={C.ink} stroke-width="1.6" />
+            <text x={x + 40} y="139.4" font-size="9" fill={C.ink} text-anchor="middle" font-weight="600">C2</text>
+            <line x1={x + 51} y1="136" x2={x + 99} y2="136" stroke={C.ink} stroke-width="1.6" />
+            <circle cx={x + 110} cy="136" r="11" fill="#fff" stroke={C.green} stroke-width="1.6" />
+            <text x={x + 110} y="139.4" font-size="9" fill={C.greenText} text-anchor="middle" font-weight="600">C3</text>
+            <text x={x + 12} y="174" font-size="9.5" fill={C.greenText}>Committed ✓</text>
+          </g>
+        )}
+        {k < steps.length - 1 && (
+          <line x1={x + W + 2} y1="104" x2={X(k + 1) - 3} y2="104" stroke={C.muted} stroke-width="1.4" marker-end="url(#cl-arrow)" />
+        )}
+      </g>
+    );
+  })}
+
+  {/* markers left: refused again, back to fixing */}
+  <path d={`M${X(3) + W / 2} 194 V226 H${X(2) + W / 2} V198`} fill="none" stroke={C.coral} stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#cl-arrow-coral)" />
+  <text x={X(2) + W / 2 - 10} y="230" font-size="10.5" fill={C.coralText} text-anchor="end">markers still in a file: refused again, keep fixing</text>
+</svg>

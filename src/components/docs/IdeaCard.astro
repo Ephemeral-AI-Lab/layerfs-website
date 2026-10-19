@@ -1,0 +1,30 @@
+---
+// One of the home page's six idea cards, copied for the docs: icon, title, claim, the
+// animated scene and its points. The scene keeps the card's 300 x 110 frame, so it grows
+// with the article's width instead of a fixed height.
+import Scene from '../main/page3/Scene.astro';
+import IdeaIcon from './IdeaIcon.astro';
+import { idea as find, type IdeaId } from '../main/page3/ideas';
+
+const { id, n } = Astro.props as { id: IdeaId; n: number };
+const idea = find(id);
+---
+<article class="idea-card my-5 flex flex-col gap-3 border border-line bg-white px-5 py-4 shadow-[0_1px_0_#E2DED6]">
+  <div class="flex items-center gap-3">
+    <IdeaIcon idea={id} />
+    <h3 class="m-0 min-w-0 flex-1 text-[20px] leading-tight font-semibold tracking-tight text-ink">{idea.title}</h3>
+    <span class="font-mono text-[12px] text-ghost" aria-hidden="true">{String(n).padStart(2, '0')}</span>
+  </div>
+  <p class="m-0 text-[16px] leading-snug font-medium text-ink-2">{idea.claim}</p>
+  <div class="flex aspect-[300/110] w-full items-center justify-center border border-line-2 bg-term px-2 py-1.5">
+    <Scene id={id} />
+  </div>
+  <ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-[14px] leading-[1.45] text-muted">
+    {idea.points.map(([k, v]) => (
+      <li class="m-0 flex gap-2">
+        <span class="mt-[0.55em] size-[5px] flex-none" style={`background:${idea.color}`} aria-hidden="true"></span>
+        <span><b class="font-semibold text-ink-2">{k}:</b> {v}</span>
+      </li>
+    ))}
+  </ul>
+</article>

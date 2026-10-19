@@ -1,0 +1,41 @@
+---
+// LayerFS × partner: the LayerFS mark, a thin grey ×, then the partner's own mark at the same
+// optical height. LayerFS always comes first and the partner's mark is never recolored or
+// redrawn. Only spans, so it can sit inside a link. `wordmark` adds "LayerFS" after the mark;
+// `name` adds the partner's name after its mark. A partner without a logo shows its name.
+import Mark from './Mark.astro';
+import type { Integration } from './docs/integrations';
+
+interface Props {
+  integration: Integration;
+  size?: number; // the marks' height in px
+  wordmark?: boolean;
+  name?: boolean;
+  class?: string;
+}
+const { integration: i, size = 22, wordmark = false, name = true, class: className = '' } = Astro.props;
+const logo = i.logo;
+const font = Math.round(size * 0.78);
+---
+<span class={`inline-flex items-center whitespace-nowrap text-ink ${className}`} style={{ gap: `${Math.round(size * 0.34)}px`, fontSize: `${font}px` }}>
+  <span class="inline-flex items-center" style={{ gap: `${Math.round(size * 0.22)}px` }}>
+    <Mark size={size} class="flex-none" />
+    {wordmark ? <span class="leading-none font-semibold tracking-tight">Layer<span class="text-blue">FS</span></span> : <span class="sr-only">LayerFS</span>}
+  </span>
+  <span class="leading-none font-light text-ghost" aria-hidden="true">×</span>
+  <span class="sr-only">and</span>
+  <span class="inline-flex items-center" style={{ gap: `${Math.round(size * 0.22)}px` }}>
+    {logo && (
+      <span class="relative inline-block flex-none" style={{ width: `${size}px`, height: `${size}px` }}>
+        <img
+          src={logo.src}
+          alt={name ? '' : i.name}
+          width={Math.round(size * logo.scale)}
+          height={Math.round(size * logo.scale)}
+          class="absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2"
+        />
+      </span>
+    )}
+    {(name || !logo) && <span class="leading-none font-semibold tracking-tight">{i.name}</span>}
+  </span>
+</span>

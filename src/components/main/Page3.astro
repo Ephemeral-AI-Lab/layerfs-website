@@ -1,0 +1,107 @@
+---
+// The second page (id page-2): the ten ideas behind LayerFS. The six core ideas are cards with
+// an animated agent scene; the four supporting ideas are compact cards. Every card links to
+// its idea on the docs Core ideas page (where the supporting ideas' scenes play). From lg up
+// the page fills one screen: the core cards as a 3 x 2 grid, the supporting ones in a row
+// under it, and from xl in a column beside it, so all ten fit a wide, short screen. On a
+// shorter screen the rows grow to fit their text and the page scrolls, so no card clips.
+// Figures that show numbers are illustrative until a store.stats or trace receipt backs them
+// (see docs/page3-topics.md).
+import Scene from './page3/Scene.astro';
+import { coreIdeas, ideas, supportingIdeas } from './page3/ideas';
+
+const word = (n: number) => ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][n] ?? String(n);
+---
+<section id="page-2" aria-labelledby="page-2-title" class="page mx-auto flex max-w-[1440px] flex-col gap-[clamp(14px,2.4vh,28px)] px-4 py-10 sm:px-[clamp(16px,4vw,56px)] lg:min-h-dvh lg:py-[clamp(16px,3vh,32px)]">
+  <header class="flex flex-none flex-wrap items-end justify-between gap-x-8 gap-y-2">
+    <div>
+      <p class="m-0 font-mono text-[12px] font-medium tracking-[0.14em] text-blue uppercase">Why LayerFS</p>
+      <h2 id="page-2-title" class="m-0 mt-1 text-[clamp(24px,2.6vw,36px)] leading-tight font-semibold tracking-tight">{word(ideas.length)} ideas, one filesystem.</h2>
+    </div>
+    <p class="m-0 font-mono text-[12.5px] text-muted">{word(coreIdeas.length).toLowerCase()} core · {word(supportingIdeas.length).toLowerCase()} supporting</p>
+  </header>
+
+  <!-- Core grid and supporting ideas: stacked up to xl, side by side from xl. -->
+  <div class="flex min-h-0 flex-col gap-[clamp(14px,2.4vh,28px)] lg:flex-1 xl:flex-row xl:gap-3">
+  <div class="grid min-h-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:flex-1 lg:grid-cols-3 lg:grid-rows-[repeat(2,minmax(min-content,1fr))]">
+    {coreIdeas.map((idea, i) => (
+      <article class="group relative flex min-h-0 min-w-0 flex-col gap-[clamp(6px,1.2vh,12px)] overflow-hidden border border-line bg-white transition-colors hover:border-blue px-[clamp(14px,1.4vw,22px)] py-[clamp(12px,1.8vh,20px)] shadow-[0_1px_0_#E2DED6]">
+        <div class="flex items-center gap-3">
+          <svg width="28" height="28" viewBox="-1 -1 10 10" shape-rendering="crispEdges" aria-hidden="true" class="flex-none">
+            <rect x="-1" y="-1" width="10" height="10" fill={idea.color} />
+            <path fill="#FFFFFF" d={idea.path} />
+          </svg>
+          <h3 class="m-0 min-w-0 flex-1 text-[clamp(17px,1.5vw,21px)] leading-tight font-semibold tracking-tight">
+            <!-- The title links to the idea in the docs; its ::after covers the card, so the whole card is clickable. -->
+            <a href={`/docs/core-ideas/#idea-${idea.id}`} class="text-ink no-underline after:absolute after:inset-0 after:content-[''] group-hover:text-blue">{idea.title}</a>
+          </h3>
+          <span class="font-mono text-[12px] text-ghost group-hover:text-blue" aria-hidden="true">{String(i + 1).padStart(2, '0')} →</span>
+        </div>
+        <p class="m-0 text-[clamp(14px,1.1vw,16px)] leading-snug font-medium text-ink-2">{idea.claim}</p>
+
+        <div class="pointer-events-none relative flex h-[132px] min-h-[96px] flex-none items-center justify-center border border-line-2 bg-term px-2 py-1.5 lg:h-auto lg:flex-1">
+          <!-- Positioned from lg up so the scene fills the space left by the text without setting the row height.
+               Clicks pass through it to the card's link. -->
+          <div class="flex h-full w-full items-center justify-center lg:absolute lg:inset-0 lg:px-2 lg:py-1.5">
+            <Scene id={idea.id} />
+          </div>
+        </div>
+
+        {/* On a short screen the bullets give way so all ten ideas still fit; the docs carry them. */}
+        <ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-[13px] leading-[1.4] text-muted lg:[@media(max-height:799px)]:hidden">
+          {idea.points.map((point) => (
+            <li class="flex gap-2">
+              <span class="mt-[0.5em] size-[5px] flex-none" style={`background:${idea.color}`} aria-hidden="true"></span>
+              {Array.isArray(point)
+                ? <span><b class="font-semibold text-ink-2">{point[0]}:</b> {point[1]}</span>
+                : <span>{point}</span>}
+            </li>
+          ))}
+        </ul>
+      </article>
+    ))}
+  </div>
+
+  <!-- The supporting ideas: one compact card each, linking to its section in the docs. From xl
+       they stand in a column beside the core grid, sharing its height. -->
+  <div class="flex flex-none flex-col gap-2 xl:w-[clamp(230px,19vw,290px)]">
+    <p class="m-0 font-mono text-[11.5px] tracking-[0.12em] text-ghost uppercase xl:sr-only">{word(supportingIdeas.length)} supporting ideas</p>
+    <ul class="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4 xl:flex-1 xl:grid-cols-1 xl:grid-rows-4">
+      {supportingIdeas.map((idea, i) => (
+        <li class="flex min-w-0">
+          <a href={`/docs/core-ideas/#idea-${idea.id}`} class="group flex w-full min-w-0 flex-col gap-[clamp(4px,0.8vh,8px)] border border-line bg-white px-4 py-[clamp(8px,1.3vh,14px)] text-ink no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue xl:justify-center">
+            <span class="flex items-center gap-2.5">
+              <svg width="22" height="22" viewBox="-1 -1 10 10" shape-rendering="crispEdges" aria-hidden="true" class="flex-none">
+                <rect x="-1" y="-1" width="10" height="10" fill={idea.color} />
+                <path fill="#FFFFFF" d={idea.path} />
+              </svg>
+              <span class="min-w-0 flex-1 text-[15px] leading-tight font-semibold tracking-tight group-hover:text-blue">{idea.title}</span>
+              <span class="flex-none font-mono text-[11.5px] text-ghost group-hover:text-blue" aria-hidden="true">{String(coreIdeas.length + i + 1).padStart(2, '0')} →</span>
+            </span>
+            <span class="text-[13px] leading-snug text-muted">{idea.claim}</span>
+            {/* Their bullets, only beside the core grid on a screen tall enough to hold them. */}
+            <span class="hidden flex-col gap-0.5 text-[12px] leading-[1.35] text-muted xl:[@media(min-height:1000px)]:flex">
+              {idea.points.map(([k, v]) => (
+                <span class="flex gap-1.5">
+                  <span class="mt-[0.5em] size-[4px] flex-none" style={`background:${idea.color}`} aria-hidden="true"></span>
+                  <span><b class="font-semibold text-ink-2">{k}:</b> {v}</span>
+                </span>
+              ))}
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+  </div>
+</section>
+
+<script>
+  // SMIL ignores the CSS reduced-motion rule, so freeze each scene on its representative frame.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const svg of document.querySelectorAll<SVGSVGElement>('#page-2 svg[data-still]')) {
+      svg.setCurrentTime(Number(svg.dataset.still));
+      svg.pauseAnimations();
+    }
+  }
+</script>

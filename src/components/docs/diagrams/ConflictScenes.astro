@@ -1,0 +1,251 @@
+---
+// Concepts, Merge and conflicts: the scene beside each conflict demo's terminal
+// (ConflictDemo.astro). A scene is a list of shapes; a shape with `at: k` shows once the
+// terminal's call k has finished, and one with `before: k` until then. The page renders
+// the final state (every `before` shape hidden), so without script or with reduced motion
+// the scene shows how the conflict ended. Steps follow conflict-demos.ts.
+import { C } from './palette';
+import type { ConflictCase } from '../conflict-demos';
+
+const { kind } = Astro.props as { kind: ConflictCase };
+
+type When = { at?: number; before?: number };
+type Tone = 'plain' | 'green' | 'coral' | 'blue';
+type Shape = When &
+  (
+    | { t: 'dot'; x: number; y: number; label: string; tone?: Tone }
+    | { t: 'line'; x1: number; y1: number; x2: number; y2: number; tone?: Tone; dash?: boolean; arrow?: boolean }
+    | { t: 'chip'; x: number; y: number; text: string; tone?: Tone }
+    | { t: 'text'; x: number; y: number; text: string; tone?: Tone; size?: number; anchor?: 'start' | 'middle' | 'end' }
+    | { t: 'agent'; x: number; y: number; img: string; name: string }
+    | { t: 'box'; x: number; y: number; w: number; h: number; tone?: Tone; dash?: boolean }
+  );
+
+const ink = { plain: C.ink, green: C.greenText, coral: C.coralText, blue: C.blue };
+const stroke = { plain: C.ink, green: C.green, coral: C.coral, blue: C.blue };
+const fill = { plain: '#fff', green: C.greenPale, coral: C.coralPale, blue: C.bluePale };
+
+// Captions run along the bottom, one per stage.
+const captions = (lines: string[]): Shape[] =>
+  lines.map((text, k) => ({ t: 'text', x: 16, y: 206, text, size: 11, tone: 'blue', at: k || undefined, before: k < lines.length - 1 ? k + 1 : undefined }));
+
+const lane = (name: string, y: number): Shape => ({ t: 'text', x: 16, y: y + 4, text: name, size: 11 });
+
+// Two agents commit to one Branch, cart, along y = 156.
+const commitEdit: Shape[] = [
+  lane('cart', 156),
+  { t: 'line', x1: 84, y1: 156, x2: 230, y2: 156 },
+  { t: 'line', x1: 230, y1: 156, x2: 430, y2: 156, tone: 'green', at: 4 },
+  { t: 'dot', x: 84, y: 156, label: 'C1' },
+  { t: 'dot', x: 230, y: 156, label: 'C2' },
+  { t: 'text', x: 230, y: 186, text: "A's Commit", size: 9.5, anchor: 'middle' },
+  { t: 'agent', x: 230, y: 18, img: 'frog', name: 'agent A' },
+  { t: 'chip', x: 230, y: 74, text: 'cents(price) * qty' },
+  { t: 'line', x1: 230, y1: 96, x2: 230, y2: 143, arrow: true },
+  { t: 'agent', x: 350, y: 18, img: 'bot', name: 'agent B' },
+  { t: 'box', x: 420, y: 12, w: 284, h: 110 },
+  { t: 'text', x: 432, y: 30, text: "B's Workspace · src/cart.js", size: 10.5 },
+  { t: 'text', x: 432, y: 58, text: 'const total = price * quantity;', size: 10.5, before: 1 },
+  { t: 'text', x: 432, y: 54, text: '<<<<<<< workspace', size: 10.5, tone: 'coral', at: 1, before: 3 },
+  { t: 'text', x: 432, y: 67, text: 'const total = price * quantity;', size: 10.5, at: 1, before: 3 },
+  { t: 'text', x: 432, y: 80, text: '=======', size: 10.5, tone: 'coral', at: 1, before: 3 },
+  { t: 'text', x: 432, y: 93, text: 'const total = cents(price) * qty;', size: 10.5, at: 1, before: 3 },
+  { t: 'text', x: 432, y: 106, text: '>>>>>>> cart@C2', size: 10.5, tone: 'coral', at: 1, before: 3 },
+  { t: 'box', x: 426, y: 43, w: 272, h: 69, tone: 'blue', dash: true, at: 2, before: 3 },
+  { t: 'text', x: 692, y: 30, text: 'cat', size: 10.5, tone: 'blue', anchor: 'end', at: 2, before: 3 },
+  { t: 'text', x: 432, y: 58, text: 'const total = cents(price) * quantity;', size: 10.5, tone: 'green', at: 3 },
+  { t: 'text', x: 692, y: 140, text: 'based on C1', size: 9.5, anchor: 'end', before: 1 },
+  { t: 'text', x: 692, y: 140, text: 'now follows C2', size: 9.5, tone: 'coral', anchor: 'end', at: 1 },
+  { t: 'line', x1: 455, y1: 122, x2: 436, y2: 142, arrow: true },
+  { t: 'box', x: 388, y: 143, w: 84, h: 26, tone: 'coral', at: 1, before: 4 },
+  { t: 'text', x: 430, y: 160, text: 'Conflict', size: 10.5, tone: 'coral', anchor: 'middle', at: 1, before: 4 },
+  { t: 'dot', x: 430, y: 156, label: 'C3', tone: 'green', at: 4 },
+  ...captions([
+    'A committed C2 first. B changed the same line in its Workspace.',
+    "B's Commit is refused. The merge, with markers, is now in its Workspace, which follows C2.",
+    'The marker block is ordinary text: any command can read it.',
+    'B writes the line both changes wanted.',
+    "No marker block left: B's Commit lands on C2 as C3.",
+  ]),
+];
+
+const commitLww: Shape[] = [
+  lane('cart', 156),
+  { t: 'line', x1: 84, y1: 156, x2: 214, y2: 156, at: 1 },
+  { t: 'line', x1: 214, y1: 156, x2: 344, y2: 156, at: 2 },
+  { t: 'line', x1: 344, y1: 156, x2: 474, y2: 156, tone: 'green', at: 3 },
+  { t: 'dot', x: 84, y: 156, label: 'C1' },
+  { t: 'chip', x: 214, y: 112, text: '/.lww  dist/', tone: 'blue', at: 1 },
+  { t: 'dot', x: 214, y: 156, label: 'C2', at: 1 },
+  { t: 'text', x: 214, y: 186, text: 'the rule', size: 9.5, anchor: 'middle', at: 1 },
+  { t: 'agent', x: 344, y: 14, img: 'frog', name: 'agent A' },
+  { t: 'chip', x: 344, y: 70, text: 'dist/app.js 10:02' },
+  { t: 'line', x1: 344, y1: 92, x2: 344, y2: 143, arrow: true, at: 2 },
+  { t: 'dot', x: 344, y: 156, label: 'C3', at: 2 },
+  { t: 'agent', x: 474, y: 14, img: 'bot', name: 'agent B' },
+  { t: 'chip', x: 474, y: 70, text: 'dist/app.js 10:05' },
+  { t: 'line', x1: 474, y1: 92, x2: 474, y2: 143, arrow: true, at: 3 },
+  { t: 'dot', x: 474, y: 156, label: 'C4', tone: 'green', at: 3 },
+  { t: 'chip', x: 600, y: 146, text: "kept B's: newer", tone: 'green', at: 3 },
+  ...captions([
+    'Both agents will rebuild, so both Commits change dist/app.js.',
+    'A /.lww rule on cart names dist/: for those paths the newest version wins.',
+    "A's Commit lands first, as C3.",
+    "B's Commit meets C3. Its dist/app.js is newer, so it is kept: no conflict.",
+  ]),
+];
+
+// Two Branches from one merge base, C1, merged into a new Branch, cart.ab.
+const fork: Shape[] = [
+  lane('cart.a', 56),
+  lane('cart.b', 150),
+  { t: 'line', x1: 84, y1: 103, x2: 210, y2: 56 },
+  { t: 'line', x1: 84, y1: 103, x2: 210, y2: 150 },
+  { t: 'dot', x: 84, y: 103, label: 'C1' },
+  { t: 'text', x: 68, y: 125, text: 'merge base', size: 9.5, anchor: 'middle' },
+];
+const refused: Shape[] = [
+  { t: 'line', x1: 221, y1: 58, x2: 548, y2: 98, tone: 'coral', dash: true, at: 1, before: 3 },
+  { t: 'line', x1: 221, y1: 148, x2: 548, y2: 108, tone: 'coral', dash: true, at: 1, before: 3 },
+  { t: 'box', x: 548, y: 90, w: 84, h: 26, tone: 'coral', at: 1, before: 3 },
+  { t: 'text', x: 590, y: 107, text: 'Conflict', size: 10.5, tone: 'coral', anchor: 'middle', at: 1, before: 3 },
+  { t: 'text', x: 590, y: 134, text: 'nothing created', size: 9.5, tone: 'coral', anchor: 'middle', at: 1, before: 3 },
+];
+const merged = (at: number, fromA: number, fromB: number): Shape[] => [
+  { t: 'line', x1: fromA + 11, y1: 58, x2: 580, y2: 97, tone: 'green', arrow: true, at },
+  { t: 'line', x1: fromB + 11, y1: 148, x2: 580, y2: 109, tone: 'green', arrow: true, at },
+  { t: 'dot', x: 590, y: 103, label: 'M', tone: 'green', at },
+  { t: 'text', x: 590, y: 80, text: 'cart.ab', size: 11, tone: 'green', anchor: 'middle', at },
+];
+
+const mergeEdit: Shape[] = [
+  ...fork,
+  { t: 'dot', x: 210, y: 56, label: 'A2' },
+  { t: 'dot', x: 210, y: 150, label: 'B2' },
+  { t: 'chip', x: 210, y: 14, text: 'cents(price) * qty' },
+  { t: 'chip', x: 210, y: 172, text: 'price * quantity' },
+  ...refused,
+  { t: 'box', x: 140, y: 10, w: 140, h: 28, tone: 'blue', dash: true, at: 2, before: 3 },
+  { t: 'box', x: 140, y: 168, w: 140, h: 28, tone: 'blue', dash: true, at: 2, before: 3 },
+  { t: 'text', x: 210, y: 107, text: 'diff_files', size: 10.5, tone: 'blue', anchor: 'middle', at: 2, before: 3 },
+  { t: 'line', x1: 221, y1: 56, x2: 369, y2: 56, tone: 'green', at: 3 },
+  { t: 'line', x1: 221, y1: 150, x2: 369, y2: 150, tone: 'green', at: 3 },
+  { t: 'dot', x: 380, y: 56, label: 'A3', tone: 'green', at: 3 },
+  { t: 'dot', x: 380, y: 150, label: 'B3', tone: 'green', at: 3 },
+  { t: 'chip', x: 380, y: 14, text: 'cents(price) * quantity', tone: 'green', at: 3 },
+  { t: 'chip', x: 380, y: 172, text: 'cents(price) * quantity', tone: 'green', at: 3 },
+  ...merged(4, 380, 380),
+  ...captions([
+    'cart.a and cart.b changed the same line since C1.',
+    'The merge finds a conflict and creates nothing; cart.a and cart.b are as they were.',
+    'Compare the two versions.',
+    'Edit each side to the line both wanted. Now they agree.',
+    'Merged clean: cart.ab, one Commit with two parents.',
+  ]),
+];
+
+const mergeLww: Shape[] = [
+  ...fork,
+  { t: 'dot', x: 210, y: 56, label: 'A2' },
+  { t: 'dot', x: 210, y: 150, label: 'B2' },
+  { t: 'chip', x: 210, y: 14, text: 'dist/app.js 10:02' },
+  { t: 'chip', x: 210, y: 172, text: 'dist/app.js 10:05' },
+  ...refused,
+  { t: 'line', x1: 221, y1: 56, x2: 369, y2: 56, at: 2 },
+  { t: 'dot', x: 380, y: 56, label: 'A3', at: 2 },
+  { t: 'chip', x: 380, y: 14, text: '/.lww  dist/', tone: 'blue', at: 2 },
+  ...merged(3, 380, 210),
+  { t: 'chip', x: 590, y: 124, text: "kept cart.b's: newer", tone: 'green', at: 3 },
+  ...captions([
+    'Both Branches rebuilt since C1, so dist/app.js differs on each side.',
+    'The merge conflicts on dist/app.js and creates nothing.',
+    "A /.lww rule on cart.a, the merge's first side, names dist/.",
+    "Merged clean: cart.b's build is newer, so it is kept.",
+  ]),
+];
+
+const scenes: Record<ConflictCase, { shapes: Shape[]; title: string; desc: string }> = {
+  'commit-edit': {
+    shapes: commitEdit,
+    title: 'A Commit conflict resolved by updating the file',
+    desc: "Agents A and B both changed the same line of src/cart.js from C1. A commits C2 first. B's Commit is refused with Conflict; its Workspace now holds a marker block and follows C2. B reads the markers, writes the line both wanted, and commits again, landing as C3.",
+  },
+  'commit-lww': {
+    shapes: commitLww,
+    title: 'A Commit conflict decided by a /.lww rule',
+    desc: "A /.lww rule on cart names dist/. Agent A's build commits as C3. Agent B's later build also changed dist/app.js; its Commit merges onto C3 and keeps B's newer file, with no conflict, as C4.",
+  },
+  'merge-edit': {
+    shapes: mergeEdit,
+    title: 'A Branch merge conflict resolved by updating the files',
+    desc: 'cart.a and cart.b changed the same line of src/cart.js since their merge base C1. Merging them is refused with Conflict and creates nothing. After both sides are edited to the same line, the merge is clean and creates cart.ab, one Commit with two parents.',
+  },
+  'merge-lww': {
+    shapes: mergeLww,
+    title: 'A Branch merge conflict decided by a /.lww rule',
+    desc: "cart.a and cart.b both rebuilt dist/app.js. Merging them is refused with Conflict. After a /.lww rule naming dist/ is added to cart.a, the merge is clean and keeps cart.b's newer dist/app.js in cart.ab.",
+  },
+};
+const { shapes, title, desc } = scenes[kind];
+const id = `cs-${kind}`;
+const when = (s: When) => ({
+  'data-at': s.at,
+  'data-before': s.before,
+  class: s.before ? 'off' : undefined,
+});
+const width = (text: string) => text.length * 6.1 + 18;
+---
+<svg viewBox="0 0 720 216" role="img" aria-labelledby={`${id}-title ${id}-desc`} font-family="IBM Plex Mono, ui-monospace, monospace" class="conflict-scene">
+  <title id={`${id}-title`}>{title}</title>
+  <desc id={`${id}-desc`}>{desc}</desc>
+  <defs>
+    {(['plain', 'green'] as const).map((tone) => (
+      <marker id={`${id}-arrow-${tone}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0 0L8 4L0 8Z" fill={tone === 'green' ? C.green : C.muted} />
+      </marker>
+    ))}
+  </defs>
+  {shapes.map((s) => {
+    const tone = s.tone ?? 'plain';
+    switch (s.t) {
+      case 'dot':
+        return (
+          <g {...when(s)}>
+            <circle cx={s.x} cy={s.y} r="11" fill={fill[tone]} stroke={stroke[tone]} stroke-width="1.6" />
+            <text x={s.x} y={s.y + 3.4} font-size="9" fill={ink[tone]} text-anchor="middle" font-weight="600">{s.label}</text>
+          </g>
+        );
+      case 'line':
+        return (
+          <line {...when(s)} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2}
+            stroke={tone === 'plain' ? (s.arrow ? C.muted : C.ink) : stroke[tone]} stroke-width={s.arrow ? 1.4 : 1.6}
+            stroke-dasharray={s.dash ? '5 4' : undefined}
+            marker-end={s.arrow ? `url(#${id}-arrow-${tone === 'green' ? 'green' : 'plain'})` : undefined} />
+        );
+      case 'chip':
+        return (
+          <g {...when(s)}>
+            <rect x={s.x - width(s.text) / 2} y={s.y} width={width(s.text)} height="20" fill={fill[tone]} stroke={tone === 'plain' ? C.line : stroke[tone]} />
+            <text x={s.x} y={s.y + 14} font-size="10" fill={tone === 'plain' ? C.ink2 : ink[tone]} text-anchor="middle">{s.text}</text>
+          </g>
+        );
+      case 'text':
+        return (
+          <text {...when(s)} x={s.x} y={s.y} font-size={s.size ?? 10} fill={tone === 'plain' ? C.ink2 : ink[tone]} text-anchor={s.anchor ?? 'start'}>{s.text}</text>
+        );
+      case 'agent':
+        return (
+          <g {...when(s)}>
+            <image href={`/agents/${s.img}.png`} x={s.x - 15} y={s.y} width="30" height="30" style="image-rendering: pixelated" />
+            <text x={s.x} y={s.y + 44} font-size="10.5" fill={C.ink} text-anchor="middle">{s.name}</text>
+          </g>
+        );
+      case 'box':
+        return (
+          <rect {...when(s)} x={s.x} y={s.y} width={s.w} height={s.h}
+            fill={s.dash ? 'none' : tone === 'plain' ? '#fff' : fill[tone]} stroke={tone === 'plain' ? C.line : stroke[tone]}
+            stroke-dasharray={s.dash ? '5 4' : undefined} />
+        );
+    }
+  })}
+</svg>

@@ -1,0 +1,11 @@
+---
+// One of the six ideas' pixel icons, the same art as the home page's cards.
+import { idea as find, type IdeaId } from '../main/page3/ideas';
+
+const { idea, size = 28 } = Astro.props as { idea: IdeaId; size?: number };
+const { color, path } = find(idea);
+---
+<svg width={size} height={size} viewBox="-1 -1 10 10" shape-rendering="crispEdges" aria-hidden="true" class="flex-none">
+  <rect x="-1" y="-1" width="10" height="10" fill={color} />
+  <path fill="#FFFFFF" d={path} />
+</svg>

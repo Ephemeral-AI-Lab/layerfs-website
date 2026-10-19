@@ -1,0 +1,307 @@
+---
+// The animated scenes of core ideas 7 to 10, drawn inside Scene.astro's 300 x 110 SVG in the
+// same style (SVG + SMIL, the 14 pixel agents). Scene.astro holds their labels and still
+// frames. Figures in them are illustrative, not measurements.
+import { bob, shown, timeline, travel } from './smil';
+
+const { id } = Astro.props as { id: string };
+
+const img = (name: string) => `/agents/${name}.png`;
+const C = {
+  ink: '#1E2533', muted: '#5B6372', ghost: '#8A8780', line: '#D8D4CB', dash: '#CFCAC0',
+  blue: '#2F5BB5', bluePale: '#E6EEFA', coral: '#E07A5A', coralText: '#B8502C', coralPale: '#FBE9E2',
+  green: '#3E9B74', greenText: '#2E7D5B', greenPale: '#E7F4EE', purple: '#7B61C9', purplePale: '#EFEBFA',
+  amber: '#C99A0E', amberPale: '#FBF3DC', pink: '#D9468C', pinkPale: '#FBE6F0',
+};
+
+// 7. Auto checkpoints. Each tool call that changes files drops a Commit on the Branch; a
+//    read-only call (npm test) ends UpToDate and drops nothing. A bad call (rm -rf src) is just
+//    another checkpoint: the agent forks from the one before it and carries on.
+const D7 = 10;
+const LINE7 = 50;
+const calls7 = [
+  { op: 'write', s: 0.04, x: 84, c: 'C41' },
+  { op: 'edit', s: 0.16, x: 128, c: 'C42' },
+  { op: 'npm test', s: 0.28, x: 0, c: '' },
+  { op: 'rm -rf src', s: 0.4, x: 172, c: 'C43', bad: true },
+].map((k) => ({ ...k, at: k.s + 0.07 }));
+const REWIND = 0.56;
+const FIX = 0.7;
+const FORK7 = `M128 ${LINE7} C150 ${LINE7} 150 88 172 88 L292 88`;
+
+// 8. Append-only immutable objects. A writer appends sealed packs to the Store, each named by
+//    its content hash; a reader keeps reading an older pack while the writer works. An attempt
+//    to overwrite a sealed pack is refused.
+const D8 = 10;
+const packs8 = ['a3f2', '09bc', 'e71d', '5c40', 'd2a8'].map((hash, k) => {
+  const s = 0.04 + k * 0.11;
+  return { hash, x: 88 + k * 41, s, at: s + 0.07 };
+});
+const OVERWRITE: [number, number] = [0.66, 0.74];
+
+// 9. .lww rules. Two agents change the same two files. The lockfile matches a /.lww rule, so
+//    the newer edit wins with no conflict; the source file has no rule and ends in Conflict
+//    with markers.
+const D9 = 10;
+const rows9 = [
+  { file: 'package-lock.json', y: 62, color: C.amber, rule: true },
+  { file: 'src/cart.ts', y: 90, color: C.blue, rule: false },
+];
+const edits9 = [
+  { agent: 'frog', ay: 14, s: 0.05, time: '10:01', tx: 196 },
+  { agent: 'cactus', ay: 66, s: 0.18, time: '10:03', tx: 228 },
+];
+const RULE: [number, number] = [0.36, 0.5];
+const RESULT = [0.5, 0.62];
+
+// 10. Big file, small edit. One write lands in the middle of a large file: only the written
+//     extent changes, the Commit rebuilds only that extent's path in the file's tree, and the
+//     rest is shared with the old version. A second, smaller write follows.
+const D10 = 10;
+const BAR = { x: 40, y: 22, w: 252, h: 14, n: 24 };
+const seg = (k: number) => BAR.x + (k * BAR.w) / BAR.n;
+const SEG_W = BAR.w / BAR.n;
+const edits10 = [
+  { k: 14, s: 0.08, commit: 0.24, leaf: [192, 84], mid: [222, 68], label: 'write 4 KiB' },
+  { k: 5, s: 0.5, commit: 0.64, leaf: [98, 84], mid: [110, 68], label: 'write 1 KiB' },
+];
+const ROOT: [number, number] = [166, 52];
+const MIDS: [number, number][] = [[110, 68], [222, 68]];
+// Leaves sit under the extents they hold, so an edit drops straight down to its leaf.
+const LEAVES: [number, number][] = [[64, 84], [98, 84], [134, 84], [160, 84], [192, 84], [250, 84]];
+const parentOf = (x: number) => (x < 166 ? MIDS[0] : MIDS[1]);
+---
+{id === 'checkpoints' && (
+  <g>
+    <text x="40" y="10" font-size="8" fill={C.ghost}>every tool call → a checkpoint</text>
+    <g>
+      <animateTransform {...bob(1)} />
+      <image href={img('bot')} x="4" y="28" width="28" height="28" preserveAspectRatio="xMidYMax meet" />
+    </g>
+    <text x="40" y={LINE7 + 14} font-size="7.5" fill={C.ghost}>cart</text>
+    <line x1="40" y1={LINE7} x2="292" y2={LINE7} stroke={C.line} stroke-width="2" />
+
+    {calls7.map((k) => (
+      <text x={k.x || 222} y="26" text-anchor="middle" font-size="7.5" font-weight="600" fill={k.bad ? C.coralText : C.purple} opacity="0">
+        {k.op}
+        <animate {...shown(D7, [[k.s, k.at + 0.06]])} />
+      </text>
+    ))}
+    {/* the read-only call commits nothing */}
+    <text x="222" y="38" text-anchor="middle" font-size="7.5" fill={C.ghost} opacity="0">
+      UpToDate · no commit
+      <animate {...shown(D7, [[calls7[2].at, calls7[2].at + 0.1]])} />
+    </text>
+
+    {calls7.filter((k) => k.c).map((k) => (
+      <g transform={`translate(${k.x} ${LINE7})`}>
+        <g opacity="0">
+          <animateMotion {...travel(D7, 'M0 -18 L0 0', k.s + 0.02, k.at)} />
+          <animate {...timeline(D7, k.bad
+            ? [[k.s + 0.02, 0], [k.s + 0.03, 1], [REWIND + 0.04, 1], [REWIND + 0.08, 0.3], [0.96, 0.3], [0.98, 0]]
+            : [[k.s + 0.02, 0], [k.s + 0.03, 1], [0.96, 1], [0.98, 0]])} />
+          <rect x="-5" y="-5" width="10" height="10" fill={k.bad ? C.coral : C.purple} />
+          <text x="0" y="16" text-anchor="middle" font-size="7.5" fill={k.bad ? C.coralText : C.ink}>{k.c}</text>
+        </g>
+      </g>
+    ))}
+    <text x="172" y="40" text-anchor="middle" font-size="7.5" fill={C.coralText} opacity="0">
+      ✗ tests fail
+      <animate {...shown(D7, [[calls7[3].at + 0.02, REWIND]])} />
+    </text>
+
+    {/* rewind: fork from the checkpoint before the bad one */}
+    <path d={`M170 ${LINE7 - 9} C160 ${LINE7 - 22} 140 ${LINE7 - 22} 130 ${LINE7 - 9}`} fill="none" stroke={C.purple} stroke-width="1.2" stroke-dasharray="2 2" opacity="0">
+      <animate {...shown(D7, [[REWIND, FIX]])} />
+    </path>
+    <text x="150" y="26" text-anchor="middle" font-size="7.5" fill={C.purple} opacity="0">
+      fork from C42
+      <animate {...shown(D7, [[REWIND, FIX]])} />
+    </text>
+    <circle cx="128" cy={LINE7} r="9" fill="none" stroke={C.purple} stroke-width="1.5" opacity="0">
+      <animate {...shown(D7, [[REWIND, FIX + 0.05]])} />
+    </circle>
+    <path d={FORK7} fill="none" stroke={C.purple} stroke-width="2" stroke-dasharray="200" stroke-dashoffset="200">
+      <animate {...timeline(D7, [[REWIND + 0.04, 200], [FIX, 0], [0.96, 0], [0.98, 200]], 'stroke-dashoffset')} calcMode="linear" />
+    </path>
+    <text x="40" y="92" font-size="7.5" fill={C.ghost} opacity="0">
+      cart.fix
+      <animate {...shown(D7, [[FIX - 0.06, 0.97]])} />
+    </text>
+    <g opacity="0">
+      <animate {...shown(D7, [[FIX + 0.04, 0.97]])} />
+      <rect x="217" y="83" width="10" height="10" fill={C.green} />
+      <text x="222" y="106" text-anchor="middle" font-size="7.5" fill={C.greenText}>C44 ✓ tests pass</text>
+    </g>
+  </g>
+)}
+
+{id === 'immutable' && (
+  <g>
+    <rect x="80" y="14" width="214" height="80" fill={C.greenPale} stroke={C.green} stroke-width="1.5" />
+    <text x="86" y="26" font-size="8.5" font-weight="600" fill={C.greenText}>store.db · append-only</text>
+    <text x="86" y="88" font-size="7.5" fill={C.greenText}>nothing rewritten · nothing deleted</text>
+    <line x1="88" y1="70" x2="286" y2="70" stroke={C.green} stroke-width="1" stroke-dasharray="1 4" opacity="0.6" />
+
+    {/* the writer appends; the reader reads an older pack all along */}
+    <g>
+      <animateTransform {...bob(2)} />
+      <image href={img('penguin')} x="6" y="12" width="28" height="30" preserveAspectRatio="xMidYMax meet" />
+    </g>
+    <text x="20" y="50" text-anchor="middle" font-size="7" fill={C.ghost}>writer</text>
+    <g>
+      <animateTransform {...bob(4)} />
+      <image href={img('snail')} x="6" y="62" width="28" height="24" preserveAspectRatio="xMidYMax meet" />
+    </g>
+    <text x="20" y="96" text-anchor="middle" font-size="7" fill={C.ghost}>reader</text>
+    <path d="M36 76 C60 76 90 66 103 58" fill="none" stroke={C.blue} stroke-width="1.2" stroke-dasharray="2 3">
+      <animate attributeName="stroke-dashoffset" values="10;0" dur="0.8s" repeatCount="indefinite" />
+    </path>
+    <text x="40" y="104" font-size="7" fill={C.blue}>reads never wait</text>
+
+    {packs8.map((p, k) => (
+      <g>
+        {/* the first pack is already there; each later one is appended by the writer */}
+        <g opacity={k === 0 ? 1 : 0}>
+          {k > 0 && <animateMotion {...travel(D8, `M${36 - p.x} 0 L0 0`, p.s, p.at)} />}
+          {k > 0 && <animate {...timeline(D8, [[p.s, 0], [p.s + 0.01, 1], [0.96, 1], [0.98, 0]])} />}
+          <rect x={p.x} y="34" width="32" height="28" fill="#FFFFFF" stroke={C.green} stroke-width="1.5" />
+          <text x={p.x + 16} y="52" text-anchor="middle" font-size="7.5" fill={C.ink}>{`#${p.hash}`}</text>
+        </g>
+        {/* sealed: a lock once the pack has landed */}
+        <g opacity={k === 0 ? 1 : 0}>
+          {k > 0 && <animate {...timeline(D8, [[p.at, 0], [p.at + 0.01, 1], [0.96, 1], [0.98, 0]])} />}
+          <rect x={p.x + 24} y="30" width="9" height="7" fill={C.green} />
+          <path d={`M${p.x + 26} 30 V27.5 a2.5 2.5 0 0 1 5 0 V30`} fill="none" stroke={C.green} stroke-width="1.3" />
+        </g>
+      </g>
+    ))}
+
+    {/* an overwrite bounces off a sealed pack */}
+    <g opacity="0">
+      <animateMotion path="M0 0 L58 0 L30 0" keyPoints="0;0;0.67;1;1" keyTimes={`0;${OVERWRITE[0]};${OVERWRITE[0] + 0.05};${OVERWRITE[1]};1`} calcMode="linear" dur={`${D8}s`} repeatCount="indefinite" />
+      <animate {...shown(D8, [[OVERWRITE[0], OVERWRITE[1] + 0.02]])} />
+      <rect x="36" y="44" width="8" height="8" fill={C.coral} />
+    </g>
+    <text x="88" y="80" font-size="7.5" font-weight="600" fill={C.coralText} opacity="0">
+      ✗ overwrite refused
+      <animate {...shown(D8, [[OVERWRITE[0] + 0.05, 0.9]])} />
+    </text>
+  </g>
+)}
+
+{id === 'lww' && (
+  <g>
+    {/* the rules file */}
+    <rect x="196" y="4" width="98" height="40" fill={C.amberPale} stroke={C.amber} stroke-width="1.5" />
+    <text x="202" y="15" font-size="8" font-weight="600" fill={C.ink}>/.lww</text>
+    <rect x="200" y="19" width="90" height="10" fill={C.amber} opacity="0">
+      <animate {...shown(D9, [RULE], 0, 0.25)} />
+    </rect>
+    <text x="203" y="27" font-size="7.5" fill={C.ink}>package-lock.json</text>
+    <text x="203" y="38" font-size="7.5" fill={C.ink}>dist/**</text>
+
+    {edits9.map((e, i) => (
+      <g>
+        <g>
+          <animateTransform {...bob(i + 1)} />
+          <image href={img(e.agent)} x="4" y={e.ay} width="28" height="26" preserveAspectRatio="xMidYMax meet" />
+        </g>
+        <text x="18" y={e.ay + 34} text-anchor="middle" font-size="7" fill={C.ghost}>{e.time}</text>
+      </g>
+    ))}
+
+    {rows9.map((r) => (
+      <g>
+        <rect x="56" y={r.y - 10} width="238" height="18" fill="#FFFFFF" stroke={C.line} stroke-width="1" />
+        <rect x="56" y={r.y - 10} width="3" height="18" fill={r.color} />
+        <text x="64" y={r.y + 2} font-size="7.5" fill={C.ink}>{r.file}</text>
+      </g>
+    ))}
+
+    {/* each agent's edits of both files arrive, stamped with their time */}
+    {edits9.map((e) => rows9.map((r, j) => (
+      <g>
+        <rect x="-4" y="-4" width="8" height="8" fill={r.color} opacity="0">
+          <animateMotion {...travel(D9, `M34 ${e.ay + 14} L${e.tx} ${r.y - 1}`, e.s + j * 0.03, e.s + j * 0.03 + 0.08)} />
+          <animate {...shown(D9, [[e.s + j * 0.03, e.s + j * 0.03 + 0.085]])} />
+        </rect>
+        <text x={e.tx} y={r.y + 2} text-anchor="middle" font-size="7" fill={C.muted} opacity="0">
+          {e.time}
+          <animate {...shown(D9, [[e.s + j * 0.03 + 0.08, RESULT[j]]])} />
+        </text>
+      </g>
+    )))}
+
+    {/* the lockfile matches a rule: newer wins. The source file has none: Conflict. */}
+    <path d="M176 53 C182 38 188 26 197 24" fill="none" stroke={C.amber} stroke-width="1.2" stroke-dasharray="2 2" opacity="0">
+      <animate {...shown(D9, [RULE])} />
+    </path>
+    <text x="288" y="64" text-anchor="end" font-size="7.5" font-weight="600" fill={C.greenText} opacity="0">
+      newer wins · 10:03 ✓
+      <animate {...shown(D9, [[RESULT[0], 0.96]])} />
+    </text>
+    <text x="288" y="92" text-anchor="end" font-size="7.5" font-weight="600" fill={C.coralText} opacity="0">
+      ⚠ Conflict · markers
+      <animate {...shown(D9, [[RESULT[1], 0.96]])} />
+    </text>
+  </g>
+)}
+
+{id === 'bigfile' && (
+  <g>
+    <g>
+      <animateTransform {...bob(3)} />
+      <image href={img('shroom')} x="4" y="40" width="28" height="30" preserveAspectRatio="xMidYMax meet" />
+    </g>
+    <text x="40" y="14" font-size="8" fill={C.ghost}>big.log · 2 GiB · one extent tree</text>
+
+    {/* the file as a run of extents */}
+    {Array.from({ length: BAR.n }, (_, k) => (
+      <rect x={seg(k) + 0.5} y={BAR.y} width={SEG_W - 1} height={BAR.h} fill="#ECE9E2" />
+    ))}
+
+    {/* the extent tree; a commit rebuilds only the edited extent's path */}
+    {MIDS.map((m) => <line x1={ROOT[0]} y1={ROOT[1]} x2={m[0]} y2={m[1]} stroke={C.dash} stroke-width="1.2" />)}
+    {LEAVES.map((l) => <line x1={parentOf(l[0])[0]} y1={parentOf(l[0])[1]} x2={l[0]} y2={l[1]} stroke={C.dash} stroke-width="1.2" />)}
+    {[ROOT, ...MIDS, ...LEAVES].map(([x, y]) => <rect x={x - 3.5} y={y - 3.5} width="7" height="7" fill="#FFFFFF" stroke={C.ghost} stroke-width="1.2" />)}
+
+    {edits10.map((e) => {
+      const x = seg(e.k);
+      const held: [number, number][] = [[e.s + 0.06, 0.96]];
+      return (
+        <g>
+          {/* the write lands on one extent */}
+          <text x={x + SEG_W / 2} y={BAR.y + BAR.h + 10} text-anchor="middle" font-size="7.5" font-weight="600" fill={C.pink} opacity="0">
+            {e.label}
+            <animate {...shown(D10, [[e.s + 0.03, e.commit + 0.04]])} />
+          </text>
+          <rect x="-3" y="-3" width="6" height="6" fill={C.pink} opacity="0">
+            <animateMotion {...travel(D10, `M32 52 L${x + SEG_W / 2} ${BAR.y + BAR.h / 2}`, e.s, e.s + 0.06)} />
+            <animate {...shown(D10, [[e.s, e.s + 0.065]])} />
+          </rect>
+          <rect x={x + 0.5} y={BAR.y} width={SEG_W - 1} height={BAR.h} fill={C.pink} opacity="0">
+            <animate {...shown(D10, held)} />
+          </rect>
+          {/* the commit: one leaf, its parent and the root are new; the rest is shared */}
+          <path d={`M${x + SEG_W / 2} ${BAR.y + BAR.h} L${e.leaf[0]} ${e.leaf[1]} L${e.mid[0]} ${e.mid[1]} L${ROOT[0]} ${ROOT[1]}`} fill="none" stroke={C.pink} stroke-width="1.6" stroke-dasharray="120" stroke-dashoffset="120">
+            <animate {...timeline(D10, [[e.commit, 120], [e.commit + 0.08, 0], [0.96, 0], [0.98, 120]], 'stroke-dashoffset')} calcMode="linear" />
+          </path>
+          {[e.leaf, e.mid, ROOT].map(([nx, ny], j) => (
+            <rect x={nx - 3.5} y={ny - 3.5} width="7" height="7" fill={C.pink} opacity="0">
+              <animate {...shown(D10, [[e.commit + 0.03 + j * 0.02, 0.96]])} />
+            </rect>
+          ))}
+        </g>
+      );
+    })}
+    <text x="292" y="104" text-anchor="end" font-size="7.5" fill={C.muted} opacity="0">
+      commit: 1 chunk + 3 tree nodes new
+      <animate {...shown(D10, [[edits10[0].commit + 0.1, edits10[1].commit + 0.08]])} />
+    </text>
+    <text x="292" y="104" text-anchor="end" font-size="7.5" fill={C.muted} opacity="0">
+      the rest of the file is shared
+      <animate {...shown(D10, [[edits10[1].commit + 0.1, 0.96]])} />
+    </text>
+  </g>
+)}

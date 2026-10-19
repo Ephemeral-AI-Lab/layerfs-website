@@ -1,0 +1,96 @@
+---
+// The benchmarks index: one card per suite. fs-bench-pro is drawn from its release CSVs;
+// the other suites have not run and their cards say so (mock data). Each card opens the
+// suite's own page, shaped for what that suite measures.
+import BenchShell from './BenchShell.astro';
+import Chip from './Chip.astro';
+import { RELEASES, families, latest, tally } from './fsBenchPro';
+import { MOCK_SUITES } from './mock';
+
+const last = latest();
+const measured = RELEASES.filter((r) => r.measured);
+// Each release as a small stacked bar of its results; unmeasured ones are outlined.
+const COLOR: Record<string, string> = { PASS: '#3E9B74', EXCEPTION: '#D9A441', WARN: '#E7B95A', MISS: '#E07A5A', FAIL: '#C2452A', REUSED: '#C9C3B8', 'N/A': '#DDD8CE' };
+const rules = [
+  ['One sample', 'Each case runs once, seed 1. No best-of, no repeats of an unchanged treatment.'],
+  ['Cold where it counts', 'Setup is cloned, never measured; a warm cache never credits a measured phase.'],
+  ['Speed beside storage', 'A smaller Store bought with a much slower run is reported, not hidden.'],
+  ['As recorded', 'FAIL stays FAIL, N/A never becomes zero, and every number links to its release record.'],
+];
+---
+<BenchShell title="Benchmarks">
+  <Fragment slot="lede">
+    Each suite measures one side of LayerFS on a released build. Results are single-sample release
+    runs with the method and receipts beside them, not a guarantee for your workload.
+  </Fragment>
+
+  <h2 class="m-0 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Suites</h2>
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <a href="/benchmarks/fs-bench-pro/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="m-0 font-mono text-[17px] font-semibold text-ink">fs-bench-pro</h3>
+          <p class="m-0 mt-1 text-[14.5px] leading-snug text-muted">Agent filesystem workflows on a real Store: Branches, edits, dedup, history and mixed load. Results so far ran on the retired v0.1.6 reference.</p>
+        </div>
+        <img src="/agents/crab.png" alt="" class="h-9 w-auto flex-none [image-rendering:pixelated]" />
+      </div>
+      <div class="flex flex-wrap gap-1">
+        {families().slice(0, 7).map((f) => <span class="border border-line-2 px-1.5 font-mono text-[11px] text-faint">{f.replaceAll('_', ' ')}</span>)}
+        <span class="px-1 font-mono text-[11px] text-ghost">+{families().length - 7} more</span>
+      </div>
+      <div aria-label="Results per release" class="flex items-end gap-2">
+        {RELEASES.map((r) => {
+          const total = r.rows.length;
+          return (
+            <div class="flex min-w-0 flex-1 flex-col gap-1">
+              {r.measured ? (
+                <div class="flex h-3 w-full overflow-hidden" title={`v${r.version}: ${tally(r.rows).map(([k, n]) => n + ' ' + k).join(', ')}`}>
+                  {tally(r.rows).map(([k, n]) => <span style={{ width: (n / total) * 100 + '%', background: COLOR[k] }} />)}
+                </div>
+              ) : (
+                <div class="h-3 w-full border border-dashed border-[#C9C3B8]" title={`v${r.version}: ${r.campaign.toLowerCase()}`} />
+              )}
+              <span class="font-mono text-[10.5px] text-ghost">{r.version}</span>
+            </div>
+          );
+        })}
+      </div>
+      <p class="m-0 font-mono text-[12.5px] text-ink-2">
+        latest run v{last.version} · {last.rows.length} cases · {last.proofs.pass}/{last.proofs.total} proofs pass
+      </p>
+      <div class="flex flex-wrap gap-1.5">
+        {tally(last.rows).map(([k, n]) => <Chip result={k} n={n} />)}
+        <Chip result="PENDING" title="1.0.0 benchmark preparation is issue #332" />
+      </div>
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">{measured.length} releases measured <span aria-hidden="true">→</span></p>
+    </a>
+
+    {MOCK_SUITES.map((m) => (
+      <a href={`/benchmarks/${m.slug}/`} class="group flex flex-col gap-3 border border-dashed border-[#D9C9A3] bg-white/70 p-5 no-underline transition-colors hover:border-blue">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="m-0 font-mono text-[17px] font-semibold text-ink">{m.name}</h3>
+            <p class="m-0 mt-1 text-[14.5px] leading-snug text-muted">{m.what}</p>
+          </div>
+          <img src={`/agents/${m.agent}.png`} alt="" class="h-9 w-auto flex-none opacity-80 [image-rendering:pixelated]" />
+        </div>
+        <div class="flex flex-wrap gap-1">
+          {m.families.map((f) => <span class="border border-line-2 px-1.5 font-mono text-[11px] text-faint">{f}</span>)}
+        </div>
+        <p class="m-0 font-mono text-[12.5px] text-ghost">{m.headline} <span class="text-[#7A5410]">(made up)</span></p>
+        <div class="flex flex-wrap gap-1.5"><Chip result="MOCK" /><Chip result="NONE" title="This suite has not run yet" /></div>
+        <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the planned page <span aria-hidden="true">→</span></p>
+      </a>
+    ))}
+  </div>
+
+  <h2 class="m-0 mt-12 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">How every suite is measured</h2>
+  <div class="grid grid-cols-1 gap-px border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
+    {rules.map(([h, t]) => (
+      <div class="bg-white p-4">
+        <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">{h}</h3>
+        <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">{t}</p>
+      </div>
+    ))}
+  </div>
+</BenchShell>

@@ -1,0 +1,9 @@
+---
+// A docs diagram: the SVG in a bordered box that scrolls sideways on narrow screens (so
+// its labels keep a readable size), with an optional caption under it.
+const { caption } = Astro.props as { caption?: string };
+---
+<figure class="diagram">
+  <div class="diagram-scroll"><slot /></div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>

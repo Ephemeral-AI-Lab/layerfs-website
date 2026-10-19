@@ -1,0 +1,28 @@
+---
+// The frame every benchmarks page shares: the site header, a breadcrumb back to the
+// index, the title and lede, and for a suite that has not run, a banner saying every
+// number on the page is made up.
+import Header from '../Header.astro';
+
+const { title, crumb, mock = false } = Astro.props as { title: string; crumb?: string; mock?: boolean };
+---
+<Header />
+<div class="mx-auto max-w-[1440px] px-4 pt-8 pb-16 sm:px-8 sm:pt-10">
+  {crumb && (
+    <nav aria-label="Breadcrumb" class="mb-4 font-mono text-[12.5px] text-ghost">
+      <a href="/benchmarks/" class="text-muted no-underline hover:text-blue">Benchmarks</a>
+      <span aria-hidden="true"> / </span>
+      <span class="text-ink">{crumb}</span>
+    </nav>
+  )}
+  {mock && (
+    <p role="note" class="mb-5 flex items-start gap-2.5 border border-dashed border-[#D9A441] bg-[#FDF6E6] px-3.5 py-2.5 font-mono text-[12.5px] leading-relaxed text-[#7A5410]">
+      <span class="flex-none font-semibold">MOCK DATA</span>
+      <span>This suite has not run. Every number on this page is made up to show the layout and will be replaced by its first release receipts.</span>
+    </p>
+  )}
+  <p class="m-0 font-mono text-[13px] tracking-[0.12em] text-blue uppercase">Benchmarks</p>
+  <h1 class="mt-2 mb-3 text-[clamp(30px,4vw,48px)] leading-tight font-semibold tracking-tight">{title}</h1>
+  <div class="max-w-[72ch] text-[16.5px] leading-relaxed text-muted"><slot name="lede" /></div>
+  <div class="mt-8"><slot /></div>
+</div>

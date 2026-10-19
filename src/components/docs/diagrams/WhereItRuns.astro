@@ -1,0 +1,71 @@
+---
+// Platform and limits: where LayerFS runs. One Linux host (one kernel): your process,
+// Sandbox containers whose daemons each serve an agent's Workspaces, and the Store on a
+// local ext4/xfs/btrfs volume they all open. Outside it, crossed out: a macOS host, a
+// network filesystem and another machine, where Store calls fail Unsupported.
+import { C } from './palette';
+
+const sandboxes = [
+  { x: 214, name: 'dev', agent: 'frog' },
+  { x: 334, name: 'ci', agent: 'bot' },
+];
+const away = [
+  { y: 52, name: 'macOS host', sub: 'Store over a VM boundary' },
+  { y: 122, name: 'network filesystem', sub: 'NFS, virtiofs, bind mounts' },
+  { y: 192, name: 'another machine', sub: 'a second kernel' },
+];
+---
+<svg viewBox="0 0 720 286" role="img" aria-labelledby="wr-title wr-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
+  <title id="wr-title">Where LayerFS runs</title>
+  <desc id="wr-desc">
+    One Linux host, one kernel: your process with the SDK, Sandbox containers dev and ci each running a LayerFS daemon
+    for an agent, and the Store on a local ext4, xfs or btrfs volume that all of them open directly, with Docker Engine
+    running the containers. Outside the host and crossed out: a macOS host, a network filesystem and another machine;
+    from there, Store calls fail Unsupported.
+  </desc>
+
+  {/* the Linux host */}
+  <rect x="16" y="16" width="452" height="254" fill={C.greenPale} stroke={C.green} stroke-width="1.4" />
+  <rect x="28" y="26" width="16" height="16" fill={C.green} />
+  <text x="36" y="38" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">✓</text>
+  <text x="52" y="38" font-size="12" fill={C.greenText} font-weight="600">one Linux host · one kernel</text>
+
+  <rect x="32" y="60" width="164" height="76" fill={C.ink} />
+  <text x="46" y="84" font-size="12" fill="#fff" font-weight="600">your process</text>
+  <text x="46" y="100" font-size="10" fill="#C9CFDA">Node 20+ · @layerfs/sdk</text>
+  <text x="46" y="122" font-size="10" fill="#C9CFDA">native addon</text>
+
+  {sandboxes.map(({ x, name, agent }) => (
+    <g>
+      <rect x={x} y="60" width="108" height="76" fill="#fff" stroke={C.ink} stroke-width="1.2" />
+      <rect x={x + 0.6} y="60.6" width="106.8" height="20" fill={C.termHead} />
+      <text x={x + 10} y="74" font-size="9.5" letter-spacing="0.8" fill={C.ink} font-weight="600">SANDBOX {name}</text>
+      <image href={`/agents/${agent}.png`} x={x + 10} y="88" width="26" height="26" style="image-rendering: pixelated" />
+      <text x={x + 42} y="100" font-size="9.5" fill={C.muted}>daemon</text>
+      <text x={x + 42} y="114" font-size="9.5" fill={C.muted}>Workspaces</text>
+    </g>
+  ))}
+  <text x="214" y="154" font-size="10" fill={C.muted}>containers run by Docker Engine</text>
+
+  {/* the Store, opened by all three */}
+  <path d="M150 196 Q240 182 330 196 V244 Q240 258 150 244 Z" fill={C.bluePale} stroke={C.blue} stroke-width="1.4" />
+  <path d="M150 196 Q240 210 330 196" fill="none" stroke={C.blue} stroke-width="1.4" />
+  <text x="240" y="228" font-size="11" fill={C.blue} text-anchor="middle" font-weight="600">Store</text>
+  <text x="240" y="242" font-size="9.5" fill={C.blue} text-anchor="middle">local ext4 · xfs · btrfs</text>
+  <g stroke={C.blue} stroke-width="1.4" fill="none">
+    <path d="M114 138 C114 170 140 190 168 194" />
+    <path d="M268 138 V188" />
+    <path d="M388 138 C388 170 340 190 316 194" />
+  </g>
+
+  {/* not supported */}
+  {away.map(({ y, name, sub }) => (
+    <g>
+      <rect x="500" y={y} width="204" height="52" fill="#fff" stroke={C.coral} stroke-dasharray="4 3" />
+      <path d={`M512 ${y + 14}l12 12M524 ${y + 14}l-12 12`} stroke={C.coral} stroke-width="2" />
+      <text x="534" y={y + 22} font-size="11" fill={C.ink}>{name}</text>
+      <text x="534" y={y + 38} font-size="9.5" fill={C.muted}>{sub}</text>
+    </g>
+  ))}
+  <text x="500" y="268" font-size="10.5" fill={C.coralText}>Store calls fail Unsupported</text>
+</svg>

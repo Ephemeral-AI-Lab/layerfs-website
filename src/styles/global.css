@@ -1,0 +1,216 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-paper: #fbf9f5;
+  --color-dot: #eee9df;
+  --color-ink: #1e2533;
+  --color-ink-2: #3e4552;
+  --color-muted: #5b6372;
+  --color-faint: #6b6964;
+  --color-ghost: #8a8780;
+  --color-line: #e2ded6;
+  --color-line-2: #ece9e2;
+  --color-rule: #e5e2dc;
+  --color-tab: #f4f2ec;
+  --color-term: #fdfcfa;
+  --color-term-head: #f6f4ef;
+  --color-blue: #2f5bb5;
+  --color-blue-deep: #1f4590;
+  --color-blue-pale: #e6eefa;
+  --color-coral: #e07a5a;
+  --color-coral-text: #b8502c;
+  --color-coral-pale: #fbe9e2;
+  --color-green: #3e9b74;
+  --color-green-text: #2e7d5b;
+
+  --animate-bob: bob 0.3s ease-in-out infinite;
+  --animate-blink: blink 1s steps(1) infinite;
+
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  @keyframes blink {
+    0% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    margin: 0;
+    background-color: var(--color-paper);
+    background-image: radial-gradient(var(--color-dot) 1px, transparent 1px);
+    background-size: 24px 24px;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a {
+    color: inherit;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 2px;
+  }
+}
+
+/* History: a new Commit's coin pops in, and the agent that made it jumps up over it. */
+.coin-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: coin-pop var(--coin-d, 0.45s) cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.agent-pop {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: agent-pop var(--pop-d, 1.05s) ease-out both;
+}
+@keyframes coin-pop {
+  0% { transform: scale(0); }
+  100% { transform: scale(1); }
+}
+@keyframes agent-pop {
+  0% { transform: translateY(10px) scale(0.2); opacity: 0; }
+  16% { transform: translateY(-4px) scale(1.15); opacity: 1; }
+  28% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-2px); }
+  52% { transform: translateY(0); }
+  82% { opacity: 1; }
+  100% { transform: translateY(-6px); opacity: 0; }
+}
+
+/* Docs pages: the article's type. Layered as components so utility classes inside an article win. */
+@layer components {
+  .doc { font-size: 16.5px; line-height: 1.7; color: var(--color-ink-2); }
+  .doc .eyebrow { margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-blue); }
+  .doc h1 { margin: 6px 0 12px; font-size: clamp(30px, 3.4vw, 42px); line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; color: var(--color-ink); }
+  .doc .lede { margin: 0 0 8px; font-size: 18.5px; color: var(--color-muted); }
+  .doc section { scroll-margin-top: 24px; }
+  .doc h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 44px 0 10px; scroll-margin-top: 24px; font-size: 23px; font-weight: 600; color: var(--color-ink); }
+  .doc h2 .idea { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 400; letter-spacing: 0.04em; color: var(--color-ghost); }
+  .doc p { margin: 0 0 14px; }
+  .doc ul { margin: 0 0 14px; padding-left: 20px; list-style: disc; }
+  .doc li::marker { color: var(--color-ghost); }
+  .doc li { margin: 4px 0; }
+  .doc b { font-weight: 600; color: var(--color-ink); }
+  .doc a { color: var(--color-blue); text-decoration: underline; text-decoration-color: #2F5BB555; text-underline-offset: 3px; }
+  .doc a:hover { text-decoration-color: currentColor; }
+  .doc :not(pre) > code { padding: 1px 5px; font-family: 'IBM Plex Mono', monospace; font-size: 0.86em; background: #F0EEE8; color: var(--color-ink); }
+  .doc pre.astro-code { margin: 14px 0 18px; padding: 14px 16px; border: 1px solid var(--color-line); font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; line-height: 1.65; background: var(--color-term) !important; }
+  .doc .note { padding: 10px 14px; border-left: 3px solid var(--color-blue); background: var(--color-blue-pale); font-size: 15px; }
+  .doc h3 { margin: 28px 0 6px; scroll-margin-top: 24px; font-size: 18px; font-weight: 600; color: var(--color-ink); }
+  .doc h4 { display: flex; align-items: baseline; gap: 10px; margin: 26px 0 4px; scroll-margin-top: 24px; font-size: 16px; font-weight: 600; color: var(--color-ink); }
+  .doc h4 > span:first-child { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 400; color: var(--color-ghost); }
+  .doc h3 code { font-size: 0.92em; }
+  .doc .sig { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--color-line); background: var(--color-term); font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; color: var(--color-ink); overflow-x: auto; white-space: pre; }
+  .doc .returns { margin: 0 0 6px; font-size: 15px; }
+  .doc .returns > span:first-child { font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-ghost); margin-right: 8px; }
+  .doc .table { margin: 14px 0 20px; overflow-x: auto; border: 1px solid var(--color-line); background: #fff; }
+  .doc table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.5; }
+  .doc th { padding: 8px 12px; border-bottom: 1px solid var(--color-line); background: var(--color-term-head); text-align: left; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: var(--color-muted); }
+  .doc td { padding: 8px 12px; border-top: 1px solid var(--color-line-2); vertical-align: top; }
+  .doc td:first-child { white-space: nowrap; }
+  .doc dl { margin: 0 0 14px; }
+  .doc dt { margin-top: 16px; font-weight: 600; color: var(--color-ink); }
+  .doc dd { margin: 2px 0 0; }
+  .doc .note.warn { border-left-color: var(--color-coral); background: #FBE9E2; }
+  .doc .diagram { margin: 18px 0 22px; border: 1px solid var(--color-line); background: #fff; }
+  .doc .diagram-scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: #C9C4BA transparent; }
+  .doc .diagram svg { display: block; width: 100%; min-width: 620px; height: auto; }
+  .doc .diagram figcaption { padding: 8px 14px; border-top: 1px solid var(--color-line-2); font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; line-height: 1.5; color: var(--color-muted); }
+  .doc .doc-hero h1 { margin-bottom: 10px; }
+  .doc .trouble-list { display: grid; gap: 10px; margin: 16px 0 20px; }
+  .doc .trouble { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; padding: 12px 16px; border: 1px solid var(--color-line); background: #fff; }
+  .doc .trouble img { width: 34px; height: 34px; object-fit: contain; image-rendering: pixelated; margin-top: 2px; }
+  .doc .trouble p { margin: 0 0 4px; font-size: 15px; line-height: 1.55; }
+  .doc .trouble p:last-child { margin-bottom: 0; }
+  .doc .trouble .trouble-head { margin-bottom: 6px; color: var(--color-ink); font-weight: 500; }
+  .doc .trouble .trouble-head > code { margin-right: 6px; background: var(--color-coral-pale, #FBE9E2); color: #B8502C; }
+  .doc .faq-list { display: grid; gap: 14px; margin: 16px 0 20px; }
+  .doc .faq-q { display: flex; align-items: flex-end; gap: 10px; margin: 0 0 6px; }
+  .doc .faq-q img { width: 34px; height: 34px; object-fit: contain; image-rendering: pixelated; flex: none; }
+  .doc .faq-q span { position: relative; padding: 7px 12px; border: 1px solid var(--color-blue-pale); background: var(--color-blue-pale); color: var(--color-ink); font-weight: 600; font-size: 15.5px; line-height: 1.4; }
+  .doc .faq-q span::before { content: ""; position: absolute; left: -7px; bottom: 8px; border: 6px solid transparent; border-right-color: var(--color-blue-pale); border-left: 0; }
+  .doc .faq-a { margin: 0 0 0 44px; font-size: 15.5px; }
+  .doc .glossary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 16px 0 20px; }
+  .doc .glossary dt { margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 14px; scroll-margin-top: 24px; }
+  .doc .glossary dd { margin: 0; font-size: 15.5px; }
+  @media (max-width: 640px) { .doc .glossary { grid-template-columns: minmax(0, 1fr); gap: 2px; } .doc .glossary dd { margin-bottom: 10px; } }
+  .doc .skill-ref { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: -2px 0 14px; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: var(--color-ghost); }
+  .doc .skill-ref img { height: 15px; width: auto; image-rendering: pixelated; }
+  .doc .skill-ref > span { letter-spacing: 0.06em; text-transform: uppercase; font-size: 11.5px; }
+  .doc .skill-ref a { color: var(--color-blue); text-decoration: none; }
+  .doc .skill-ref a:hover { text-decoration: underline; }
+}
+
+/* Docs home: the agents beside the headline drift up and down, each on its own beat,
+   and their shadows shrink as they rise. */
+.agent-float { animation: agent-float 3.2s ease-in-out infinite; }
+.agent-float .agent-shadow { animation: agent-shadow 3.2s ease-in-out infinite; animation-delay: inherit; }
+@keyframes agent-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes agent-shadow {
+  0%, 100% { transform: translateY(0) scaleX(1); opacity: 1; }
+  50% { transform: translateY(7px) scaleX(0.75); opacity: 0.6; }
+}
+
+/* Sandbox board: the Sandbox cards sit on a pixel sand floor (three offset grain layers
+   with coprime spacings, so the grains never line up into a grid),
+   so the board reads apart from the plain-paper terminals. A new card drops onto it. */
+.sand-floor {
+  background-color: #F6EEDD;
+  background-image:
+    radial-gradient(rgba(176, 128, 58, 0.36) 0.9px, transparent 1.1px),
+    radial-gradient(rgba(176, 128, 58, 0.24) 0.9px, transparent 1.1px),
+    radial-gradient(rgba(150, 104, 40, 0.3) 0.7px, transparent 0.9px);
+  background-size: 11px 9px, 17px 13px, 23px 19px;
+  background-position: 0 0, 5px 4px, 9px 13px;
+}
+.card-drop { animation: card-drop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes card-drop {
+  0% { transform: translateY(-10px); opacity: 0; box-shadow: 0 10px 14px rgba(120, 84, 30, 0); }
+  70% { box-shadow: 0 3px 6px rgba(120, 84, 30, 0.22); }
+  100% { transform: translateY(0); opacity: 1; box-shadow: 0 1px 0 rgba(120, 84, 30, 0.18); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* From lg up each page is one screen; scrolling settles on page boundaries. */
+@media (min-width: 1024px) {
+  html {
+    scroll-snap-type: y proximity;
+  }
+  .page {
+    scroll-snap-align: start;
+  }
+}
+
+/* Scroll bars that stay visible (macOS hides overlay bars until you scroll), for the
+   history panes. Chrome and Safari draw these; Firefox gets its thin standard bar. */
+.scrollbars::-webkit-scrollbar { width: 10px; height: 10px; }
+.scrollbars::-webkit-scrollbar-track { background: #FAF9F6; }
+.scrollbars::-webkit-scrollbar-thumb { background: #CFC9BE; border: 2px solid #FAF9F6; border-radius: 5px; }
+.scrollbars::-webkit-scrollbar-thumb:hover { background: #A9A397; }
+.scrollbars::-webkit-scrollbar-corner { background: #FAF9F6; }
+@supports not selector(::-webkit-scrollbar) {
+  .scrollbars { scrollbar-width: thin; scrollbar-color: #CFC9BE #FAF9F6; }
+}
+
+/* Docs table wrappers use class="table", which Tailwind also reads as its `display: table`
+   utility; that would let a wide table widen the page. Unlayered, this wins over both. */
+.doc div.table { display: block; }

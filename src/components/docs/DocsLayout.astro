@@ -1,0 +1,46 @@
+---
+// The docs frame: the site header, then the sidebar, the page and "on this page".
+// From 1024px the sidebar sits on the left and from 1280px the contents list on the
+// right; narrower, the sidebar folds into a "Docs menu" above the page.
+import Header from '../Header.astro';
+import Sidebar from './Sidebar.astro';
+import Toc from './Toc.astro';
+import { written } from './nav';
+
+const { current, toc } = Astro.props as { current: string; toc?: { id: string; text: string }[] };
+const at = written.findIndex((p) => p.href === current);
+const prev = at > 0 ? written[at - 1] : null;
+const next = at >= 0 && at < written.length - 1 ? written[at + 1] : null;
+---
+<Header />
+<div class="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 px-4 py-8 sm:px-8 lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)_200px] xl:gap-12">
+  <aside class="hidden lg:block">
+    <div class="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain pr-2 pb-6 [scrollbar-color:#C9C4BA_transparent] [scrollbar-width:thin]"><Sidebar current={current} /></div>
+  </aside>
+  <details class="border border-line bg-white lg:hidden">
+    <summary class="cursor-pointer px-3 py-2.5 font-mono text-[13px] text-ink-2">Docs menu</summary>
+    <div class="border-t border-line-2 px-3 py-4"><Sidebar current={current} /></div>
+  </details>
+
+  <article class="doc min-w-0 max-w-[760px]">
+    <slot />
+    {(prev || next) && (
+      <nav aria-label="Previous and next" class="mt-14 grid grid-cols-2 gap-3 border-t border-line pt-6 font-mono text-[13px]">
+        {prev ? (
+          <a href={prev.href} class="border border-line bg-white px-4 py-3 text-ink no-underline hover:border-blue">
+            <span class="block text-[11.5px] text-ghost">← Previous</span>{prev.title}
+          </a>
+        ) : <span />}
+        {next && (
+          <a href={next.href} class="col-start-2 border border-line bg-white px-4 py-3 text-right text-ink no-underline hover:border-blue">
+            <span class="block text-[11.5px] text-ghost">Next →</span>{next.title}
+          </a>
+        )}
+      </nav>
+    )}
+  </article>
+
+  <aside class="hidden xl:block">
+    <div class="sticky top-6"><Toc toc={toc} /></div>
+  </aside>
+</div>
