@@ -38,10 +38,24 @@ export interface Stride {
   perState: { state: number; logical: number; commitMs: number; newStored: number }[];
 }
 
+// The September Btrfs runs on the same 157 checkpoints (btrfs-reference.csv, copied from
+// docs/research/layerfs-vs-btrfs-157 in the LayerFS repo): a read-only snapshot per
+// checkpoint, counted as `btrfs filesystem usage` Used plus any dedupe tool's own state.
+export interface BtrfsRow {
+  system: string;
+  configuration: string;
+  used: number;
+  state: number;
+  combined: number;
+  verified: number;
+  completed: boolean;
+}
+
 export interface DshDedupRelease {
   version: string;
   commit: string;
   strides: Stride[];
+  btrfs: BtrfsRow[];
   env: Record<string, string>;
 }
 
@@ -83,6 +97,15 @@ function release(version: string, commit: string): DshDedupRelease {
         })),
       };
     }),
+    btrfs: csv(version, 'btrfs-reference').map((r) => ({
+      system: r.system,
+      configuration: r.configuration,
+      used: n(r.filesystem_used_bytes),
+      state: n(r.external_state_bytes),
+      combined: n(r.combined_bytes),
+      verified: n(r.verified_states),
+      completed: r.completed === 'yes',
+    })),
     env: Object.fromEntries(csv(version, 'environment').map((r) => [r.field, r.value])),
   };
 }
@@ -91,7 +114,7 @@ export const DSH_DEDUP = [release('1.0.0', 'e5c7aaae05')];
 
 export const latestDshDedup = () => DSH_DEDUP[DSH_DEDUP.length - 1];
 
-export const mb = (b: number) => (b / 1e6).toFixed(1) + ' MB';
+export const mb = (b: number) => (b / 1e6).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB';
 export const gb = (b: number) => (b / 1e9).toFixed(2) + ' GB';
 export const sec = (ms: number) => (ms / 1000).toFixed(1) + ' s';
 export const git = (s: Stride) => s.gitPack + s.gitIndex;

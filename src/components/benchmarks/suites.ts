@@ -35,7 +35,7 @@ const fsBenchEnv: Record<string, [string, string][]> = {
 const dedupEnv: Record<string, [string, string][]> = {
   '1.0.0': [
     ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
-    ['Against', 'Git 2.47.1 pack of the same trees'],
+    ['Against', 'Btrfs snapshots of the same trees (2026-09-09); Git 2.47.1 pack'],
     ['Store', 'Disposable · depth 16/8/8 · one construction worker'],
     ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
     ['Load', '6.0–12.6 (1 min)'],
@@ -71,8 +71,8 @@ export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fs-bench-pro', Suite> = 
   'dsh-dedup': {
     slug: 'dsh-dedup',
     name: 'dsh-dedup',
-    what: 'What the Store keeps when a Workspace commits 157 snapshots of a real project, weighed against a Git pack of the same trees.',
-    against: 'Git',
+    what: 'The whole history of a real project, 157 snapshots, kept as mountable Commits, against Btrfs snapshots of the same trees.',
+    against: 'Btrfs',
     versions: DSH_DEDUP.map((r) => ({ version: r.version, state: 'measured' as const, note: `strides ${r.strides.map((s) => s.stride).join(', ')}`, env: dedupEnv[r.version] ?? [] })),
   },
   'fs-bench-pro': {
