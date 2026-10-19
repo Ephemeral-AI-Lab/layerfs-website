@@ -1,6 +1,6 @@
 ---
-// The benchmarks index: one card per suite. fs-bench (LayerFS against Cloudflare Computer)
-// and fs-bench-pro are drawn from their release CSVs;
+// The benchmarks index: one card per suite. fs-bench (LayerFS against Cloudflare Computer),
+// dsh-dedup (the Store against a Git pack) and fs-bench-pro are drawn from their release CSVs;
 // the other suites have not run and their cards say so (mock data). Each card opens the
 // suite's own page, shaped for what that suite measures.
 import BenchShell from './BenchShell.astro';
@@ -10,11 +10,16 @@ import { MOCK_SUITES } from './mock';
 import SuiteHeader from './SuiteHeader.astro';
 import { SUITES } from './suites';
 import { latestFsBench, summary as fsSummary } from './fsBench';
+import { latestDshDedup, mb as ddMb, git as ddGit } from './dshDedup';
 
 const last = latest();
 // fs-bench is a head-to-head against Cloudflare Computer, so its card shows both sides.
 const fb = latestFsBench();
 const fbs = fsSummary(fb);
+// dsh-dedup weighs the Store against a Git pack; its card leads with stride 1.
+const dd = latestDshDedup();
+const dd1 = dd.strides.find((s) => s.stride === 1)!;
+const ddTop = Math.max(...dd.strides.map((s) => Math.max(s.allocated, ddGit(s))));
 const measured = RELEASES.filter((r) => r.measured);
 // Each release as a small stacked bar of its results; unmeasured ones are outlined.
 const COLOR: Record<string, string> = { PASS: '#3E9B74', EXCEPTION: '#D9A441', WARN: '#E7B95A', MISS: '#E07A5A', FAIL: '#C2452A', REUSED: '#C9C3B8', 'N/A': '#DDD8CE' };
@@ -59,6 +64,38 @@ const rules = [
       </div>
       <p class="m-0 font-mono text-[12.5px] text-ink-2">LayerFS faster in {fbs.wins} of {fbs.total} scenarios · one sample each</p>
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the comparison <span aria-hidden="true">→</span></p>
+    </a>
+
+    <a href="/benchmarks/dsh-dedup/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <SuiteHeader suite={SUITES['dsh-dedup']} compact />
+      <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-3 border-y border-line-2 py-3">
+        <div>
+          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{dd.version}</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{ddMb(dd1.allocated)}</p>
+        </div>
+        <div class="pb-1 text-center">
+          <p class="m-0 font-mono text-[15px] font-semibold text-blue">{(dd1.logical / dd1.allocated).toFixed(0)}×</p>
+          <p class="m-0 font-mono text-[9.5px] tracking-[0.06em] text-faint uppercase">smaller than the trees</p>
+        </div>
+        <div class="text-right">
+          <p class="m-0 font-mono text-[11px] text-ink-2">Git</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ghost tabular-nums">{ddMb(ddGit(dd1))}</p>
+        </div>
+      </div>
+      <div aria-label="Store and Git pack per stride, one scale" class="flex flex-col gap-1.5">
+        {dd.strides.map((s) => (
+          <div class="grid grid-cols-[64px_1fr] items-center gap-2" title={`stride ${s.stride}: LayerFS ${ddMb(s.allocated)}, Git ${ddMb(ddGit(s))}`}>
+            <span class="font-mono text-[11px] text-faint">stride {s.stride}</span>
+            <span class="flex flex-col gap-[2px]">
+              <span class="flex h-1.5 bg-[#F4F2EC]"><span class="h-full bg-blue" style={{ width: (s.allocated / ddTop) * 100 + '%' }} /></span>
+              <span class="flex h-1.5 bg-[#F4F2EC]"><span class="h-full bg-[#8A8780]" style={{ width: (ddGit(s) / ddTop) * 100 + '%' }} /></span>
+            </span>
+          </div>
+        ))}
+      </div>
+      <p class="m-0 font-mono text-[12.5px] text-ink-2">157 snapshots · {(dd1.logical / 1e9).toFixed(2)} GB of trees · {dd1.history} Commits verified</p>
+      <p class="m-0 font-mono text-[12px] text-coral-text">Open: storage regression, +{dd1.deltaPct.toFixed(1)}% at stride 1</p>
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the storage <span aria-hidden="true">→</span></p>
     </a>
 
     <a href="/benchmarks/fs-bench-pro/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">

@@ -26,6 +26,7 @@ src/
     architecture/index.astro   /architecture/
     benchmarks/index.astro     /benchmarks/
     benchmarks/fs-bench/       /benchmarks/fs-bench/ (LayerFS against Cloudflare Computer)
+    benchmarks/dsh-dedup/      /benchmarks/dsh-dedup/ (the Store against a Git pack of 157 snapshots)
     benchmarks/fs-bench-pro/   /benchmarks/fs-bench-pro/
     benchmarks/mount-bootstrap/ /benchmarks/mount-bootstrap/ (mock data)
     benchmarks/store-growth/   /benchmarks/store-growth/ (mock data)
@@ -96,6 +97,9 @@ src/
       fsBench.ts               reads each release's fs-bench CSVs (results, environment) into one pair
       FsBenchPage.astro        LayerFS vs Cloudflare Computer: totals, a two-sided bar per scenario,
                                the two setups side by side, how each side ran, limits
+      dshDedup.ts              reads each release's dsh-dedup CSVs (strides, per-state rows, environment)
+      DshDedupPage.astro       the Store per stride beside Git, payload growth, Commit times, the open
+                               storage regression, how it ran, limits
       BenchShell.astro         header, breadcrumb, title, lede; the mock-data banner on unrun suites
       SuiteHeader.astro        the header every measured suite shares on its card and its page: the
                                LayerFS versions it has results for and the environment each ran in
@@ -114,6 +118,7 @@ src/
   styles/global.css            Tailwind import, theme tokens, keyframes
 data/
   fs-bench/v<version>/         each release's fs-bench CSVs, as in the LayerFS repo's benchmark/data/fs-bench
+  dsh-dedup/v<version>/        each release's dsh-dedup CSVs, as in the LayerFS repo's benchmark/data/dsh-dedup
   fs-bench-pro/v<version>/     each release's benchmark CSVs, as in the LayerFS repo's benchmark/data/fs-bench-pro
 public/
   agents/*.png                 the 14 pixel agents

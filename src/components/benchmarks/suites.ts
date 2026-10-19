@@ -3,6 +3,7 @@
 // release data or release record states; a field a record does not give is left out.
 import { RELEASES } from './fsBenchPro';
 import { FS_BENCH } from './fsBench';
+import { DSH_DEDUP } from './dshDedup';
 
 export type VersionState = 'measured' | 'pending' | 'none';
 
@@ -31,6 +32,16 @@ const fsBenchEnv: Record<string, [string, string][]> = {
   ],
 };
 
+const dedupEnv: Record<string, [string, string][]> = {
+  '1.0.0': [
+    ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
+    ['Against', 'Git 2.47.1 pack of the same trees'],
+    ['Store', 'Disposable · depth 16/8/8 · one construction worker'],
+    ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
+    ['Load', '6.0–12.6 (1 min)'],
+  ],
+};
+
 const proEnv: Record<string, [string, string][]> = {
   '0.1.4': [
     ['LayerFS', 'reference implementation at 9cfb4be47 (retired R9c)'],
@@ -49,13 +60,20 @@ const proEnv: Record<string, [string, string][]> = {
   ],
 };
 
-export const SUITES: Record<'fs-bench' | 'fs-bench-pro', Suite> = {
+export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fs-bench-pro', Suite> = {
   'fs-bench': {
     slug: 'fs-bench',
     name: 'fs-bench',
     what: "Head to head with Cloudflare Computer on Computer's own twelve-scenario filesystem benchmark, run unchanged on the same image.",
     against: 'Cloudflare Computer',
     versions: FS_BENCH.map((r) => ({ version: r.version, state: 'measured' as const, note: `pair ${r.pair}`, env: fsBenchEnv[r.version] ?? [] })),
+  },
+  'dsh-dedup': {
+    slug: 'dsh-dedup',
+    name: 'dsh-dedup',
+    what: 'What the Store keeps when a Workspace commits 157 snapshots of a real project, weighed against a Git pack of the same trees.',
+    against: 'Git',
+    versions: DSH_DEDUP.map((r) => ({ version: r.version, state: 'measured' as const, note: `strides ${r.strides.map((s) => s.stride).join(', ')}`, env: dedupEnv[r.version] ?? [] })),
   },
   'fs-bench-pro': {
     slug: 'fs-bench-pro',
