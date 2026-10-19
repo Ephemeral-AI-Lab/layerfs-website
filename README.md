@@ -113,7 +113,16 @@ public/
   integrations/dsh.svg         the DSH (DeepSeek) whale, from deepseek-harness/website/public/favicon.svg
   integrations/pi.svg          the Pi mark, as supplied
   favicon.svg
+  github-preview.png           the GitHub social preview (1280 × 640): mark and slogan, from /github-preview/
 ```
+
+The GitHub social preview is `src/pages/github-preview.astro`, a fixed 1280 × 640 page not
+linked from the site. To re-render it, build, serve `dist/` (for example
+`python3 -m http.server 4401` inside it) and run headless Chrome with
+`--headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1280,640
+--virtual-time-budget=5000 --screenshot=public/github-preview.png
+http://localhost:4401/github-preview/`. Upload the PNG in the repository's
+Settings → General → Social preview; GitHub has no API for it.
 
 Colors and fonts are Tailwind theme tokens in `src/styles/global.css`
 (`bg-paper`, `text-ink`, `text-blue`, `font-mono`, …). The hero scenes use SVG
