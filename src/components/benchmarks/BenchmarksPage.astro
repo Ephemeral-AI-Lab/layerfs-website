@@ -1,7 +1,7 @@
 ---
 // The benchmarks index: one card per suite. fs-bench (LayerFS against Cloudflare Computer),
 // dsh-dedup (157 snapshots against Btrfs), the #365 suites (fsx, fsstress, pjdfstest,
-// smallfile, mdtest) and fs-bench-pro are drawn from their release CSVs;
+// smallfile, mdtest, fio) and fs-bench-pro are drawn from their release CSVs;
 // the other suites have not run and their cards say so (mock data). Each card opens the
 // suite's own page, shaped for what that suite measures.
 import BenchShell from './BenchShell.astro';
@@ -17,6 +17,7 @@ import { GAPS as stressGaps, latestFsstress } from './fsstress';
 import { CLASSES as pjdClasses, latestPjd } from './pjdfstest';
 import { latestSmallfile } from './smallfile';
 import { COLUMNS as mdCols, latestMdtest, matrix as mdMatrix } from './mdtest';
+import { latestFio } from './fio';
 
 const last = latest();
 // fs-bench is a head-to-head against Cloudflare Computer, so its card shows both sides.
@@ -56,6 +57,10 @@ const mdMed = mdCols.map((c) => {
   const xs = mdM.map((r) => r.cells[c]?.ratio).filter((x): x is number => x !== undefined).sort((a, b) => a - b);
   return { col: c, ratio: xs[Math.floor(xs.length / 2)] };
 });
+// fio: completeness, the direct-read result, and LayerFS ÷ disk bandwidth per job.
+const fi = latestFio();
+const fiRuns = fi.jobs.filter((j) => !j.job.endsWith('(write)'));
+const fiDirect = fi.jobs.find((j) => j.job === 'rand-read-direct');
 const measured = RELEASES.filter((r) => r.measured);
 // Each release as a small stacked bar of its results; unmeasured ones are outlined.
 const COLOR: Record<string, string> = { PASS: '#3E9B74', EXCEPTION: '#D9A441', WARN: '#E7B95A', MISS: '#E07A5A', FAIL: '#C2452A', REUSED: '#C9C3B8', 'N/A': '#DDD8CE' };
@@ -241,6 +246,33 @@ const rules = [
       </div>
       <p class="m-0 font-mono text-[12px] text-faint">median LayerFS ÷ Sandbox disk ops/s per phase · stat is cache-served</p>
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every phase <span aria-hidden="true">→</span></p>
+    </a>
+
+    <a href="/benchmarks/fio/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <SuiteHeader suite={SUITES['fio']} compact />
+      <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
+        <div>
+          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{fi.version}</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{fiRuns.length * 2} / {fiRuns.length * 2} PASS</p>
+        </div>
+        {fiDirect && (
+          <div class="text-right">
+            <p class="m-0 font-mono text-[11px] text-ink-2">O_DIRECT random read</p>
+            <p class="m-0 font-mono text-[22px] font-semibold text-green-text tabular-nums">{fiDirect.ratio.toFixed(2)}× disk</p>
+          </div>
+        )}
+      </div>
+      <div aria-label="LayerFS ÷ disk bandwidth per job" class="flex flex-col gap-1">
+        {fi.jobs.filter((j) => j.comparable).map((j) => (
+          <div class="grid grid-cols-[132px_1fr_52px] items-center gap-2" title={`${j.job}: ${j.layerfs.bw} vs ${j.disk.bw} MB/s`}>
+            <span class="truncate font-mono text-[10.5px] text-faint">{j.job}</span>
+            <span class="flex h-1.5 bg-[#F4F2EC]"><span class={`h-full ${j.ratio >= 0.95 ? 'bg-[#3E9B74]' : 'bg-blue'}`} style={{ width: Math.max(Math.min(j.ratio, 1) * 100, 1) + '%' }} /></span>
+            <span class="text-right font-mono text-[10.5px] text-ink-2 tabular-nums">{j.ratio.toFixed(j.ratio < 0.1 ? 3 : 2)}×</span>
+          </div>
+        ))}
+      </div>
+      <p class="m-0 font-mono text-[12px] text-faint">LayerFS ÷ Sandbox disk bandwidth · fsync job shown on the page, not counted</p>
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every job <span aria-hidden="true">→</span></p>
     </a>
 
     <a href="/benchmarks/fs-bench-pro/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
