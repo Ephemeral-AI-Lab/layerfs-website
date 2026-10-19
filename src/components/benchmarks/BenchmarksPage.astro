@@ -1,6 +1,7 @@
 ---
 // The benchmarks index: one card per suite. fs-bench (LayerFS against Cloudflare Computer),
-// dsh-dedup (157 snapshots against Btrfs) and fs-bench-pro are drawn from their release CSVs;
+// dsh-dedup (157 snapshots against Btrfs), fsx (correctness) and fs-bench-pro are drawn from
+// their release CSVs;
 // the other suites have not run and their cards say so (mock data). Each card opens the
 // suite's own page, shaped for what that suite measures.
 import BenchShell from './BenchShell.astro';
@@ -11,6 +12,7 @@ import SuiteHeader from './SuiteHeader.astro';
 import { SUITES } from './suites';
 import { latestFsBench, summary as fsSummary } from './fsBench';
 import { latestDshDedup, mb as ddMb } from './dshDedup';
+import { latestFsx, opSupport, tallyArm, variants as fsxVariants } from './fsx';
 
 const last = latest();
 // fs-bench is a head-to-head against Cloudflare Computer, so its card shows both sides.
@@ -27,6 +29,12 @@ const ddRows = [
   { label: 'Btrfs + bees', bytes: ddBees.combined, us: false },
 ];
 const ddTop = Math.max(...ddRows.map((x) => x.bytes));
+// fsx: a correctness verdict per arm, and one PASS cell per variant and seed.
+const fx = latestFsx();
+const fxL = tallyArm(fx, 'layerfs');
+const fxD = tallyArm(fx, 'sandbox-disk');
+const fxV = fsxVariants(fx);
+const fxGap = opSupport(fx).filter((o) => !o.layerfs && o.disk).length;
 const measured = RELEASES.filter((r) => r.measured);
 // Each release as a small stacked bar of its results; unmeasured ones are outlined.
 const COLOR: Record<string, string> = { PASS: '#3E9B74', EXCEPTION: '#D9A441', WARN: '#E7B95A', MISS: '#E07A5A', FAIL: '#C2452A', REUSED: '#C9C3B8', 'N/A': '#DDD8CE' };
@@ -96,6 +104,35 @@ const rules = [
       </div>
       <p class="m-0 font-mono text-[12.5px] text-ink-2">157 snapshots · {(dd1.logical / 1e9).toFixed(2)} GB of trees · every Commit mountable, {dd1.history} read back</p>
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the storage <span aria-hidden="true">→</span></p>
+    </a>
+
+    <a href="/benchmarks/fsx/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <SuiteHeader suite={SUITES['fsx']} compact />
+      <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
+        <div>
+          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{fx.version}</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{fxL.pass} / {fxL.runs} PASS</p>
+        </div>
+        <div class="text-right">
+          <p class="m-0 font-mono text-[11px] text-ink-2">ops checked</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{(fxL.ops / 1e6).toFixed(2)} M</p>
+        </div>
+      </div>
+      <div aria-label="Every variant and seed: LayerFS top row, Sandbox disk bottom row" class="flex flex-col gap-1">
+        {(['layerfs', 'sandbox-disk'] as const).map((arm) => (
+          <div class="grid grid-cols-[86px_1fr] items-center gap-2">
+            <span class={`font-mono text-[11px] ${arm === 'layerfs' ? 'text-blue' : 'text-faint'}`}>{arm === 'layerfs' ? 'LayerFS' : 'Sandbox disk'}</span>
+            <span class="flex gap-[3px]">
+              {fxV.flatMap((v) => (arm === 'layerfs' ? v.layerfs : v.disk)).map((x) => (
+                <span title={`${x.variant} seed ${x.seed}: ${x.result}`} class={`h-2.5 flex-1 ${x.result === 'PASS' ? (arm === 'layerfs' ? 'bg-[#3E9B74]' : 'bg-[#A9CDB9]') : 'bg-[#C2452A]'}`} />
+              ))}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p class="m-0 font-mono text-[12.5px] text-ink-2">0 miscompares · 256 KiB–64 MiB files · mmap and O_DIRECT · reference {fxD.pass}/{fxD.runs}</p>
+      {fxGap > 0 && <p class="m-0 font-mono text-[12px] text-faint">fallocate not yet supported on LayerFS ({fxGap} ops skipped)</p>}
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every run <span aria-hidden="true">→</span></p>
     </a>
 
     <a href="/benchmarks/fs-bench-pro/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">

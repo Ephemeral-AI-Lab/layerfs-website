@@ -4,6 +4,7 @@
 import { RELEASES } from './fsBenchPro';
 import { FS_BENCH } from './fsBench';
 import { DSH_DEDUP } from './dshDedup';
+import { FSX } from './fsx';
 
 export type VersionState = 'measured' | 'pending' | 'none';
 
@@ -42,6 +43,16 @@ const dedupEnv: Record<string, [string, string][]> = {
   ],
 };
 
+const fsxEnv: Record<string, [string, string][]> = {
+  '1.0.0': [
+    ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
+    ['Tool', 'xfstests ltp/fsx at 22348afe338c'],
+    ['Reference', "the same Sandbox's own disk (overlayfs /tmp)"],
+    ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
+    ['Load', '7.5–14.9 (1 min)'],
+  ],
+};
+
 const proEnv: Record<string, [string, string][]> = {
   '0.1.4': [
     ['LayerFS', 'reference implementation at 9cfb4be47 (retired R9c)'],
@@ -60,7 +71,7 @@ const proEnv: Record<string, [string, string][]> = {
   ],
 };
 
-export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fs-bench-pro', Suite> = {
+export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fs-bench-pro', Suite> = {
   'fs-bench': {
     slug: 'fs-bench',
     name: 'fs-bench',
@@ -74,6 +85,12 @@ export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fs-bench-pro', Suite> = 
     what: 'The whole history of a real project, 157 snapshots, kept as mountable Commits, against Btrfs snapshots of the same trees.',
     against: 'Btrfs',
     versions: DSH_DEDUP.map((r) => ({ version: r.version, state: 'measured' as const, note: `strides ${r.strides.map((s) => s.stride).join(', ')}`, env: dedupEnv[r.version] ?? [] })),
+  },
+  fsx: {
+    slug: 'fsx',
+    name: 'fsx',
+    what: "xfstests' file exerciser: millions of random reads, writes, mapped I/O and truncates, every byte checked against a model.",
+    versions: FSX.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.runs.length} runs`, env: fsxEnv[r.version] ?? [] })),
   },
   'fs-bench-pro': {
     slug: 'fs-bench-pro',
