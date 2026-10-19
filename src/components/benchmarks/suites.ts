@@ -52,7 +52,7 @@ const fsxEnv: Record<string, [string, string][]> = {
   '1.0.0': [
     ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
     ['Tool', 'xfstests ltp/fsx at 22348afe338c'],
-    ['Reference', "the same Sandbox's own disk (overlayfs /tmp)"],
+    ['Reference', "kernel overlayfs, the same Sandbox's own /tmp (no FUSE)"],
     ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
     ['Load', '7.5–14.9 (1 min)'],
   ],
@@ -62,7 +62,7 @@ const stressEnv: Record<string, [string, string][]> = {
   '1.0.0': [
     ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
     ['Tool', 'xfstests ltp/fsstress at 22348afe338c'],
-    ['Reference', "the same Sandbox's own disk (overlayfs /tmp)"],
+    ['Reference', "kernel overlayfs, the same Sandbox's own /tmp (no FUSE)"],
     ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
     ['Load', '5.9–6.7 (1 min)'],
   ],
@@ -72,7 +72,7 @@ const pjdEnv: Record<string, [string, string][]> = {
   '1.0.0': [
     ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
     ['Tool', 'pjdfstest 85a8aea9 (classic C suite), as uid 501'],
-    ['Reference', "the same Sandbox's own disk (overlayfs /tmp)"],
+    ['Reference', "kernel overlayfs, the same Sandbox's own /tmp (no FUSE)"],
     ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
     ['Load', '6.3–15.8 (1 min)'],
   ],
@@ -82,7 +82,7 @@ const sfEnv: Record<string, [string, string][]> = {
   '1.0.0': [
     ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
     ['Tool', 'smallfile aa2519de · 4 threads × 25,000 × 4 KiB'],
-    ['Reference', "the same Sandbox's own disk (overlayfs /tmp)"],
+    ['Reference', "kernel overlayfs, the same Sandbox's own /tmp (no FUSE)"],
     ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
     ['Load', '6.6–10.3 (1 min)'],
   ],
@@ -92,7 +92,7 @@ const mdEnv: Record<string, [string, string][]> = {
   '1.0.0': [
     ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
     ['Tool', 'IOR mdtest f1172add · Open MPI 4.1.4, 1 and 4 procs'],
-    ['Reference', "the same Sandbox's own disk (overlayfs /tmp)"],
+    ['Reference', "kernel overlayfs, the same Sandbox's own /tmp (no FUSE)"],
     ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
     ['Load', '10.6–13.9 (1 min)'],
   ],
@@ -102,7 +102,7 @@ const fioEnv: Record<string, [string, string][]> = {
   '1.0.0': [
     ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
     ['Tool', 'fio 3.33 · psync, iodepth 1, 20 s per job'],
-    ['Reference', "the same Sandbox's own disk (overlayfs /tmp)"],
+    ['Reference', "kernel overlayfs, the same Sandbox's own /tmp (no FUSE)"],
     ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
     ['Load', '7.8–35.6 (1 min)'],
   ],
@@ -156,7 +156,7 @@ export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fsstress' | 'pjd
   pjdfstest: {
     slug: 'pjdfstest',
     name: 'pjdfstest',
-    what: 'POSIX conformance: 238 test files and 8,798 assertions, LayerFS against the same Sandbox’s own disk.',
+    what: 'POSIX conformance: 238 test files and 8,798 assertions, LayerFS against the kernel’s own overlayfs in the same Sandbox.',
     versions: PJDFSTEST.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.summary.files} files`, env: pjdEnv[r.version] ?? [] })),
   },
   smallfile: {

@@ -26,12 +26,13 @@ interface Summary {
 }
 
 // The four classes the LayerFS-only failures reduce to, as the release's data README and
-// run record state them (each reproduced there with a few pjdfstest calls).
+// run record state them (each reproduced there with a few pjdfstest calls), each tied to
+// the deliberate format limit (scope.ts) that produces it.
 export const CLASSES = [
-  { name: 'FIFO and UNIX socket nodes', calls: 'mkfifo, mknod … f, bind', layerfs: 'EPERM', disk: '0', rows: 214, note: 'Most cascades follow from this: later calls on a node that was never created.' },
-  { name: 'Set-id and sticky bits for the owner', calls: 'create 04777, chmod 06555, chmod 01700', layerfs: 'EPERM', disk: '0', rows: 37, note: '' },
-  { name: 'atime kept apart from mtime', calls: 'utimensat, then lstat atime', layerfs: 'atime = mtime', disk: 'as set', rows: 16, note: '' },
-  { name: 'ctime on chmod, link, unlink, rename', calls: 'chmod, link, unlink of another link, rename onto a linked target', layerfs: 'unchanged', disk: '+1 s', rows: 6, note: '' },
+  { limit: 'nodes' as const, name: 'FIFO and UNIX socket nodes', calls: 'mkfifo, mknod … f, bind', layerfs: 'EPERM', disk: '0', rows: 214, note: 'Most cascades follow from this: later calls on a node that was never created.' },
+  { limit: 'modes' as const, name: 'Set-id and sticky bits for the owner', calls: 'create 04777, chmod 06555, chmod 01700', layerfs: 'EPERM', disk: '0', rows: 37, note: '' },
+  { limit: 'times' as const, name: 'atime kept apart from mtime', calls: 'utimensat, then lstat atime', layerfs: 'atime = mtime', disk: 'as set', rows: 16, note: '' },
+  { limit: 'times' as const, name: 'ctime on chmod, link, unlink, rename', calls: 'chmod, link, unlink of another link, rename onto a linked target', layerfs: 'unchanged', disk: '+1 s', rows: 6, note: '' },
 ];
 
 export interface DirRow { dir: string; arm: Arm; files: number; planned: number; passed: number; failed: number; skipped: number }

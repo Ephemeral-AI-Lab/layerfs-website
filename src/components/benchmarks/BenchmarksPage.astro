@@ -16,8 +16,9 @@ import { latestFsx, opSupport, tallyArm, variants as fsxVariants } from './fsx';
 import { GAPS as stressGaps, latestFsstress } from './fsstress';
 import { CLASSES as pjdClasses, latestPjd } from './pjdfstest';
 import { latestSmallfile } from './smallfile';
-import { COLUMNS as mdCols, latestMdtest, matrix as mdMatrix } from './mdtest';
+import { latestMdtest, matrix as mdMatrix } from './mdtest';
 import { latestFio } from './fio';
+import { limit } from './scope';
 
 const last = latest();
 // fs-bench is a head-to-head against Cloudflare Computer, so its card shows both sides.
@@ -40,27 +41,27 @@ const fxL = tallyArm(fx, 'layerfs');
 const fxD = tallyArm(fx, 'sandbox-disk');
 const fxV = fsxVariants(fx);
 const fxGap = opSupport(fx).filter((o) => !o.layerfs && o.disk).length;
-// fsstress: the capture proof; pjdfstest: root causes against the reference; smallfile:
-// completeness, the Commit and the rate per op on one scale.
+// fsstress: the capture proof; pjdfstest: every LayerFS-only failure a deliberate format
+// limit; smallfile: completeness, the Commit and time per 1,000 files.
 const st = latestFsstress();
 const pj = latestPjd();
 const pjSame = pj.summary.totals['sandbox-disk'].passed - pj.summary.layerfs_only;
 const sf = latestSmallfile();
-const sfTop = Math.max(...sf.ops.map((o) => o.disk));
-const sfLo = Math.min(...sf.ops.map((o) => o.ratio));
-const sfHi = Math.max(...sf.ops.map((o) => o.ratio));
-// mdtest: completeness, the Commit, and the median ratio per phase column.
+// Time for 1,000 files at the measured LayerFS rate, for the ops a tool call leans on.
+const sfPer1k = ['create', 'read', 'stat', 'delete-renamed'].map((op) => sf.ops.find((o) => o.op === op)!).map((o) => ({ op: o.op.replace('-renamed', ''), ms: 1e6 / o.layerfs }));
+// mdtest: completeness, the Commit, stat against the kernel path, and best write rates.
 const md = latestMdtest();
 const mdM = mdMatrix(md);
 const mdRuns = new Set(md.rows.filter((x) => !x.case.startsWith('commit-')).map((x) => x.case + x.arm)).size;
-const mdMed = mdCols.map((c) => {
-  const xs = mdM.map((r) => r.cells[c]?.ratio).filter((x): x is number => x !== undefined).sort((a, b) => a - b);
-  return { col: c, ratio: xs[Math.floor(xs.length / 2)] };
-});
-// fio: completeness, the direct-read result, and LayerFS ÷ disk bandwidth per job.
+const mdStats = mdM.map((r) => r.cells.stat).filter((x) => x !== undefined);
+const mdStatWins = mdStats.filter((x) => x!.ratio >= 1).length;
+const mdBest = (col: string, kind: string) => Math.max(...mdM.filter((r) => r.label.startsWith(kind)).map((r) => r.cells[col]?.layerfs ?? 0));
+// fio: completeness, the direct-read result, fsync under the Disposable profile, and
+// sequential rates.
 const fi = latestFio();
 const fiRuns = fi.jobs.filter((j) => !j.job.endsWith('(write)'));
-const fiDirect = fi.jobs.find((j) => j.job === 'rand-read-direct');
+const fiJob = (name: string) => fi.jobs.find((j) => j.job === name)!;
+const fiDirect = fiJob('rand-read-direct');
 const measured = RELEASES.filter((r) => r.measured);
 // Each release as a small stacked bar of its results; unmeasured ones are outlined.
 const COLOR: Record<string, string> = { PASS: '#3E9B74', EXCEPTION: '#D9A441', WARN: '#E7B95A', MISS: '#E07A5A', FAIL: '#C2452A', REUSED: '#C9C3B8', 'N/A': '#DDD8CE' };
@@ -144,10 +145,10 @@ const rules = [
           <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{(fxL.ops / 1e6).toFixed(2)} M</p>
         </div>
       </div>
-      <div aria-label="Every variant and seed: LayerFS top row, Sandbox disk bottom row" class="flex flex-col gap-1">
+      <div aria-label="Every variant and seed: LayerFS top row, kernel overlayfs bottom row" class="flex flex-col gap-1">
         {(['layerfs', 'sandbox-disk'] as const).map((arm) => (
           <div class="grid grid-cols-[86px_1fr] items-center gap-2">
-            <span class={`font-mono text-[11px] ${arm === 'layerfs' ? 'text-blue' : 'text-faint'}`}>{arm === 'layerfs' ? 'LayerFS' : 'Sandbox disk'}</span>
+            <span class={`font-mono text-[11px] ${arm === 'layerfs' ? 'text-blue' : 'text-faint'}`}>{arm === 'layerfs' ? 'LayerFS' : 'Kernel fs'}</span>
             <span class="flex gap-[3px]">
               {fxV.flatMap((v) => (arm === 'layerfs' ? v.layerfs : v.disk)).map((x) => (
                 <span title={`${x.variant} seed ${x.seed}: ${x.result}`} class={`h-2.5 flex-1 ${x.result === 'PASS' ? (arm === 'layerfs' ? 'bg-[#3E9B74]' : 'bg-[#A9CDB9]') : 'bg-[#C2452A]'}`} />
@@ -157,7 +158,7 @@ const rules = [
         ))}
       </div>
       <p class="m-0 font-mono text-[12.5px] text-ink-2">0 miscompares · 256 KiB–64 MiB files · mmap and O_DIRECT · reference {fxD.pass}/{fxD.runs}</p>
-      {fxGap > 0 && <p class="m-0 font-mono text-[12px] text-faint">fallocate not yet supported on LayerFS ({fxGap} ops skipped)</p>}
+      {fxGap > 0 && <p class="m-0 font-mono text-[12px] text-faint">fallocate is outside LayerFS's FUSE surface by design ({fxGap} ops off)</p>}
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every run <span aria-hidden="true">→</span></p>
     </a>
 
@@ -174,7 +175,7 @@ const rules = [
         </div>
       </div>
       <p class="m-0 font-mono text-[12.5px] text-ink-2">{(st.capture.bytes / 1e9).toFixed(2)} GB captured by one Commit in {(st.capture.commitMs / 1000).toFixed(1)} s · every run exit 0</p>
-      <p class="m-0 font-mono text-[12px] text-faint">{stressGaps.length} LayerFS-only gaps: xattrs, fallocate, RENAME_EXCHANGE, …</p>
+      <p class="m-0 font-mono text-[12px] text-faint">{stressGaps.length} call kinds outside the format by design: xattrs, fallocate, RENAME_EXCHANGE, …</p>
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the proof <span aria-hidden="true">→</span></p>
     </a>
 
@@ -182,8 +183,8 @@ const rules = [
       <SuiteHeader suite={SUITES['pjdfstest']} compact />
       <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
         <div>
-          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{pj.version} vs reference</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{pjdClasses.length} root causes</p>
+          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{pj.version} vs kernel overlayfs</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">0 unexpected</p>
         </div>
         <div class="text-right">
           <p class="m-0 font-mono text-[11px] text-ink-2">reference passes kept</p>
@@ -191,10 +192,10 @@ const rules = [
         </div>
       </div>
       <ul class="m-0 flex list-none flex-col gap-1 p-0">
-        {pjdClasses.map((c) => <li class="flex justify-between gap-2 font-mono text-[11.5px]"><span class="text-ink-2">{c.name}</span><span class="text-faint tabular-nums">{c.rows}</span></li>)}
+        {pjdClasses.map((c) => <li class="flex justify-between gap-2 font-mono text-[11.5px]"><span class="text-ink-2">{c.name}</span><span class="text-faint">{limit(c.limit).name}</span></li>)}
       </ul>
-      <p class="m-0 font-mono text-[12px] text-faint">{pj.summary.files} files · {pj.summary.totals.layerfs.planned.toLocaleString('en-US')} assertions per arm · as uid 501</p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the root causes <span aria-hidden="true">→</span></p>
+      <p class="m-0 font-mono text-[12px] text-faint">every LayerFS-only failure is a deliberate format limit · {pj.summary.files} files · as uid 501</p>
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the limits <span aria-hidden="true">→</span></p>
     </a>
 
     <a href="/benchmarks/smallfile/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
@@ -209,18 +210,15 @@ const rules = [
           <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{(sf.commitRow.ms / 1000).toFixed(1)} s</p>
         </div>
       </div>
-      <div aria-label="Files per second per operation, LayerFS above the Sandbox disk" class="flex flex-col gap-1">
-        {sf.ops.map((o) => (
-          <div class="grid grid-cols-[96px_1fr] items-center gap-2" title={`${o.op}: LayerFS ${Math.round(o.layerfs)} files/s, disk ${Math.round(o.disk)} files/s`}>
-            <span class="font-mono text-[10.5px] text-faint">{o.op}</span>
-            <span class="flex flex-col gap-px">
-              <span class="flex h-1 bg-[#F4F2EC]"><span class="h-full bg-blue" style={{ width: Math.max((o.layerfs / sfTop) * 100, 0.8) + '%' }} /></span>
-              <span class="flex h-1 bg-[#F4F2EC]"><span class="h-full bg-[#8A8780]" style={{ width: (o.disk / sfTop) * 100 + '%' }} /></span>
-            </span>
+      <div aria-label="LayerFS time per 1,000 files" class="grid grid-cols-4 gap-1.5">
+        {sfPer1k.map((x) => (
+          <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
+            <span class="font-mono text-[10.5px] text-faint">{x.op}</span>
+            <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{Math.round(x.ms)} ms</span>
           </div>
         ))}
       </div>
-      <p class="m-0 font-mono text-[12px] text-faint">LayerFS {sfLo.toFixed(2)}–{sfHi.toFixed(2)}× the Sandbox disk's files/s</p>
+      <p class="m-0 font-mono text-[12px] text-faint">LayerFS time per 1,000 files, 4 threads · beside the kernel path on the page</p>
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every operation <span aria-hidden="true">→</span></p>
     </a>
 
@@ -236,15 +234,21 @@ const rules = [
           <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{(md.commitRow.ms / 1000).toFixed(1)} s</p>
         </div>
       </div>
-      <div aria-label="Median LayerFS ÷ disk ratio per phase" class="grid grid-cols-4 gap-1.5">
-        {mdMed.map((x) => (
-          <div class={`flex flex-col px-2 py-1.5 ${x.ratio >= 1 ? 'bg-[#E3F2EA]' : 'bg-[#F4F2EC]'}`}>
-            <span class="font-mono text-[10.5px] text-faint">{x.col}</span>
-            <span class={`font-mono text-[14px] font-semibold tabular-nums ${x.ratio >= 1 ? 'text-green-text' : 'text-ink-2'}`}>{x.ratio.toFixed(2)}×</span>
-          </div>
-        ))}
+      <div class="grid grid-cols-3 gap-1.5">
+        <div class="flex flex-col bg-[#E3F2EA] px-2 py-1.5">
+          <span class="font-mono text-[10.5px] text-faint">stat ≥ kernel</span>
+          <span class="font-mono text-[14px] font-semibold text-green-text tabular-nums">{mdStatWins} / {mdStats.length}</span>
+        </div>
+        <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
+          <span class="font-mono text-[10.5px] text-faint">file creates/s</span>
+          <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{Math.round(mdBest('creation', 'files')).toLocaleString('en-US')}</span>
+        </div>
+        <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
+          <span class="font-mono text-[10.5px] text-faint">dir creates/s</span>
+          <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{Math.round(mdBest('creation', 'dirs')).toLocaleString('en-US')}</span>
+        </div>
       </div>
-      <p class="m-0 font-mono text-[12px] text-faint">median LayerFS ÷ Sandbox disk ops/s per phase · stat is cache-served</p>
+      <p class="m-0 font-mono text-[12px] text-faint">stat is attribute-cache served on both · write phases beside the kernel path on the page</p>
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every phase <span aria-hidden="true">→</span></p>
     </a>
 
@@ -255,23 +259,26 @@ const rules = [
           <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{fi.version}</p>
           <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{fiRuns.length * 2} / {fiRuns.length * 2} PASS</p>
         </div>
-        {fiDirect && (
-          <div class="text-right">
-            <p class="m-0 font-mono text-[11px] text-ink-2">O_DIRECT random read</p>
-            <p class="m-0 font-mono text-[22px] font-semibold text-green-text tabular-nums">{fiDirect.ratio.toFixed(2)}× disk</p>
-          </div>
-        )}
+        <div class="text-right">
+          <p class="m-0 font-mono text-[11px] text-ink-2">O_DIRECT random read</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-green-text tabular-nums">{fiDirect.ratio.toFixed(2)}× kernel</p>
+        </div>
       </div>
-      <div aria-label="LayerFS ÷ disk bandwidth per job" class="flex flex-col gap-1">
-        {fi.jobs.filter((j) => j.comparable).map((j) => (
-          <div class="grid grid-cols-[132px_1fr_52px] items-center gap-2" title={`${j.job}: ${j.layerfs.bw} vs ${j.disk.bw} MB/s`}>
-            <span class="truncate font-mono text-[10.5px] text-faint">{j.job}</span>
-            <span class="flex h-1.5 bg-[#F4F2EC]"><span class={`h-full ${j.ratio >= 0.95 ? 'bg-[#3E9B74]' : 'bg-blue'}`} style={{ width: Math.max(Math.min(j.ratio, 1) * 100, 1) + '%' }} /></span>
-            <span class="text-right font-mono text-[10.5px] text-ink-2 tabular-nums">{j.ratio.toFixed(j.ratio < 0.1 ? 3 : 2)}×</span>
-          </div>
-        ))}
+      <div class="grid grid-cols-3 gap-1.5">
+        <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
+          <span class="font-mono text-[10.5px] text-faint">fsync'd writes/s</span>
+          <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{Math.round(fiJob('sync-write').layerfs.iops).toLocaleString('en-US')}</span>
+        </div>
+        <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
+          <span class="font-mono text-[10.5px] text-faint">seq read</span>
+          <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{Math.round(fiJob('seq-read').layerfs.bw)} MB/s</span>
+        </div>
+        <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
+          <span class="font-mono text-[10.5px] text-faint">seq write</span>
+          <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{Math.round(fiJob('seq-write').layerfs.bw)} MB/s</span>
+        </div>
       </div>
-      <p class="m-0 font-mono text-[12px] text-faint">LayerFS ÷ Sandbox disk bandwidth · fsync job shown on the page, not counted</p>
+      <p class="m-0 font-mono text-[12px] text-faint">fsync is free on a Disposable Workspace · buffered I/O beside page cache on the page</p>
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every job <span aria-hidden="true">→</span></p>
     </a>
 

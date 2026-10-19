@@ -11,6 +11,8 @@ import Mark from '../Mark.astro';
 import SuiteHeader from './SuiteHeader.astro';
 import { SUITES } from './suites';
 import { latestFsx, opSupport, tallyArm, variants } from './fsx';
+import { limit, REFERENCE } from './scope';
+const absent = limit('absent');
 
 const r = latestFsx();
 const L = tallyArm(r, 'layerfs');
@@ -26,7 +28,7 @@ const ISSUE361 = [
   ['Writes past 1 MiB', 'cp and dd failed with EINVAL', 'files grew to 4 MiB and 64 MiB, every byte checked', true],
   ['Mapped writes', 'mmap writes failed with EINVAL', 'fsx default mix (mapped reads and writes) passes', true],
   ['O_DIRECT', 'not reported', `${k(V.find((v) => v.name === 'direct')?.ops ?? 0)} direct-I/O ops pass`, true],
-  ['fallocate', 'Operation not supported', 'still refused: fsx turns those ops off on the mount', false],
+  ['fallocate', 'Operation not supported', 'not served, by design (no FUSE fallocate capability is requested)', false],
 ] as const;
 const SDK = [
   ['project.init', 'a seed folder', 'the Store'],
@@ -43,7 +45,7 @@ const SDK = [
     xfstests' file exerciser: one file, a seeded random stream of reads, writes, mapped I/O,
     truncates and range operations, and after every step a byte-for-byte check against its own
     model of what the file must hold. We run it through <code class="font-mono text-[14px] text-ink-2">sandbox.exec</code>
-    inside a LayerFS v{r.version} Workspace, and the same commands on the Sandbox's own disk as the reference.
+    inside a LayerFS v{r.version} Workspace, and the same commands on the kernel's own overlayfs as the reference.
   </Fragment>
 
   <SuiteHeader suite={SUITES['fsx']} />
@@ -61,7 +63,7 @@ const SDK = [
       <p class="m-0 font-mono text-[12.5px] text-faint">files from 256 KiB to 64 MiB · mapped, buffered and direct I/O</p>
     </div>
     <div class="flex flex-col gap-2 border-t border-line p-5 sm:p-6 md:border-t-0 md:border-l">
-      <span class="font-mono text-[15px] font-semibold text-ink-2">Sandbox disk (reference)</span>
+      <span class="font-mono text-[15px] font-semibold text-ink-2">{REFERENCE} (reference)</span>
       <p class="m-0 font-mono text-[clamp(26px,3.4vw,38px)] leading-none font-semibold text-ghost tabular-nums">{D.pass} / {D.runs} PASS</p>
       <p class="m-0 font-mono text-[12.5px] text-faint">same commands, same Sandbox, the container's overlayfs <code>/tmp</code></p>
     </div>
@@ -79,7 +81,7 @@ const SDK = [
           <th scope="col" class="px-4 py-2 font-medium text-faint">fsx args</th>
           <th scope="col" class="px-4 py-2 text-right font-medium text-faint">Ops per arm</th>
           <th scope="col" class="px-4 py-2 font-medium text-blue">LayerFS</th>
-          <th scope="col" class="px-4 py-2 font-medium text-ink-2">Sandbox disk</th>
+          <th scope="col" class="px-4 py-2 font-medium text-ink-2">{REFERENCE}</th>
         </tr>
       </thead>
       <tbody>
@@ -104,10 +106,10 @@ const SDK = [
   </p>
   <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
     <div class="border border-line bg-white p-5">
-      <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">Refused on LayerFS only</h3>
-      <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">The open gap: <code class="font-mono text-[13px]">fallocate</code> returns <code class="font-mono text-[13px]">EOPNOTSUPP</code> on the mount, so these ops were not exercised on LayerFS.</p>
+      <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">Outside LayerFS's FUSE surface, by design</h3>
+      <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">{absent.does} {absent.why} So fsx turned these off on LayerFS. <code class="font-mono text-[12px] text-faint">{absent.source}</code></p>
       <ul class="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0">
-        {onlyRefusedByUs.map((o) => <li class="border border-coral-text/30 bg-coral-pale px-1.5 font-mono text-[11.5px] text-coral-text">{o.op}</li>)}
+        {onlyRefusedByUs.map((o) => <li class="border border-line-2 bg-[#F4F2EC] px-1.5 font-mono text-[11.5px] text-ink-2">{o.op}</li>)}
       </ul>
     </div>
     <div class="border border-line bg-white p-5">
@@ -136,7 +138,7 @@ const SDK = [
           <tr class="border-b border-line-2 last:border-0">
             <th scope="row" class="px-4 py-2.5 text-left font-mono text-[12.5px] font-medium text-ink">{what}</th>
             <td class="px-4 py-2.5 text-muted">{then}</td>
-            <td class={`px-4 py-2.5 ${ok ? 'text-ink-2' : 'text-coral-text'}`}>{ok ? '✓ ' : '✗ '}{now}</td>
+            <td class={`px-4 py-2.5 ${ok ? 'text-ink-2' : 'text-muted'}`}>{ok ? '✓ ' : '– '}{now}</td>
           </tr>
         ))}
       </tbody>
@@ -175,7 +177,7 @@ const SDK = [
         <tr class="border-b border-line text-left font-mono text-[11.5px]">
           <th scope="col" class="px-4 py-2 font-medium text-faint">Variant</th>
           <th scope="col" class="px-4 py-2 text-right font-medium text-blue">LayerFS ops/s</th>
-          <th scope="col" class="px-4 py-2 text-right font-medium text-ink-2">Disk ops/s</th>
+          <th scope="col" class="px-4 py-2 text-right font-medium text-ink-2">{REFERENCE} ops/s</th>
         </tr>
       </thead>
       <tbody>
@@ -195,7 +197,7 @@ const SDK = [
   <ul class="m-0 grid list-none grid-cols-1 gap-px border border-line bg-line p-0 sm:grid-cols-2">
     {[
       ['One sample each', `Each variant, seed and arm ran once. Host load was ${r.env.load_1min?.split(';')[0].replace('cases ', '')} (1 min); seeds on one arm differ as much as some arm pairs.`],
-      ['Not exercised', 'fsx’s AIO, io_uring and log-writes modes were not run, and fallocate ops were off on LayerFS.'],
+      ['Not exercised', 'fsx’s AIO, io_uring and log-writes modes were not run; fallocate ops were off on LayerFS, which does not serve them by design.'],
       ['Warm caches', 'fsx reads what it just wrote. Nothing here is a cold read.'],
       ['This host', 'Docker Desktop on an arm64 Mac, LayerFS at main ' + r.commit + ', Disposable Store. Not a native Linux qualification.'],
     ].map(([h, t]) => (

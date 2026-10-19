@@ -45,13 +45,14 @@ export interface OpRow {
 }
 
 // The LayerFS-only gaps as the release's data README states them, each reproduced there
-// with a standard tool. Counts are operations in c1 / c2.
+// with a standard tool and each a deliberate format limit (scope.ts). Counts are
+// operations in c1 / c2.
 export const GAPS = [
-  { gap: 'user.* extended attributes', ops: 'setfattr, getfattr, listfattr, removefattr', layerfs: 'EOPNOTSUPP', c1: 516, c2: 2013 },
-  { gap: 'fallocate (every mode) and XFS RESVSP/UNRESVSP', ops: 'fallocate(*), xfsctl(XFS_IOC_RESVSP64 / UNRESVSP64)', layerfs: 'EOPNOTSUPP', c1: 593, c2: 2269 },
-  { gap: 'renameat2(RENAME_EXCHANGE)', ops: 'rename(EXCHANGE)', layerfs: 'EINVAL', c1: 188, c2: 764 },
-  { gap: 'hard link to a symlink', ops: 'link', layerfs: 'EPERM', c1: 31, c2: 128 },
-  { gap: 'FS_IOC_GETFLAGS / FSGETXATTR / FIEMAP', ops: 'getattr, setxattr (FS_IOC), ioctl(FIEMAP)', layerfs: 'ENOTTY / EOPNOTSUPP', c1: 276, c2: 1241 },
+  { limit: 'absent' as const, gap: 'user.* extended attributes', ops: 'setfattr, getfattr, listfattr, removefattr', layerfs: 'EOPNOTSUPP', c1: 516, c2: 2013 },
+  { limit: 'absent' as const, gap: 'fallocate (every mode) and XFS RESVSP/UNRESVSP', ops: 'fallocate(*), xfsctl(XFS_IOC_RESVSP64 / UNRESVSP64)', layerfs: 'EOPNOTSUPP', c1: 593, c2: 2269 },
+  { limit: 'rename' as const, gap: 'renameat2(RENAME_EXCHANGE)', ops: 'rename(EXCHANGE)', layerfs: 'EINVAL', c1: 188, c2: 764 },
+  { limit: 'links' as const, gap: 'hard link to a symlink', ops: 'link', layerfs: 'EPERM', c1: 31, c2: 128 },
+  { limit: 'absent' as const, gap: 'FS_IOC_GETFLAGS / FSGETXATTR / FIEMAP', ops: 'getattr, setxattr (FS_IOC), ioctl(FIEMAP)', layerfs: 'ENOTTY / EOPNOTSUPP', c1: 276, c2: 1241 },
 ];
 
 export interface FsstressRelease {
