@@ -1,0 +1,110 @@
+---
+// pjdfstest: POSIX conformance, measured as the difference from a reference. The classic
+// suite expects root and sandbox.exec never is, so the page compares LayerFS with the
+// Sandbox's own disk under the same user: what LayerFS adds is four root causes, shown
+// first with their calls, then the per-directory comparison, how it ran and limits.
+import BenchShell from './BenchShell.astro';
+import Mark from '../Mark.astro';
+import SuiteHeader from './SuiteHeader.astro';
+import { SUITES } from './suites';
+import { byDir, CLASSES, latestPjd } from './pjdfstest';
+
+const r = latestPjd();
+const s = r.summary;
+const L = s.totals.layerfs;
+const D = s.totals['sandbox-disk'];
+const k = (n: number) => n.toLocaleString('en-US');
+const dirs = byDir(r);
+const top = Math.max(...dirs.map((d) => Math.max(d.layerfs, d.disk)));
+const primary = s.layerfs_only - s.layerfs_only_cascade;
+const same = D.passed - s.layerfs_only; // assertions both arms pass
+---
+<BenchShell title="pjdfstest" crumb="pjdfstest">
+  <Fragment slot="lede">
+    The POSIX conformance suite FreeBSD and many FUSE filesystems test against: {k(s.files)} test files and {k(L.planned)} assertions
+    over chmod, chown, link, mkdir, open, rename, symlink, truncate, unlink, utimensat and more. We run every file
+    through <code class="font-mono text-[14px] text-ink-2">sandbox.exec</code> in a LayerFS v{r.version} Workspace, and again on the
+    Sandbox's own disk as the reference.
+  </Fragment>
+
+  <SuiteHeader suite={SUITES['pjdfstest']} />
+
+  <!-- Verdict -->
+  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Against the reference</h2>
+  <section aria-label="Against the reference" class="grid grid-cols-1 border border-line bg-white md:grid-cols-3">
+    <div class="flex flex-col gap-2 p-5 sm:p-6">
+      <div class="flex items-center gap-2.5"><Mark size={24} class="flex-none" /><span class="font-mono text-[15px] font-semibold text-blue">LayerFS v{r.version}</span></div>
+      <p class="m-0 font-mono text-[clamp(34px,5vw,52px)] leading-none font-semibold text-ink tabular-nums">{CLASSES.length}</p>
+      <p class="m-0 font-mono text-[13px] text-ink-2">root causes behind every LayerFS-only failure</p>
+    </div>
+    <div class="flex flex-col gap-2 border-t border-line p-5 sm:p-6 md:border-t-0 md:border-l">
+      <span class="font-mono text-[12px] text-faint">assertions the reference passes</span>
+      <p class="m-0 font-mono text-[clamp(26px,3.4vw,38px)] leading-none font-semibold text-ink tabular-nums">{k(same)} <span class="text-[0.5em] text-faint">of {k(D.passed)}</span></p>
+      <p class="m-0 font-mono text-[12.5px] text-faint">pass on LayerFS too · {Math.round((same / D.passed) * 100)}%</p>
+    </div>
+    <div class="flex flex-col gap-2 border-t border-line p-5 sm:p-6 md:border-t-0 md:border-l">
+      <span class="font-mono text-[12px] text-faint">LayerFS-only failures</span>
+      <p class="m-0 font-mono text-[clamp(26px,3.4vw,38px)] leading-none font-semibold text-coral-text tabular-nums">{k(s.layerfs_only)}</p>
+      <p class="m-0 font-mono text-[12.5px] text-faint">{k(primary)} direct · {k(s.layerfs_only_cascade)} knock-on, in {s.layerfs_only_files.length} files</p>
+    </div>
+  </section>
+  <p class="m-0 mt-2 font-mono text-[12px] text-ghost">No file hung or crashed. Root-only cases fail on both arms as uid 501 and are not counted.</p>
+
+  <!-- Classes -->
+  <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">The four root causes</h2>
+  <p class="m-0 mb-4 text-[14px] text-muted">Each reproduced with a few pjdfstest calls on both arms. Direct rows are the assertions each cause fails first.</p>
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+    {CLASSES.map((c, i) => (
+      <div class="flex flex-col gap-2 border border-line bg-white p-5">
+        <div class="flex items-baseline justify-between gap-3">
+          <h3 class="m-0 font-mono text-[14px] font-semibold text-ink"><span class="text-ghost">{i + 1}.</span> {c.name}</h3>
+          <span class="flex-none font-mono text-[12px] text-faint tabular-nums">{c.rows} direct</span>
+        </div>
+        <p class="m-0 font-mono text-[12px] text-muted">{c.calls}</p>
+        <div class="grid grid-cols-2 gap-2 font-mono text-[12px]">
+          <span class="border border-coral-text/25 bg-coral-pale px-2 py-1 text-coral-text">LayerFS: {c.layerfs}</span>
+          <span class="border border-line-2 px-2 py-1 text-ink-2">reference: {c.disk}</span>
+        </div>
+        {c.note && <p class="m-0 text-[13.5px] text-muted">{c.note}</p>}
+      </div>
+    ))}
+  </div>
+
+  <!-- By directory -->
+  <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Assertions passed, by test directory</h2>
+  <p class="m-0 mb-4 text-[14px] text-muted">Both arms on one scale. Most directories fail mostly as non-root on both; the gap is where the root causes land.</p>
+  <div class="border border-line bg-white">
+    <ol class="m-0 list-none p-0">
+      {dirs.map((d) => (
+        <li class="grid grid-cols-[88px_1fr] items-center gap-3 border-b border-line-2 px-4 py-1.5 last:border-0 sm:grid-cols-[110px_1fr_160px]">
+          <span class="font-mono text-[12.5px] text-ink">{d.dir}</span>
+          <span class="flex flex-col gap-[3px]">
+            <span class="relative h-2 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-blue" style={{ width: (d.layerfs / top) * 100 + '%' }} /></span>
+            <span class="relative h-2 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-[#8A8780]" style={{ width: (d.disk / top) * 100 + '%' }} /></span>
+          </span>
+          <span class="col-span-2 text-right font-mono text-[11.5px] whitespace-nowrap text-faint tabular-nums sm:col-span-1"><span class="text-blue">{k(d.layerfs)}</span> / {k(d.disk)} of {k(d.planned)}</span>
+        </li>
+      ))}
+    </ol>
+    <div class="flex gap-4 border-t border-line px-4 py-2 font-mono text-[11px]"><span class="text-blue">■ LayerFS</span><span class="text-ink-2">■ Sandbox disk</span></div>
+  </div>
+
+  <!-- How it ran -->
+  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Read with care</h2>
+  <ul class="m-0 grid list-none grid-cols-1 gap-px border border-line bg-line p-0 sm:grid-cols-2">
+    {[
+      ['Never root', 'sandbox.exec runs as uid 501, and the classic suite expects root, so most of both arms fails. Only assertions that fail on LayerFS and pass on the reference count.'],
+      ['Knock-on is a heuristic', 'A failure after an earlier one in the same file (usually a FIFO or socket that was never created) is labelled knock-on by the harness, not proven.'],
+      ['The reverse also happens', `${k(s.sandbox_disk_only)} assertions fail only on the reference, because they check a node LayerFS never created.`],
+      ['This host', `Docker Desktop on an arm64 Mac, LayerFS at main ${r.commit}, pjdfstest 85a8aea9, one run per arm.`],
+    ].map(([h, t]) => (
+      <li class="bg-white p-4">
+        <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">{h}</h3>
+        <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">{t}</p>
+      </li>
+    ))}
+  </ul>
+  <p class="m-0 mt-4 font-mono text-[12px] text-faint">
+    Data: <code>benchmark/data/pjdfstest/v{r.version}/</code> in the LayerFS repository (per file, per directory, every LayerFS-only assertion, receipts with every TAP log, and the run record).
+  </p>
+</BenchShell>

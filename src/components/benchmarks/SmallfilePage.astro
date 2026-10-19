@@ -1,0 +1,76 @@
+---
+// smallfile: small-file operation rates, LayerFS against the Sandbox's own disk. The page
+// leads with completeness (every op, every file), then the rate per op on one scale for
+// both arms with the ratio beside it, the Commit of all the files, why the gap is what it
+// is, and what to read with care.
+import BenchShell from './BenchShell.astro';
+import Mark from '../Mark.astro';
+import SuiteHeader from './SuiteHeader.astro';
+import { SUITES } from './suites';
+import { latestSmallfile } from './smallfile';
+
+const r = latestSmallfile();
+const total = r.threads * r.filesPerThread;
+const k = (n: number) => Math.round(n).toLocaleString('en-US');
+const passed = r.ops.filter((o) => o.resultL === 'PASS').length;
+const top = Math.max(...r.ops.map((o) => o.disk));
+---
+<BenchShell title="smallfile" crumb="smallfile">
+  <Fragment slot="lede">
+    The distributed-system-analysis small-file workload generator: {r.threads} threads create, read, append, stat, chmod, rename
+    and delete {k(total)} files of {r.fileKb} KiB, then make and remove directories. We run each operation through
+    <code class="font-mono text-[14px] text-ink-2">sandbox.exec</code> in a LayerFS v{r.version} Workspace and on the Sandbox's own disk.
+  </Fragment>
+
+  <SuiteHeader suite={SUITES['smallfile']} />
+
+  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Completeness and the Commit</h2>
+  <section aria-label="Completeness and Commit" class="grid grid-cols-1 border border-line bg-white md:grid-cols-2">
+    <div class="flex flex-col gap-2 p-5 sm:p-6">
+      <div class="flex items-center gap-2.5"><Mark size={24} class="flex-none" /><span class="font-mono text-[15px] font-semibold text-blue">LayerFS v{r.version}</span></div>
+      <p class="m-0 font-mono text-[clamp(34px,5vw,52px)] leading-none font-semibold text-ink tabular-nums">{passed} / {r.ops.length} <span class="text-[0.45em] text-green-text">PASS</span></p>
+      <p class="m-0 font-mono text-[13px] text-ink-2">every operation processed 100% of its {k(total)} files</p>
+    </div>
+    <div class="flex flex-col gap-2 border-t border-line p-5 sm:p-6 md:border-t-0 md:border-l">
+      <span class="font-mono text-[12px] text-faint">one Commit of all {k(r.commitRow.files)} files</span>
+      <p class="m-0 font-mono text-[clamp(26px,3.4vw,38px)] leading-none font-semibold text-ink tabular-nums">{(r.commitRow.ms / 1000).toFixed(1)} s</p>
+      <p class="m-0 font-mono text-[12.5px] text-faint">{Math.round((r.commitRow.ms * 1000) / r.commitRow.files)} µs per file · {(r.commitRow.logical / 1e6).toFixed(0)} MB logical, mountable as a Commit</p>
+    </div>
+  </section>
+
+  <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Files per second</h2>
+  <p class="m-0 mb-4 text-[14px] text-muted">smallfile's own rate per operation, both arms on one scale. The Sandbox disk is the kernel's page cache on overlayfs; LayerFS goes through FUSE to its daemon and records every change for the next Commit.</p>
+  <div class="border border-line bg-white">
+    <ol class="m-0 list-none p-0">
+      {r.ops.map((o) => (
+        <li class="grid grid-cols-[96px_1fr] items-center gap-x-3 gap-y-1 border-b border-line-2 px-4 py-2 last:border-0 sm:grid-cols-[120px_1fr_200px]">
+          <span class="font-mono text-[12.5px] font-medium text-ink">{o.op}</span>
+          <span class="flex flex-col gap-[3px]">
+            <span class="relative h-2.5 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-blue" style={{ width: Math.max((o.layerfs / top) * 100, 0.6) + '%' }} /></span>
+            <span class="relative h-2.5 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-[#8A8780]" style={{ width: (o.disk / top) * 100 + '%' }} /></span>
+          </span>
+          <span class="col-span-2 text-right font-mono text-[11.5px] text-faint tabular-nums sm:col-span-1"><span class="text-blue">{k(o.layerfs)}</span> / {k(o.disk)} · {o.ratio.toFixed(2)}×</span>
+        </li>
+      ))}
+    </ol>
+    <div class="flex gap-4 border-t border-line px-4 py-2 font-mono text-[11px]"><span class="text-blue">■ LayerFS</span><span class="text-ink-2">■ Sandbox disk</span><span class="ml-auto text-faint">LayerFS ÷ disk</span></div>
+  </div>
+
+  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Read with care</h2>
+  <ul class="m-0 grid list-none grid-cols-1 gap-px border border-line bg-line p-0 sm:grid-cols-2">
+    {[
+      ['A fast reference', 'The reference keeps nothing beyond the container: no history, no Commit. Several of its operations finished in 0.1–0.6 s, so its rates are noisy.'],
+      ['Read after the Commit', 'The LayerFS read ran after the Commit, so it read the committed base rather than the Workspace overlay.'],
+      ['One sample each', `One run per operation and arm, host load ${r.env.load_1min?.match(/operations ([\d.–-]+)/)?.[1] ?? ''} (1 min). Cache state warm/unknown, not cold.`],
+      ['This host', `Docker Desktop on an arm64 Mac, LayerFS at main ${r.commit}, smallfile aa2519de, Disposable Store.`],
+    ].map(([h, t]) => (
+      <li class="bg-white p-4">
+        <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">{h}</h3>
+        <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">{t}</p>
+      </li>
+    ))}
+  </ul>
+  <p class="m-0 mt-4 font-mono text-[12px] text-faint">
+    Data: <code>benchmark/data/smallfile/v{r.version}/</code> in the LayerFS repository (results, Commit, environment, receipts and the run record).
+  </p>
+</BenchShell>

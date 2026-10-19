@@ -5,6 +5,9 @@ import { RELEASES } from './fsBenchPro';
 import { FS_BENCH } from './fsBench';
 import { DSH_DEDUP } from './dshDedup';
 import { FSX } from './fsx';
+import { FSSTRESS } from './fsstress';
+import { PJDFSTEST } from './pjdfstest';
+import { SMALLFILE } from './smallfile';
 
 export type VersionState = 'measured' | 'pending' | 'none';
 
@@ -53,6 +56,36 @@ const fsxEnv: Record<string, [string, string][]> = {
   ],
 };
 
+const stressEnv: Record<string, [string, string][]> = {
+  '1.0.0': [
+    ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
+    ['Tool', 'xfstests ltp/fsstress at 22348afe338c'],
+    ['Reference', "the same Sandbox's own disk (overlayfs /tmp)"],
+    ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
+    ['Load', '5.9–6.7 (1 min)'],
+  ],
+};
+
+const pjdEnv: Record<string, [string, string][]> = {
+  '1.0.0': [
+    ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
+    ['Tool', 'pjdfstest 85a8aea9 (classic C suite), as uid 501'],
+    ['Reference', "the same Sandbox's own disk (overlayfs /tmp)"],
+    ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
+    ['Load', '6.3–15.8 (1 min)'],
+  ],
+};
+
+const sfEnv: Record<string, [string, string][]> = {
+  '1.0.0': [
+    ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
+    ['Tool', 'smallfile aa2519de · 4 threads × 25,000 × 4 KiB'],
+    ['Reference', "the same Sandbox's own disk (overlayfs /tmp)"],
+    ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
+    ['Load', '6.6–10.3 (1 min)'],
+  ],
+};
+
 const proEnv: Record<string, [string, string][]> = {
   '0.1.4': [
     ['LayerFS', 'reference implementation at 9cfb4be47 (retired R9c)'],
@@ -71,7 +104,7 @@ const proEnv: Record<string, [string, string][]> = {
   ],
 };
 
-export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fs-bench-pro', Suite> = {
+export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fsstress' | 'pjdfstest' | 'smallfile' | 'fs-bench-pro', Suite> = {
   'fs-bench': {
     slug: 'fs-bench',
     name: 'fs-bench',
@@ -91,6 +124,24 @@ export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fs-bench-pro', S
     name: 'fsx',
     what: "xfstests' file exerciser: millions of random reads, writes, mapped I/O and truncates, every byte checked against a model.",
     versions: FSX.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.runs.length} runs`, env: fsxEnv[r.version] ?? [] })),
+  },
+  fsstress: {
+    slug: 'fsstress',
+    name: 'fsstress',
+    what: "xfstests' stress generator: random concurrent operations from four processes, then the Workspace committed, remounted and compared entry by entry.",
+    versions: FSSTRESS.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.runs.length} runs + capture proof`, env: stressEnv[r.version] ?? [] })),
+  },
+  pjdfstest: {
+    slug: 'pjdfstest',
+    name: 'pjdfstest',
+    what: 'POSIX conformance: 238 test files and 8,798 assertions, LayerFS against the same Sandbox’s own disk.',
+    versions: PJDFSTEST.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.summary.files} files`, env: pjdEnv[r.version] ?? [] })),
+  },
+  smallfile: {
+    slug: 'smallfile',
+    name: 'smallfile',
+    what: 'Small-file operation rates: 100,000 files of 4 KiB created, read, appended, renamed and deleted by four threads.',
+    versions: SMALLFILE.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.ops.length} operations`, env: sfEnv[r.version] ?? [] })),
   },
   'fs-bench-pro': {
     slug: 'fs-bench-pro',

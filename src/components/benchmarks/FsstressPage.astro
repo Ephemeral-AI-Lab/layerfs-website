@@ -1,0 +1,171 @@
+---
+// fsstress: random concurrent filesystem traffic, then proof that a Commit captured it
+// exactly. The page leads with the capture proof (entries identical after Commit, fork
+// and remount), then the stress runs per arm, the op-by-op differences between the arms
+// and the LayerFS-only gaps, how it ran, and what to read with care.
+import BenchShell from './BenchShell.astro';
+import Mark from '../Mark.astro';
+import SuiteHeader from './SuiteHeader.astro';
+import { SUITES } from './suites';
+import { GAPS, latestFsstress, opShares } from './fsstress';
+
+const r = latestFsstress();
+const c = r.capture;
+const k = (n: number) => Math.round(n).toLocaleString('en-US');
+const pct = (x: number) => (Number.isNaN(x) ? '—' : Math.round(x * 100) + '%');
+// Ops whose success share differs between the arms by more than five points (c2, the
+// concurrent case); the rest behaved alike.
+const shares = opShares(r, 'c2');
+// deduperange is left out: the reference returned success but deduplicated no bytes.
+const differ = shares.filter((x) => x.op !== 'deduperange' && !Number.isNaN(x.layerfs.share) && !Number.isNaN(x.disk.share) && Math.abs(x.layerfs.share - x.disk.share) > 0.05);
+const alike = shares.length - differ.length;
+const allExit0 = r.runs.every((x) => x.exit === 0);
+const SDK = [
+  ['project.init', 'a seed folder', 'the Store'],
+  ['sandbox.create', '"bench", image', 'fsstress built in'],
+  ['branch.fork', '"bench", "main"', 'its own Branch'],
+  ['sandbox.mount', '"bench", "bench"', '/workspaces/1'],
+  ['sandbox.exec', 'fsstress, manifest', 'both arms'],
+  ['sandbox.commit', 'after c2', 'the whole Workspace'],
+  ['branch.fork', '"capture", Commit id', 'a Branch at that Commit'],
+  ['sandbox.mount', '"bench", "capture"', '/workspaces/2, manifest again'],
+];
+---
+<BenchShell title="fsstress" crumb="fsstress">
+  <Fragment slot="lede">
+    xfstests' stress generator: thousands of random creates, writes, renames, links, truncates,
+    mapped and direct I/O from several processes at once. We run it through
+    <code class="font-mono text-[14px] text-ink-2">sandbox.exec</code> in a LayerFS v{r.version} Workspace and on the Sandbox's
+    own disk, then commit the Workspace, mount that Commit again and compare every entry.
+  </Fragment>
+
+  <SuiteHeader suite={SUITES['fsstress']} />
+
+  <!-- Capture proof -->
+  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Capture proof</h2>
+  <section aria-label="Capture proof" class="grid grid-cols-1 border border-line bg-white md:grid-cols-[1.3fr_1fr]">
+    <div class="flex flex-col gap-2 p-5 sm:p-6">
+      <div class="flex items-center gap-2.5">
+        <Mark size={24} class="flex-none" />
+        <span class="font-mono text-[15px] font-semibold text-blue">Commit → fork → mount → compare</span>
+      </div>
+      <p class="m-0 font-mono text-[clamp(34px,5vw,52px)] leading-none font-semibold text-ink tabular-nums">{k(c.entries - c.differences)} / {k(c.entries)} <span class="text-[0.45em] text-green-text">{c.equal ? 'IDENTICAL' : 'DIFFER'}</span></p>
+      <p class="m-0 font-mono text-[13px] text-ink-2">every entry after 4 × 10,000 concurrent ops: path, type, mode, size, SHA-256, symlink target, links</p>
+      <p class="m-0 font-mono text-[12.5px] text-faint">{(c.bytes / 1e9).toFixed(2)} GB of file bytes captured</p>
+    </div>
+    <div class="flex flex-col justify-center gap-2 border-t border-line p-5 sm:p-6 md:border-t-0 md:border-l">
+      <span class="font-mono text-[12px] text-faint">the Commit</span>
+      <p class="m-0 font-mono text-[clamp(26px,3.4vw,38px)] leading-none font-semibold text-ink tabular-nums">{(c.commitMs / 1000).toFixed(2)} s</p>
+      <p class="m-0 font-mono text-[12.5px] text-faint">{(c.logical / 1e9).toFixed(2)} GB logical · {(c.newStored / 1e6).toFixed(2)} MB newly stored</p>
+    </div>
+  </section>
+
+  <!-- Runs -->
+  <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">The stress runs</h2>
+  <p class="m-0 mb-4 text-[14px] text-muted">{allExit0 ? 'Every run finished with exit 0 on both arms.' : 'Some runs exited non-zero.'} Errors count every refused call, including root-only and XFS-only ones that hit both arms.</p>
+  <div class="scrollbars overflow-x-auto border border-line bg-white">
+    <table class="w-full min-w-[640px] border-collapse text-[13.5px]">
+      <thead>
+        <tr class="border-b border-line text-left font-mono text-[11.5px]">
+          <th scope="col" class="px-4 py-2 font-medium text-faint">Case</th>
+          <th scope="col" class="px-4 py-2 font-medium text-faint">Arm</th>
+          <th scope="col" class="px-4 py-2 text-right font-medium text-faint">Procs × ops</th>
+          <th scope="col" class="px-4 py-2 text-right font-medium text-faint">Exit</th>
+          <th scope="col" class="px-4 py-2 text-right font-medium text-faint">Wall</th>
+          <th scope="col" class="px-4 py-2 text-right font-medium text-faint">Refused calls</th>
+        </tr>
+      </thead>
+      <tbody>
+        {r.runs.map((x) => (
+          <tr class="border-b border-line-2 last:border-0">
+            <th scope="row" class="px-4 py-2.5 text-left font-mono text-[12.5px] font-medium text-ink">{x.case} <span class="text-ghost">seed {x.seed}</span></th>
+            <td class={`px-4 py-2.5 font-mono text-[12.5px] ${x.arm === 'layerfs' ? 'text-blue' : 'text-ink-2'}`}>{x.arm === 'layerfs' ? 'LayerFS' : 'Sandbox disk'}</td>
+            <td class="px-4 py-2.5 text-right font-mono text-[12.5px] tabular-nums">{x.procs} × {k(x.ops)}</td>
+            <td class="px-4 py-2.5 text-right font-mono text-[12.5px] text-green-text tabular-nums">{x.exit}</td>
+            <td class="px-4 py-2.5 text-right font-mono text-[12.5px] text-muted tabular-nums">{(x.wallMs / 1000).toFixed(2)} s</td>
+            <td class="px-4 py-2.5 text-right font-mono text-[12.5px] text-muted tabular-nums">{k(x.errors)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Op by op -->
+  <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Op by op</h2>
+  <p class="m-0 mb-4 text-[14px] text-muted">
+    Share of attempted calls that succeeded, concurrent case c2. {alike} of {shares.length} operation kinds behaved alike on both arms
+    (within five points); these {differ.length} did not. deduperange is left out: the reference returned success but deduplicated nothing.
+  </p>
+  <div class="border border-line bg-white">
+    <ol class="m-0 list-none p-0">
+      {differ.map((x) => (
+        <li class="grid grid-cols-[minmax(0,1.3fr)_1fr_1fr] items-center gap-3 border-b border-line-2 px-4 py-2 last:border-0">
+          <span class="truncate font-mono text-[12.5px] text-ink" title={x.op}>{x.op}</span>
+          <span class="flex items-center gap-2"><span class="relative h-2.5 flex-1 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-blue" style={{ width: x.layerfs.share * 100 + '%' }} /></span><span class="w-[38px] text-right font-mono text-[11.5px] text-blue tabular-nums">{pct(x.layerfs.share)}</span></span>
+          <span class="flex items-center gap-2"><span class="relative h-2.5 flex-1 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-[#8A8780]" style={{ width: x.disk.share * 100 + '%' }} /></span><span class="w-[38px] text-right font-mono text-[11.5px] text-ink-2 tabular-nums">{pct(x.disk.share)}</span></span>
+        </li>
+      ))}
+    </ol>
+    <div class="grid grid-cols-[minmax(0,1.3fr)_1fr_1fr] gap-3 border-t border-line px-4 py-2 font-mono text-[11px]">
+      <span></span><span class="text-blue">LayerFS</span><span class="text-ink-2">Sandbox disk</span>
+    </div>
+  </div>
+
+  <!-- Gaps -->
+  <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Not yet supported on LayerFS</h2>
+  <p class="m-0 mb-4 text-[14px] text-muted">Each gap was reproduced with a standard tool in the Workspace. fsstress keeps going past a refused call, so none of them broke a run or the capture.</p>
+  <div class="scrollbars overflow-x-auto border border-line bg-white">
+    <table class="w-full min-w-[640px] border-collapse text-[13.5px]">
+      <thead>
+        <tr class="border-b border-line text-left font-mono text-[11.5px]">
+          <th scope="col" class="px-4 py-2 font-medium text-faint">Gap</th>
+          <th scope="col" class="px-4 py-2 font-medium text-faint">fsstress ops</th>
+          <th scope="col" class="px-4 py-2 font-medium text-faint">LayerFS returns</th>
+          <th scope="col" class="px-4 py-2 text-right font-medium text-faint">Calls c1 / c2</th>
+        </tr>
+      </thead>
+      <tbody>
+        {GAPS.map((g) => (
+          <tr class="border-b border-line-2 align-top last:border-0">
+            <th scope="row" class="px-4 py-2.5 text-left font-medium text-ink">{g.gap}</th>
+            <td class="px-4 py-2.5 font-mono text-[12px] text-muted">{g.ops}</td>
+            <td class="px-4 py-2.5 font-mono text-[12px] text-coral-text">{g.layerfs}</td>
+            <td class="px-4 py-2.5 text-right font-mono text-[12px] text-muted tabular-nums">{k(g.c1)} / {k(g.c2)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- How it ran -->
+  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">How it ran</h2>
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div class="border border-line bg-white p-5">
+      <h3 class="m-0 flex items-center gap-2 font-mono text-[14px] font-semibold text-blue"><Mark size={20} />Only through the JS SDK</h3>
+      <ol class="m-0 mt-3 list-none p-0 font-mono text-[12.5px]">
+        {SDK.map(([call, args, what]) => (
+          <li class="grid grid-cols-[minmax(0,auto)_1fr] gap-x-3 border-t border-line-2 py-1.5">
+            <span class="text-ink">{call}<span class="text-faint">({args})</span></span>
+            <span class="text-right text-ghost">{what}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+    <ul class="m-0 grid list-none grid-cols-1 gap-px border border-line bg-line p-0">
+      {[
+        ['Not identical work', 'A refused call returns early and later ops pick different files, so the arms do different work. Compare them op by op, not by wall time.'],
+        ['One sample each', `Seeds fixed, each case once per arm. Host load ${r.env.load_1min?.match(/cases ([\d.–-]+)/)?.[1] ?? ''} (1 min) during the cases.`],
+        ['Not counted', 'deduperange (the reference deduplicated nothing either), and root-only or XFS-only calls that fail on both arms.'],
+        ['This host', `Docker Desktop on an arm64 Mac, LayerFS at main ${r.commit}, Disposable Store.`],
+      ].map(([h, t]) => (
+        <li class="bg-white p-4">
+          <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">{h}</h3>
+          <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">{t}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+  <p class="m-0 mt-4 font-mono text-[12px] text-faint">
+    Data: <code>benchmark/data/fsstress/v{r.version}/</code> in the LayerFS repository (runs, per-op outcomes, capture, environment, receipts and the run record).
+  </p>
+</BenchShell>
