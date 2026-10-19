@@ -1,7 +1,7 @@
 ---
 // The benchmarks index: one card per suite. fs-bench (LayerFS against Cloudflare Computer),
 // dsh-dedup (157 snapshots against Btrfs), the #365 suites (fsx, fsstress, pjdfstest,
-// smallfile) and fs-bench-pro are drawn from their release CSVs;
+// smallfile, mdtest) and fs-bench-pro are drawn from their release CSVs;
 // the other suites have not run and their cards say so (mock data). Each card opens the
 // suite's own page, shaped for what that suite measures.
 import BenchShell from './BenchShell.astro';
@@ -16,6 +16,7 @@ import { latestFsx, opSupport, tallyArm, variants as fsxVariants } from './fsx';
 import { GAPS as stressGaps, latestFsstress } from './fsstress';
 import { CLASSES as pjdClasses, latestPjd } from './pjdfstest';
 import { latestSmallfile } from './smallfile';
+import { COLUMNS as mdCols, latestMdtest, matrix as mdMatrix } from './mdtest';
 
 const last = latest();
 // fs-bench is a head-to-head against Cloudflare Computer, so its card shows both sides.
@@ -47,6 +48,14 @@ const sf = latestSmallfile();
 const sfTop = Math.max(...sf.ops.map((o) => o.disk));
 const sfLo = Math.min(...sf.ops.map((o) => o.ratio));
 const sfHi = Math.max(...sf.ops.map((o) => o.ratio));
+// mdtest: completeness, the Commit, and the median ratio per phase column.
+const md = latestMdtest();
+const mdM = mdMatrix(md);
+const mdRuns = new Set(md.rows.filter((x) => !x.case.startsWith('commit-')).map((x) => x.case + x.arm)).size;
+const mdMed = mdCols.map((c) => {
+  const xs = mdM.map((r) => r.cells[c]?.ratio).filter((x): x is number => x !== undefined).sort((a, b) => a - b);
+  return { col: c, ratio: xs[Math.floor(xs.length / 2)] };
+});
 const measured = RELEASES.filter((r) => r.measured);
 // Each release as a small stacked bar of its results; unmeasured ones are outlined.
 const COLOR: Record<string, string> = { PASS: '#3E9B74', EXCEPTION: '#D9A441', WARN: '#E7B95A', MISS: '#E07A5A', FAIL: '#C2452A', REUSED: '#C9C3B8', 'N/A': '#DDD8CE' };
@@ -208,6 +217,30 @@ const rules = [
       </div>
       <p class="m-0 font-mono text-[12px] text-faint">LayerFS {sfLo.toFixed(2)}–{sfHi.toFixed(2)}× the Sandbox disk's files/s</p>
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every operation <span aria-hidden="true">→</span></p>
+    </a>
+
+    <a href="/benchmarks/mdtest/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <SuiteHeader suite={SUITES['mdtest']} compact />
+      <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
+        <div>
+          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{md.version}</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{mdRuns} / {mdRuns} exit 0</p>
+        </div>
+        <div class="text-right">
+          <p class="m-0 font-mono text-[11px] text-ink-2">Commit, {(md.commitRow.files / 1000).toFixed(0)}k files</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{(md.commitRow.ms / 1000).toFixed(1)} s</p>
+        </div>
+      </div>
+      <div aria-label="Median LayerFS ÷ disk ratio per phase" class="grid grid-cols-4 gap-1.5">
+        {mdMed.map((x) => (
+          <div class={`flex flex-col px-2 py-1.5 ${x.ratio >= 1 ? 'bg-[#E3F2EA]' : 'bg-[#F4F2EC]'}`}>
+            <span class="font-mono text-[10.5px] text-faint">{x.col}</span>
+            <span class={`font-mono text-[14px] font-semibold tabular-nums ${x.ratio >= 1 ? 'text-green-text' : 'text-ink-2'}`}>{x.ratio.toFixed(2)}×</span>
+          </div>
+        ))}
+      </div>
+      <p class="m-0 font-mono text-[12px] text-faint">median LayerFS ÷ Sandbox disk ops/s per phase · stat is cache-served</p>
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every phase <span aria-hidden="true">→</span></p>
     </a>
 
     <a href="/benchmarks/fs-bench-pro/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">

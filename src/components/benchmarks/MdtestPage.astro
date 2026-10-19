@@ -1,0 +1,93 @@
+---
+// mdtest: metadata rates, LayerFS against the Sandbox's own disk. The page leads with
+// completeness and the Commit, then a ratio matrix (case × phase, LayerFS ÷ disk, with
+// both rates in each cell), the shared-directory effect, and what to read with care.
+import BenchShell from './BenchShell.astro';
+import Mark from '../Mark.astro';
+import SuiteHeader from './SuiteHeader.astro';
+import { SUITES } from './suites';
+import { COLUMNS, latestMdtest, matrix } from './mdtest';
+
+const r = latestMdtest();
+const m = matrix(r);
+const runs = new Set(r.rows.filter((x) => !x.case.startsWith('commit-')).map((x) => x.case + x.arm)).size;
+const k = (n: number) => Math.round(n).toLocaleString('en-US');
+// Cell tone by ratio: at or above the disk green, then progressively warmer.
+const tone = (x: number) => (x >= 1 ? 'bg-[#E3F2EA] text-green-text' : x >= 0.25 ? 'bg-[#F4F2EC] text-ink-2' : x >= 0.1 ? 'bg-[#FBF0D9] text-[#8A5A0B]' : 'bg-coral-pale text-coral-text');
+const fc = (label: string) => m.find((x) => x.label === label)?.cells.creation;
+const shared1 = fc('files · 1p shared'), shared4 = fc('files · 4p shared');
+---
+<BenchShell title="mdtest" crumb="mdtest">
+  <Fragment slot="lede">
+    The metadata benchmark from the IOR suite: MPI processes create, stat, open and remove empty files, and create, stat,
+    rename and remove directories, in one shared directory or one each. We run it through
+    <code class="font-mono text-[14px] text-ink-2">sandbox.exec</code> in a LayerFS v{r.version} Workspace and on the Sandbox's own disk.
+  </Fragment>
+
+  <SuiteHeader suite={SUITES['mdtest']} />
+
+  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Completeness and the Commit</h2>
+  <section aria-label="Completeness and Commit" class="grid grid-cols-1 border border-line bg-white md:grid-cols-2">
+    <div class="flex flex-col gap-2 p-5 sm:p-6">
+      <div class="flex items-center gap-2.5"><Mark size={24} class="flex-none" /><span class="font-mono text-[15px] font-semibold text-blue">LayerFS v{r.version}</span></div>
+      <p class="m-0 font-mono text-[clamp(34px,5vw,52px)] leading-none font-semibold text-ink tabular-nums">{runs} / {runs} <span class="text-[0.45em] text-green-text">exit 0</span></p>
+      <p class="m-0 font-mono text-[13px] text-ink-2">every measured case on both arms, 1 and 4 MPI processes (plus the two Commit passes)</p>
+    </div>
+    <div class="flex flex-col gap-2 border-t border-line p-5 sm:p-6 md:border-t-0 md:border-l">
+      <span class="font-mono text-[12px] text-faint">one Commit of {k(r.commitRow.files)} files mdtest created</span>
+      <p class="m-0 font-mono text-[clamp(26px,3.4vw,38px)] leading-none font-semibold text-ink tabular-nums">{(r.commitRow.ms / 1000).toFixed(1)} s</p>
+      <p class="m-0 font-mono text-[12.5px] text-faint">{Math.round((r.commitRow.ms * 1000) / r.commitRow.files)} µs per file, mountable as a Commit</p>
+    </div>
+  </section>
+
+  <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">LayerFS ÷ Sandbox disk, phase by phase</h2>
+  <p class="m-0 mb-4 text-[14px] text-muted">mdtest's own ops/s; each cell shows the ratio, then LayerFS / disk. Above 1× LayerFS is faster. "unique" gives each process its own directory.</p>
+  <div class="scrollbars overflow-x-auto border border-line bg-white">
+    <table class="w-full min-w-[760px] border-collapse text-[13px]">
+      <thead>
+        <tr class="border-b border-line text-left font-mono text-[11.5px]">
+          <th scope="col" class="px-3 py-2 font-medium text-faint">Case</th>
+          <th scope="col" class="px-3 py-2 text-right font-medium text-faint">Items / proc</th>
+          {COLUMNS.map((c) => <th scope="col" class="px-3 py-2 font-medium text-faint">{c}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {m.map((row) => (
+          <tr class="border-b border-line-2 last:border-0">
+            <th scope="row" class="px-3 py-2 text-left font-mono text-[12.5px] font-medium whitespace-nowrap text-ink">{row.label}</th>
+            <td class="px-3 py-2 text-right font-mono text-[12px] text-muted tabular-nums">{k(row.items)}</td>
+            {COLUMNS.map((c) => {
+              const x = row.cells[c];
+              return x ? (
+                <td class="px-1.5 py-1.5">
+                  <span class={`flex flex-col px-2 py-1 font-mono ${tone(x.ratio)}`}>
+                    <b class="text-[13px] font-semibold tabular-nums">{x.ratio >= 1 ? x.ratio.toFixed(2) : x.ratio.toFixed(3)}×</b>
+                    <span class="text-[10.5px] whitespace-nowrap opacity-80 tabular-nums">{k(x.layerfs)} / {k(x.disk)}</span>
+                  </span>
+                </td>
+              ) : <td class="px-3 py-2 text-ghost">—</td>;
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">What the matrix says</h2>
+  <ul class="m-0 grid list-none grid-cols-1 gap-px border border-line bg-line p-0 sm:grid-cols-2">
+    {[
+      ['Stat is at or above the disk', 'mdtest stats what it has just created, so the kernel attribute cache answers on both arms. It is not a cold lookup.'],
+      ['Every write phase is slower', 'Creation, open/close, rename and removal pay a FUSE round trip to the daemon, which records each change for the next Commit. Directory creation is the closest to the disk.'],
+      ['One shared directory', shared1 && shared4 ? `Four processes in one directory create ${k(shared4.layerfs)} files/s on LayerFS against ${k(shared1.layerfs)} for one; with a directory each, four processes scale.` : ''],
+      ['Read with care', `Empty files (read is open and close), one sample each, host load ${r.env.load_1min?.match(/cases ([\d.–-]+)/)?.[1] ?? ''} (1 min), Docker Desktop on an arm64 Mac, LayerFS at main ${r.commit}.`],
+    ].map(([h, t]) => (
+      <li class="bg-white p-4">
+        <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">{h}</h3>
+        <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">{t}</p>
+      </li>
+    ))}
+  </ul>
+  <p class="m-0 mt-4 font-mono text-[12px] text-faint">
+    Data: <code>benchmark/data/mdtest/v{r.version}/</code> in the LayerFS repository (every phase, the Commit, environment, receipts and the run record).
+  </p>
+</BenchShell>

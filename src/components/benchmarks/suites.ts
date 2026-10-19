@@ -8,6 +8,7 @@ import { FSX } from './fsx';
 import { FSSTRESS } from './fsstress';
 import { PJDFSTEST } from './pjdfstest';
 import { SMALLFILE } from './smallfile';
+import { MDTEST } from './mdtest';
 
 export type VersionState = 'measured' | 'pending' | 'none';
 
@@ -86,6 +87,16 @@ const sfEnv: Record<string, [string, string][]> = {
   ],
 };
 
+const mdEnv: Record<string, [string, string][]> = {
+  '1.0.0': [
+    ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
+    ['Tool', 'IOR mdtest f1172add · Open MPI 4.1.4, 1 and 4 procs'],
+    ['Reference', "the same Sandbox's own disk (overlayfs /tmp)"],
+    ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
+    ['Load', '10.6–13.9 (1 min)'],
+  ],
+};
+
 const proEnv: Record<string, [string, string][]> = {
   '0.1.4': [
     ['LayerFS', 'reference implementation at 9cfb4be47 (retired R9c)'],
@@ -104,7 +115,7 @@ const proEnv: Record<string, [string, string][]> = {
   ],
 };
 
-export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fsstress' | 'pjdfstest' | 'smallfile' | 'fs-bench-pro', Suite> = {
+export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fsstress' | 'pjdfstest' | 'smallfile' | 'mdtest' | 'fs-bench-pro', Suite> = {
   'fs-bench': {
     slug: 'fs-bench',
     name: 'fs-bench',
@@ -142,6 +153,12 @@ export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fsstress' | 'pjd
     name: 'smallfile',
     what: 'Small-file operation rates: 100,000 files of 4 KiB created, read, appended, renamed and deleted by four threads.',
     versions: SMALLFILE.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.ops.length} operations`, env: sfEnv[r.version] ?? [] })),
+  },
+  mdtest: {
+    slug: 'mdtest',
+    name: 'mdtest',
+    what: 'Metadata rates from the IOR suite: create, stat, open and remove files and directories with 1 and 4 MPI processes.',
+    versions: MDTEST.map((r) => ({ version: r.version, state: 'measured' as const, note: 'files and directories, 1 and 4 processes', env: mdEnv[r.version] ?? [] })),
   },
   'fs-bench-pro': {
     slug: 'fs-bench-pro',
