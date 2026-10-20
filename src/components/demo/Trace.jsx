@@ -4,15 +4,17 @@ import { BLUE, GREEN, GREEN_DARK, INK, TWIG, DRY, LEAD, LEAF, at, shade, short }
 
 // History drawn as a tree, standing upright or lying on its side. main is the middle bough,
 // green and a little thicker than the rest, with a band for each Layer in the color of the
-// Branch that published it. Each Branch is a bough in its own color, in a nested,
-// collapsible tree of rows; every Commit is a leaf on it, whether a Sandbox tool call or an
-// fs write made it. A bough ends at its head, tagged with the Branch's name: it does not
+// Branch that published it. Each Branch is a bough in its own color, in its own row (lying
+// down, a lane it may share with earlier Branches); every Commit is a leaf on it, whether a
+// Sandbox tool call or an fs write made it. A bough ends at its head, tagged with the Branch's name: it does not
 // grow with time, the head moves forward when a Commit lands. A fork drops out of the
 // parent's head and rounds into its row; a merge grafts the child back with a knot, a
 // publish is a dashed stem into the trunk, and a stopped Branch is a bare twig.
 // When a Commit lands, the agent that made it pops up above it. To explore, hover or click
 // a Branch to light its lineage (and label its Commits), and drag, scroll, use ← → or the
-// overview strip underneath to move through the whole run.
+// overview strip underneath to move through the whole run. Lying on its side (the default)
+// it grows like the release video: the view holds the whole run and zooms out as it gets
+// longer, and slides only once Commits would get too small.
 
 export const sameStep = (hov, ws, bid) => !!hov && !!ws && hov.ws === ws && (ws !== 'fs' || hov.bid === bid);
 
@@ -20,49 +22,12 @@ const SEC = 0.7; // seconds per sim tick
 // The history shows a fixed WINDOW of sim time. It runs on the work's clock, so when the
 // work speeds up (the 1x-10x control on the terminals), the history moves faster with it.
 const WINDOW = 40;
+// Lying down, the view instead holds the whole run (at least GROW_MIN seconds) and zooms out
+// as it grows, until a tick would be under PX_FLOOR px; from then on it slides like WINDOW.
+const GROW_MIN = 20, PX_FLOOR = 3;
+const LANE_MIN = 24, LANE_MAX = 44; // a lane's height lying down
 const MAIN_H = 46, MAIN_Y = 30, ROW_MIN = 40, ROW_MAX = 60, OV_H = 34, AXIS_H = 20;
 const GRID = [5, 10, 30, 60, 120, 300, 600, 1800];
-// Branch tree geometry: each level indents one icon column; a child's guide leaves the
-// centre of its parent's icon and turns into the child with a rounded corner.
-const TREE_X = 8, INDENT = 14, ICON = 12, RAIL = '#CFC9BE';
-const iconX = (level) => TREE_X + level * INDENT;
-
-// 12px explorer icons: main is the root, a Branch with forks a folder (open or folded),
-// a Branch without forks a file. A stopped Branch's icon is only outlined.
-function Glyph({ kind, color, hollow }) {
-  const fill = hollow ? '#FFFFFF' : color;
-  const line = { stroke: color, 'stroke-width': hollow ? 1.2 : 0, 'stroke-linejoin': 'round' };
-  if (kind === 'root') {
-    return (
-      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-        <rect x="0.5" y="0.5" width="11" height="11" rx="2" fill={color} />
-        <path d="M7.5 3L4.5 9" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" />
-      </svg>
-    );
-  }
-  if (kind === 'file') {
-    return (
-      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-        <path d="M2.5 1H7.5L10 3.5V11H2.5Z" fill={fill} {...line} />
-        <path d="M7.5 1V3.5H10" fill="none" stroke={hollow ? color : '#FFFFFF'} stroke-width="1" stroke-opacity={hollow ? 1 : 0.7} />
-      </svg>
-    );
-  }
-  if (kind === 'open') {
-    return (
-      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-        <path d="M1 2H4.5L5.5 3H10V5H1Z" fill={fill} opacity={hollow ? 1 : 0.55} {...line} />
-        <path d="M2.2 5.2H11.5L10 10.5H0.7Z" fill={fill} {...line} />
-      </svg>
-    );
-  }
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-      <path d="M1 2H4.5L5.5 3H11V10.5H1Z" fill={fill} {...line} />
-      {!hollow && <path d="M1 4.5H11" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1" />}
-    </svg>
-  );
-}
 const DROP = 34, MAIN_TH = 6.5; // main is a little thicker than a Branch's 3.4
 // A fork leaves its parent at the fork point, drops, and rounds into the child's row.
 const drop = (x, y0, y1) => `M${x} ${y0}C${x} ${y0 + (y1 - y0) * 0.8} ${x + DROP * 0.3} ${y1} ${x + DROP} ${y1}`;
@@ -81,13 +46,13 @@ const clock = (t) => {
   return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 };
 
-// Rows in tree order. A collapsed Branch keeps its descendants' blocks in its own row;
-// a stopped Branch leaves the tree once it has scrolled out of view with all its descendants.
+// Rows in tree order, for the upright tree. A stopped Branch leaves the tree once it has
+// scrolled out of view with all its descendants.
 // Each Branch forked from main heads a group (its whole subtree), and `place` says which
 // groups sit above main; those are mirrored, children above their parent, so every Branch
 // stays next to the one it forked from. Rows share the panel's height (ROW_MIN–ROW_MAX
 // each); r.c is a row's line.
-function layout(branches, collapsed, start, boxH, place) {
+function layout(branches, start, boxH, place) {
   const kids = {};
   // A Branch joins the tree once the orchestrator's terminal has printed its fork.
   for (const b of branches) if (b.seen) (kids[b.pid] ||= []).push(b);
@@ -96,14 +61,9 @@ function layout(branches, collapsed, start, boxH, place) {
     if (!seen.has(b.id)) seen.set(b.id, b.t1 === null || b.t1 >= start || (kids[b.id] || []).some(visible));
     return seen.get(b.id);
   };
-  const hide = (pid, into) => {
-    for (const k of kids[pid] || []) { into.hides.push(k.id); hide(k.id, into); }
-  };
   const build = (b, depth, out) => {
-    const row = { id: b.id, b, depth, kids: (kids[b.id] || []).length, hidden: 0, hides: [] };
-    out.push(row);
-    if (collapsed[b.id]) { hide(b.id, row); row.hidden = row.hides.length; }
-    else for (const k of (kids[b.id] || []).filter(visible)) build(k, depth + 1, out);
+    out.push({ id: b.id, b, depth });
+    for (const k of (kids[b.id] || []).filter(visible)) build(k, depth + 1, out);
   };
   const groups = (kids.main || []).filter(visible).map((b) => {
     const out = [];
@@ -115,7 +75,7 @@ function layout(branches, collapsed, start, boxH, place) {
   for (const r of above) r.up = true;
   const rows = [...above, { id: 'main', depth: -1 }, ...groups.filter((g) => !up.has(g.id)).flatMap((g) => g.rows)];
   const rowOf = {};
-  rows.forEach((r, i) => { rowOf[r.id] = i; for (const id of r.hides || []) rowOf[id] = i; });
+  rows.forEach((r, i) => { rowOf[r.id] = i; });
   const h = Math.max(ROW_MIN, Math.min(ROW_MAX, Math.floor((boxH - MAIN_H) / Math.max(1, rows.length - 1))));
   let y = 0;
   for (const r of rows) {
@@ -158,13 +118,51 @@ function placeGroups(st, groups, tick, on = SPLIT_ON, off = SPLIT_OFF) {
   return new Set(groups.filter((g) => st.of[g.id] === 'up').map((g) => g.id));
 }
 
+// Lying down, Branches are packed into lanes, as in the release video, so the tree keeps a
+// bounded height while the whole run stays in view. A Branch takes the free lane nearest
+// main when it joins and keeps it (st remembers it), on its parent's side first, else on the
+// side with fewer live Branches. A lane is free once its Branch has stopped and its name tag
+// (pad px wide) is behind the new fork. Lanes above main are positive.
+function packLanes(branches, st, pad, px, boxH) {
+  const seen = new Set(['main']);
+  const shown = [];
+  for (const b of branches.filter((x) => x.seen).sort((x, y) => x.t0 - y.t0)) {
+    if (seen.has(b.pid)) { seen.add(b.id); shown.push(b); }
+  }
+  const live = { 1: 0, [-1]: 0 };
+  for (const b of shown) {
+    let l = st[b.id];
+    if (l === undefined) {
+      const busy = new Set();
+      for (const o of shown) if (st[o.id] !== undefined && (o.t1 === null || o.t1 + pad(o) / px >= b.t0)) busy.add(st[o.id]);
+      const ps = Math.sign(st[b.pid] ?? 0) || (live[1] <= live[-1] ? 1 : -1);
+      for (let d = 1; l === undefined; d++) l = !busy.has(ps * d) ? ps * d : !busy.has(-ps * d) ? -ps * d : undefined;
+      st[b.id] = l;
+    }
+    if (b.t1 === null) live[Math.sign(l)] += 1;
+  }
+  const ls = shown.map((b) => st[b.id]);
+  const up = Math.max(0, ...ls), down = Math.max(0, ...ls.map((l) => -l));
+  const h = Math.max(LANE_MIN, Math.min(LANE_MAX, Math.floor((boxH - MAIN_H) / Math.max(1, up + down))));
+  // main sits in the middle of the panel while both sides fit around it
+  const top = Math.max(up * h, Math.min(Math.round(boxH / 2 - MAIN_Y), boxH - MAIN_H - down * h));
+  const rows = [{ id: 'main', depth: -1, y: top, h: MAIN_H, c: top + MAIN_Y }];
+  for (const b of shown) {
+    const l = st[b.id], y = l > 0 ? top - l * h : top + MAIN_H + (-l - 1) * h;
+    rows.push({ id: b.id, b, depth: b.pid === 'main' ? 0 : 1, y, h, c: y + Math.round(h / 2) });
+  }
+  const rowOf = {};
+  rows.forEach((r, i) => { rowOf[r.id] = i; });
+  return { rows, rowOf, height: Math.max(boxH, top + MAIN_H + down * h), mi: 0 };
+}
+
 function Trace({ t, active, hov, setHov, onPick, head }) {
   const wrap = useRef(null);
   const [w, setW] = useState(320);
   const [anchor, setAnchor] = useState(null); // left edge in ticks while panned; null follows now
-  const [collapsed, setCollapsed] = useState({});
   const [tip, setTip] = useState(null);
   const sides = useRef({ split: false, of: {}, last: -Infinity }); // which groups sit above main
+  const lanes = useRef({}); // lying down: each Branch's lane, kept once given
   const [focus, setFocus] = useState(null); // the clicked Branch whose lineage is lit
   const [peek, setPeek] = useState(null); // the hovered Branch, previewing its lineage
   const ov = useRef(false); // dragging in the overview
@@ -180,9 +178,10 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
   // sides) or lying on its side; the header toggles between them on every screen size.
   // narrow (below 640px) only narrows the label column.
   const [narrow, setNarrow] = useState(false);
-  const [view, setView] = useState('upright');
+  const [view, setView] = useState('sideways');
   const upright = view === 'upright';
-  const pickView = (v) => { sides.current = { split: false, of: {}, last: -Infinity }; scroll.current.user = false; setView(v); };
+  // The views hold different spans, so the live window is placed afresh on a switch.
+  const pickView = (v) => { sides.current = { split: false, of: {}, last: -Infinity }; scroll.current.user = false; base.current.left = Infinity; setAnchor(null); setView(v); };
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)');
     const on = () => setNarrow(mq.matches);
@@ -199,29 +198,33 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
     return () => { ro.disconnect(); rh.disconnect(); };
   }, [narrow, upright]);
 
-  // History is drawn left to right: the window's left edge stays put while "now" moves
-  // right. When now reaches 92% of the width, the window slides forward to put it at 75%,
-  // so little of the view is empty future.
-  const now = t.tick + 1;
-  const bs = base.current;
-  const span = WINDOW / SEC;
-  if (now > bs.left + span * 0.92 || now < bs.left) bs.left = Math.max(0, now - span * 0.75);
   // tl is the time axis's length on screen: the width lying down, the height upright.
   // Upright, time 0 sits GROUND px above the bottom edge, so the base of the trunk stands
   // on something, and forks take FD px of time to reach their column.
   const GROUND = 14;
   const tl = upright ? Math.max(120, boxH - GROUND) : w;
   const FD = upright ? SPROUT : DROP;
+  // History is drawn left to right: the window's left edge stays put while "now" moves
+  // right. When now reaches 92% of the width, the window slides forward to put it at 75%,
+  // so little of the view is empty future. Lying down, the window first holds the whole run
+  // with now at 92%, zooming out as it grows (grow), and slides once a tick would be too small.
+  const now = t.tick + 1;
+  const bs = base.current;
+  const grow = !upright && now / 0.92 <= tl / PX_FLOOR;
+  const span = upright ? WINDOW / SEC : Math.min(Math.max(GROW_MIN / SEC, now / 0.92), tl / PX_FLOOR);
+  if (grow) bs.left = 0;
+  else if (now > bs.left + span * 0.92 || now < bs.left) bs.left = Math.max(0, now - span * 0.75);
   const px = tl / span;
   const live = anchor === null;
   const start = live ? bs.left : anchor;
   const right = start + span;
-  const detail = px > 4; // room for Commit labels (lanes drop the ones that would collide)
+  const detail = px > 4; // room to space leaves further apart
   const dense = px < 2.5; // Commits become ticks
   const inView = (a, b) => b >= start - 2 && a <= right + 2;
   // Upright, the tree always grows to both sides of the trunk once there are two groups.
-  const { rows, rowOf, height, mi } = layout(t.branches, collapsed, start, upright ? boxW : boxH, (groups) =>
-    upright ? placeGroups(sides.current, groups, t.tick, 2, 1) : placeGroups(sides.current, groups, t.tick));
+  const { rows, rowOf, height, mi } = upright
+    ? layout(t.branches, start, boxW, (groups) => placeGroups(sides.current, groups, t.tick, 2, 1))
+    : packLanes(t.branches, lanes.current, (b) => b.name.length * 6.2 + 24, px, boxH);
   const MC = rows[mi].c; // main's line
   // Upright, the plot is the sideways one turned a quarter turn: time runs up, rows run
   // left to right. The plot is as wide as twice its longer side, so the trunk is always in
@@ -342,23 +345,7 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
     }
   }
   const xAt = (key, tk) => xOf[key] ?? tk * px;
-  // Labels take one of two lanes, under the line first, then over it, and are left out
-  // when neither has room or they would be cut off at the edge of the view.
-  const L = start * px + 2, R = start * px + tl - 2;
-  const lane = {};
-  if (detail && !upright) { // upright, a row is too narrow for labels; hover shows them
-    for (const [k, list] of Object.entries(lines)) {
-      if (!lit(rows[k].id)) continue;
-      const ends = [-Infinity, -Infinity];
-      for (const e of list) {
-        const x = xOf[e.key], half = e.text.length * 3 + 2;
-        if (x - half < L || x + half > R) continue;
-        const j = x - half >= ends[0] + 6 ? 0 : x - half >= ends[1] + 6 ? 1 : -1;
-        if (j < 0) continue;
-        ends[j] = x + half; lane[e.key] = j;
-      }
-    }
-  }
+  const L = start * px + 2, R = start * px + tl - 2; // the view's edges
   // Where each Commit, merge and Layer sits, and each row's head: its newest one.
   const posOf = {}, headX = {};
   const reach = (k, x) => { if (k !== undefined && !(headX[k] >= x)) headX[k] = x; };
@@ -371,7 +358,6 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
   const slide = `${600 / k}ms ease-out`;
   // Curves sit under the lines: thin and faint, bold for the focused lineage.
   const curve = (id) => (dense ? { w: 1.5, o: 0.4 } : !fid ? { w: 2, o: 0.6 } : lineage.has(id) ? { w: 2.5, o: 0.9 } : { w: 1.5, o: 0.15 });
-  const halo = (i) => (rows[i].id === active ? '#F3F6FC' : '#FFFFFF');
 
   // Fresh events pop their agent for about a second (the animation fades it by then).
   const pops = [];
@@ -414,9 +400,12 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
   // and tags turn back so they read left to right.
   const plot = (
     <>
-        {rows.map((r) => r.id === active && <rect key={'a' + r.id} x="0" y={r.y} width={tl} height={r.h} fill="#F3F6FC" />)}
-        {!upright && rows.map((r) => <line key={'l' + r.id} x1="0" x2={w} y1={r.y + r.h - 0.5} y2={r.y + r.h - 0.5} stroke="#ECE9E2" />)}
+        {upright && rows.map((r) => r.id === active && <rect key={'a' + r.id} x="0" y={r.y} width={tl} height={r.h} fill="#F3F6FC" />)}
         <g style={{ transform: `translateX(${shift}px)`, transition: glide }}>
+          {/* lying down a lane is shared, so the active Branch's band runs only along its bough */}
+          {!upright && rows.map((r, i) => r.id === active && r.b && (
+            <rect key={'a' + r.id} x={forkX(r.b)} y={r.y} width={Math.max(0, headOf(i) - forkX(r.b) + r.b.name.length * 6.2 + 18)} height={r.h} fill="#F3F6FC" />
+          ))}
           {grid.map((g) => <line key={'g' + g} x1={g * px} x2={g * px} y1={Y0} y2={Y1} stroke="#F1EEE8" />)}
           {/* upright, the times sit at the plot's left edge, just above their grid line */}
           {upright && grid.map((g) => !underNow(g) && (
@@ -547,26 +536,6 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
             );
           })}
 
-          {/* labels over everything they cross, with a halo in the row's color */}
-          {Object.entries(lines).map(([ki, list]) => list.map((e) => lane[e.key] !== undefined && (
-            <text
-              key={'t' + e.key}
-              x={xOf[e.key]}
-              y={rows[ki].c + (lane[e.key] ? -10 : 18)}
-              text-anchor="middle"
-              font-size="10"
-              font-family={mono}
-              fill="#5F5D58"
-              stroke={halo(ki)}
-              stroke-width="3"
-              stroke-linejoin="round"
-              paint-order="stroke"
-              style={{ pointerEvents: 'none' }}
-            >
-              {e.text}
-            </text>
-          )))}
-
           {/* a stopped Branch drops one dry leaf under its tip */}
           {!dense && rows.map((r, i) => r.b && r.b.status === 'stopped' && headX[i] !== undefined && headX[i] >= L && headX[i] <= R && (
             <g key={'fall' + r.id} transform={`translate(${headX[i] + 4} ${r.c + 13}) rotate(14)`} style={{ pointerEvents: 'none' }}>
@@ -593,7 +562,9 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
               </g>
             );
             return (
-              <g key={'h' + r.id} opacity={lit(r.id) ? 1 : 0.35} style={{ transform: `translate(${hx + 9}px, ${r.c - 7}px)`, transition: `transform ${slide}`, pointerEvents: 'none' }}>
+              <g key={'h' + r.id} opacity={lit(r.id) ? 1 : 0.35} style={{ transform: `translate(${hx + 9}px, ${r.c - 7}px)`, transition: `transform ${slide}`, cursor: 'pointer' }}
+                onClick={() => { if (!drag.current?.moved) choose(r.id); }} onMouseEnter={() => setPeek(r.b ? r.id : null)} onMouseLeave={() => setPeek(null)}>
+                <title>{r.b ? (focus === r.id ? 'Show every Branch' : 'Focus ' + name) + ' · forked from ' + r.b.from + ' · ' + r.b.shown.n + ' commits' : 'main · show every Branch'}</title>
                 <rect x="0.5" y="0.5" width={name.length * 6.2 + 7} height="13" rx="2" fill={stopped ? '#FFFFFF' : color} stroke={color} />
                 <text x="4" y="10.5" font-size="10" font-weight="600" font-family={mono} fill={stopped ? (r.b.text || color) : '#FFFFFF'}>{name}</text>
               </g>
@@ -676,7 +647,6 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
           {/* time axis (lying down; upright, the times sit at the plot's left edge) */}
           {!upright && (
             <div class="flex flex-none border-b border-line-2">
-              <div class="w-[132px] flex-none border-r border-line-2 px-2 font-mono text-[10.5px] leading-5 text-ghost sm:w-[156px]">Branches</div>
               <svg class="block flex-1 overflow-hidden" height={AXIS_H} width={w} aria-hidden="true">
                 <g style={{ transform: `translateX(${shift}px)`, transition: glide }}>
                   {grid.map((g) => !underNow(g) && (
@@ -707,73 +677,8 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
               </div>
             ) : (
             <div class="flex" style={{ height: height + 'px' }}>
-              {/* Branch tree, drawn like a file explorer: main is the root, a Branch with forks is
-                  a folder (click its icon to fold it), a Branch without forks is a file, and the
-                  column on the right counts each Branch's Commits. Hover a Branch to preview its
-                  lineage, click its name to focus it. */}
-              <div class="relative w-[132px] flex-none border-r border-line-2 sm:w-[156px]" onMouseLeave={() => setPeek(null)}>
-                <svg class="pointer-events-none absolute top-0 left-0 z-[1]" width="156" height={height} aria-hidden="true">
-                  {rows.map((r) => {
-                    if (!r.b) return null;
-                    // above main the tree is mirrored, so the guide leaves the parent's icon upward
-                    const p = rows[rowOf[r.b.pid]], lv = r.depth + 1, u = r.c < p.c ? -1 : 1;
-                    const x = iconX(lv - 1) + ICON / 2, y0 = p.c + u * (ICON / 2 + 2), x1 = iconX(lv) - 3;
-                    return <path key={'g' + r.id} d={`M${x} ${y0}V${r.c - 4 * u}Q${x} ${r.c} ${x + 4} ${r.c}H${x1}`} fill="none" stroke={RAIL} stroke-width="1" />;
-                  })}
-                </svg>
-                {rows.map((r) => {
-                  const isMain = r.id === 'main', lv = isMain ? 0 : r.depth + 1;
-                  const stopped = !isMain && r.b.status === 'stopped';
-                  const name = isMain ? 'main' : r.b.name;
-                  return (
-                    <div
-                      key={r.id}
-                      class={`relative flex border-b border-line-2 ${isMain ? 'items-start' : 'items-center'} ${active === r.id ? 'bg-[#F3F6FC]' : ''}`}
-                      style={{ height: r.h + 'px', paddingLeft: iconX(lv) + 'px', paddingTop: isMain ? MAIN_Y - 9 + 'px' : 0 }}
-                    >
-                      <div class="flex h-[18px] min-w-0 flex-1 items-center gap-1.5 pr-2 transition-opacity" style={{ opacity: lit(r.id) ? 1 : 0.35 }}>
-                        {r.kids && !isMain ? (
-                          <button
-                            type="button"
-                            aria-expanded={!collapsed[r.id]}
-                            aria-label={(collapsed[r.id] ? 'Expand ' : 'Collapse ') + name}
-                            onClick={() => setCollapsed({ ...collapsed, [r.id]: !collapsed[r.id] })}
-                            class="relative z-[1] flex h-[18px] w-3 flex-none cursor-pointer items-center border-0 bg-transparent p-0"
-                          >
-                            <Glyph kind={collapsed[r.id] ? 'folder' : 'open'} color={r.b.color} hollow={stopped} />
-                          </button>
-                        ) : (
-                          <span class="relative z-[1] flex h-[18px] w-3 flex-none items-center">
-                            <Glyph kind={isMain ? 'root' : 'file'} color={isMain ? GREEN : r.b.color} hollow={stopped} />
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          aria-pressed={!isMain && focus === r.id}
-                          onClick={() => choose(r.id)}
-                          onMouseEnter={() => setPeek(isMain ? null : r.id)}
-                          onFocus={() => setPeek(isMain ? null : r.id)}
-                          onBlur={() => setPeek(null)}
-                          title={isMain ? 'main · read-only · show every Branch' : (focus === r.id ? 'Show every Branch' : 'Focus ' + name) + ' · forked from ' + r.b.from + ' · ' + r.b.shown.n + ' commits' + (stopped ? ' · stopped' : '')}
-                          class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left font-mono text-[12px]"
-                        >
-                          <span
-                            class={`truncate font-medium ${!isMain && focus === r.id ? 'underline decoration-2 underline-offset-4' : ''}`}
-                            style={{ color: isMain ? GREEN_DARK : stopped ? '#8A8780' : r.b.text }}
-                          >
-                            {name}
-                          </span>
-                          {isMain && <span class="truncate text-[10.5px] text-coral-text">read-only</span>}
-                          {r.hidden > 0 && <span class="flex-none bg-[#F0EEE8] px-1 text-[10px] text-muted">+{r.hidden}</span>}
-                          {!isMain && <span class="ml-auto flex-none pl-1 text-[10px] text-ghost tabular-nums">{r.b.shown.n}</span>}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Timeline: drag, scroll sideways or use ← → to move through time; End returns to now */}
+              {/* Timeline: click a name tag to focus its Branch; once the view slides, drag, scroll
+                  sideways or use ← → to move through time, and End returns to now */}
               <div ref={wrap} {...pane}>
                 <svg width={w} height={height} class="block" role="img" aria-label="Commits over time, per Branch" style={{ '--coin-d': 0.45 / k + 's', '--pop-d': 1.05 / k + 's' }}>{plot}</svg>
               </div>
@@ -791,8 +696,9 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
           )}
         </div>
 
-        {/* overview of the whole run; the box is the graph's window */}
-        <div class="flex flex-none border-t border-line-2">
+        {/* overview of the whole run; the box is the graph's window. While the history grows,
+            the graph is the whole run, so there is nothing to show */}
+        {!grow && <div class="flex flex-none border-t border-line-2">
           <div class="flex w-[132px] flex-none flex-col justify-center border-r border-line-2 px-2 font-mono text-[10px] leading-[1.35] text-ghost sm:w-[156px]">
             <span class="text-faint">Overview</span>
             <span>{upright ? 'drag · ↑ ↓ · End' : 'drag · ← → · End'}</span>
@@ -819,7 +725,7 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
             <line x1={now * sx} x2={now * sx} y1="0" y2={OV_H} stroke={INK} stroke-opacity="0.5" stroke-dasharray="2 2" />
             <rect x={Math.max(0.75, start * sx)} y="0.75" width={Math.max(6, Math.min(ovW - 1.5, span * sx - 1.5))} height={OV_H - 1.5} fill="rgba(47,91,181,0.08)" stroke={BLUE} stroke-width="1.5" />
           </svg>
-        </div>
+        </div>}
       </>
 
       <div class="flex min-h-[54px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-2 px-3.5 py-2 font-mono text-[11.5px] text-faint">
@@ -871,8 +777,7 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
             <span class="flex items-center gap-1.5"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.2" fill="#FFFFFF" stroke="#C99A3E" stroke-width="2.2" /><circle cx="7" cy="7" r="2.2" fill="#E07A5A" /></svg>merge · grafts back</span>
             <span class="flex items-center gap-1.5"><span class="w-[16px] border-t-2 border-dashed border-[#3E9B74]" />publish · adds a band</span>
             <span class="flex items-center gap-1.5"><svg width="20" height="12" viewBox="0 0 20 12" aria-hidden="true"><path d="M1 5H16" stroke={TWIG} stroke-width="2.4" stroke-linecap="round" /><path d={LEAF} transform="translate(11 9) rotate(14) scale(0.6)" fill={DRY} /></svg>stopped · bare twig</span>
-            {!upright && <span class="hidden items-center gap-1.5 sm:flex"><Glyph kind="folder" color="#8A6BC8" />Branch with forks</span>}
-            <span class="hidden text-ghost sm:inline">{upright ? 'click a name tag to focus its Branch' : 'click a Branch to focus it'}</span>
+            <span class="hidden text-ghost sm:inline">click a name tag to focus its Branch</span>
           </>
         )}
       </div>
