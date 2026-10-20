@@ -1,0 +1,16 @@
+// Cloudflare Workers static assets: `npm run build && npx wrangler@4 deploy` uploads dist/ and
+// serves it at layerfs.ai and www.layerfs.ai. Both are Custom Domains: Cloudflare creates their
+// DNS records and certificates in the layerfs.ai zone on deploy.
+{
+  "name": "layerfs-website",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "routes": [
+    { "pattern": "layerfs.ai", "custom_domain": true },
+    { "pattern": "www.layerfs.ai", "custom_domain": true }
+  ]
+}

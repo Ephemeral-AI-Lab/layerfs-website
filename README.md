@@ -10,6 +10,13 @@ npm run build     # static output in dist/
 npm run preview   # serve dist/
 ```
 
+The site is live at https://layerfs.ai (and www.layerfs.ai), served by Cloudflare Workers static
+assets from `wrangler.jsonc`. To publish the current tree (sign in once with `npx wrangler@4 login`):
+
+```
+npm run build && npx wrangler@4 deploy
+```
+
 ## Layout
 
 ```
