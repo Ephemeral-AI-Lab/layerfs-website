@@ -16,7 +16,7 @@ import { latestFsx, opSupport, tallyArm, variants as fsxVariants } from './fsx';
 import { GAPS as stressGaps, latestFsstress } from './fsstress';
 import { CLASSES as pjdClasses, latestPjd } from './pjdfstest';
 import { latestSmallfile } from './smallfile';
-import { latestMdtest, matrix as mdMatrix } from './mdtest';
+import { latestMdtest, matrix as mdMatrix, writeRange as mdWriteRange } from './mdtest';
 import { latestFio } from './fio';
 import { limit } from './scope';
 
@@ -49,13 +49,13 @@ const pjSame = pj.summary.totals['sandbox-disk'].passed - pj.summary.layerfs_onl
 const sf = latestSmallfile();
 // LayerFS ÷ FUSE baseline per op, bars on a log scale up to the largest lead.
 const sfTopVs = Math.max(2, ...sf.ops.map((o) => o.vsPt));
-// mdtest: completeness, the Commit, stat against the kernel path, and best write rates.
+// mdtest: completeness, the Commit, and LayerFS ÷ FUSE baseline on the write phases.
 const md = latestMdtest();
 const mdM = mdMatrix(md);
-const mdRuns = new Set(md.rows.filter((x) => !x.case.startsWith('commit-')).map((x) => x.case + x.arm)).size;
-const mdStats = mdM.map((r) => r.cells.stat).filter((x) => x !== undefined);
-const mdStatWins = mdStats.filter((x) => x!.ratio >= 1).length;
-const mdBest = (col: string, kind: string) => Math.max(...mdM.filter((r) => r.label.startsWith(kind)).map((r) => r.cells[col]?.layerfs ?? 0));
+const mdCases = new Set(md.rows.filter((x) => x.arm === 'layerfs' && !x.case.startsWith('commit-')).map((x) => x.case)).size;
+const mdOne = mdWriteRange(mdM, 1), mdFour = mdWriteRange(mdM, 4);
+const mdRange = (x?: [number, number]) => (x ? `${x[0].toFixed(2)}–${x[1].toFixed(2)}×` : '–');
+const mdPtFailed = new Set(mdM.filter((r) => r.ptFailed).map((r) => r.label)).size;
 // fio: completeness, the direct-read result and LayerFS ÷ FUSE baseline per job.
 const fi = latestFio();
 const fiRuns = fi.jobs.filter((j) => !j.job.endsWith('(write)'));
@@ -228,28 +228,24 @@ const rules = [
       <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
         <div>
           <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{md.version}</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{mdRuns} / {mdRuns} exit 0</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{mdCases} / {mdCases} exit 0</p>
         </div>
         <div class="text-right">
           <p class="m-0 font-mono text-[11px] text-ink-2">Commit, {(md.commitRow.files / 1000).toFixed(0)}k files</p>
           <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{(md.commitRow.ms / 1000).toFixed(1)} s</p>
         </div>
       </div>
-      <div class="grid grid-cols-3 gap-1.5">
+      <div class="grid grid-cols-2 gap-1.5">
+        <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
+          <span class="font-mono text-[10.5px] text-faint">1 process</span>
+          <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{mdRange(mdOne)}</span>
+        </div>
         <div class="flex flex-col bg-[#E3F2EA] px-2 py-1.5">
-          <span class="font-mono text-[10.5px] text-faint">stat ≥ kernel</span>
-          <span class="font-mono text-[14px] font-semibold text-green-text tabular-nums">{mdStatWins} / {mdStats.length}</span>
-        </div>
-        <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
-          <span class="font-mono text-[10.5px] text-faint">file creates/s</span>
-          <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{Math.round(mdBest('creation', 'files')).toLocaleString('en-US')}</span>
-        </div>
-        <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
-          <span class="font-mono text-[10.5px] text-faint">dir creates/s</span>
-          <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{Math.round(mdBest('creation', 'dirs')).toLocaleString('en-US')}</span>
+          <span class="font-mono text-[10.5px] text-faint">4 processes</span>
+          <span class="font-mono text-[14px] font-semibold text-green-text tabular-nums">{mdRange(mdFour)}</span>
         </div>
       </div>
-      <p class="m-0 font-mono text-[12px] text-faint">stat is attribute-cache served on both · write phases beside the kernel path on the page</p>
+      <p class="m-0 font-mono text-[12px] text-faint">LayerFS ÷ FUSE baseline (libfuse passthrough_ll) on create, rename and remove{mdPtFailed ? ` · the baseline did not finish ${mdPtFailed} cases` : ''}</p>
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every phase <span aria-hidden="true">→</span></p>
     </a>
 

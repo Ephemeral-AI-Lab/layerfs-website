@@ -82,9 +82,10 @@ const sfEnv: Record<string, [string, string][]> = {
   '1.0.0': [
     ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
     ['Tool', 'smallfile aa2519de · 4 threads × 25,000 × 4 KiB'],
+    ['Baseline', 'libfuse passthrough_ll 3.14.0, a sibling container on the same VM'],
     ['Reference', "kernel overlayfs, the same Sandbox's own /tmp (no FUSE)"],
     ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
-    ['Load', '6.6–10.3 (1 min)'],
+    ['Load', '6.7–11.5 (1 min), three-arm run'],
   ],
 };
 
@@ -92,9 +93,10 @@ const mdEnv: Record<string, [string, string][]> = {
   '1.0.0': [
     ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
     ['Tool', 'IOR mdtest f1172add · Open MPI 4.1.4, 1 and 4 procs'],
+    ['Baseline', 'libfuse passthrough_ll 3.14.0, a sibling container on the same VM'],
     ['Reference', "kernel overlayfs, the same Sandbox's own /tmp (no FUSE)"],
     ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
-    ['Load', '10.6–13.9 (1 min)'],
+    ['Load', '7.9–15.7 (1 min), three-arm run'],
   ],
 };
 
@@ -102,9 +104,10 @@ const fioEnv: Record<string, [string, string][]> = {
   '1.0.0': [
     ['LayerFS', 'core at main e5c7aaae05, through the JS SDK'],
     ['Tool', 'fio 3.33 · psync, iodepth 1, 20 s per job'],
+    ['Baseline', 'libfuse passthrough_ll 3.14.0, a sibling container on the same VM'],
     ['Reference', "kernel overlayfs, the same Sandbox's own /tmp (no FUSE)"],
     ['Host', 'arm64 Mac · Docker Desktop, linux/arm64, 8 CPUs, 8.3 GB'],
-    ['Load', '7.8–35.6 (1 min)'],
+    ['Load', '6.5–19.9 (1 min), three-arm run'],
   ],
 };
 
