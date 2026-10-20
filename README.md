@@ -40,6 +40,9 @@ src/
                                same height (never recolored); used on the hero, docs home and docs
     main/
       Page1.astro              header, hero copy, the integrations row and the three animated SVG scenes
+      hero/TeamScene.astro     the hero's left scene: a team passing messages (also on the GitHub preview)
+      hero/SandboxScene.astro  the hero's right scene: agents building on one Sandbox
+      hero/BeltScene.astro     the hero's conveyor belt from the factory to history
       Page2.astro              third page: history + terminals (demo island)
       Page3.astro              second page: ten ideas; six core cards (3 × 2), four supporting beside them from xl
       page3/ideas.ts           the core ideas' text, colours and icons, shared with the docs
@@ -121,7 +124,7 @@ public/
   integrations/dsh.svg         the DSH (DeepSeek) whale, from deepseek-harness/website/public/favicon.svg
   integrations/pi.svg          the Pi mark, as supplied
   favicon.svg
-  github-preview.png           the GitHub social preview (1280 × 640): mark and slogan, from /github-preview/
+  github-preview.png           the GitHub social preview (1280 × 640): mark, slogan, hero agent scenes
 ```
 
 The GitHub social preview is `src/pages/github-preview.astro`, a fixed 1280 × 640 page not

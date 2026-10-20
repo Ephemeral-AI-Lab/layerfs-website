@@ -1,9 +1,12 @@
 ---
 // The GitHub social preview (Settings → Social preview), 1280 × 640: the mark and the slogan,
-// centred. Rendered to public/github-preview.png with headless Chrome (see the README); not
+// centred, with the home hero's three agent scenes around them. Rendered to public/github-preview.png with headless Chrome (see the README); not
 // linked from the site.
 import '../styles/global.css';
 import Mark from '../components/Mark.astro';
+import TeamScene from '../components/main/hero/TeamScene.astro';
+import SandboxScene from '../components/main/hero/SandboxScene.astro';
+import BeltScene from '../components/main/hero/BeltScene.astro';
 ---
 <!doctype html>
 <html lang="en">
@@ -16,20 +19,23 @@ import Mark from '../components/Mark.astro';
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
   </head>
   <body class="m-0 overflow-hidden">
-    <div class="flex h-[640px] w-[1280px] flex-col items-center justify-center overflow-hidden text-center">
-      <div class="flex flex-col items-center">
+    <div class="relative flex h-[640px] w-[1280px] flex-col items-center justify-center overflow-hidden pb-[84px] text-center">
+      <TeamScene class="absolute top-[34px] left-[18px] h-[400px] w-auto" />
+      <SandboxScene class="absolute top-[22px] right-[-6px] h-[430px] w-auto" />
+      <BeltScene class="absolute bottom-0 left-0 h-[132px] w-full" />
+      <div class="relative flex flex-col items-center">
         <div class="flex items-center gap-4">
-          <Mark size={76} />
-          <span class="text-[56px] leading-none font-semibold tracking-[-0.04em]">Layer<span class="text-blue">FS</span></span>
+          <Mark size={60} />
+          <span class="text-[46px] leading-none font-semibold tracking-[-0.04em]">Layer<span class="text-blue">FS</span></span>
         </div>
-        <p class="mt-12 mb-0 font-mono text-[16px] leading-snug tracking-[0.05em] text-blue uppercase">Ephemerality: scaling multi-agent development beyond imagination</p>
-        <h1 class="mt-5 mb-0 whitespace-nowrap text-[78px] leading-[1.02] font-semibold tracking-[-0.05em]">
+        <p class="mt-8 mb-0 font-mono text-[14px] leading-snug tracking-[0.05em] text-blue uppercase">Ephemerality: scaling multi-agent development beyond imagination</p>
+        <h1 class="mt-4 mb-0 whitespace-nowrap text-[64px] leading-[1.02] font-semibold tracking-[-0.05em]">
           Ephemeral Workspaces.<br /><span class="text-blue">Durable Shared History.</span>
         </h1>
-        <p class="mt-7 mb-0 max-w-[760px] text-balance text-[22px] leading-[1.5] text-ink-2">
+        <p class="mt-5 mb-0 max-w-[640px] text-balance text-[19px] leading-[1.5] text-ink-2">
           The filesystem under your agents: a complete, writable Workspace for each one, over shared committed history.
         </p>
-        <ul class="mt-9 mb-0 flex list-none justify-center gap-8 p-0 font-mono text-[14px] tracking-[0.05em] text-muted uppercase">
+        <ul class="mt-6 mb-0 flex list-none justify-center gap-7 p-0 font-mono text-[13px] tracking-[0.05em] text-muted uppercase">
           <li class="flex items-center gap-2">
             <svg width="16" height="16" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2F5BB5" d="M1 0h6v1H1zM1 7h6v1H1zM1 1h1v1H1zM6 1h1v1H6zM2 2h1v1H2zM5 2h1v1H5zM3 3h2v2H3zM2 5h1v1H2zM5 5h1v1H5zM1 6h1v1H1zM6 6h1v1H6z"></path><path fill="#F08A6A" d="M2 1h4v1H2zM3 6h2v1H3z"></path></svg>
             Ephemeral workspaces

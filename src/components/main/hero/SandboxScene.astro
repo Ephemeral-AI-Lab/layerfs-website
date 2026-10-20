@@ -1,0 +1,53 @@
+---
+// Agents building on one shared Sandbox (SVG + SMIL).
+// Used by the home hero (Page1.astro) and the GitHub social preview.
+const { class: className } = Astro.props;
+---
+<svg viewBox="0 0 340 600" class={className} aria-hidden="true">
+<ellipse cx="170" cy="414" rx="172" ry="18" fill="#EEE6D8"></ellipse>
+<g shape-rendering="crispEdges">
+<path d="M2 296 L170 382 L170 404 L2 318 Z" fill="#D9C39C"></path>
+<path d="M170 382 L338 296 L338 318 L170 404 Z" fill="#CDB48A"></path>
+<path d="M170 210 L338 296 L170 382 L2 296 Z" fill="#E6D3B0"></path>
+<path d="M170 228 L304 296 L170 364 L36 296 Z" fill="#F6ECD9"></path>
+</g>
+
+<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="0.9s" begin="0.3s" repeatCount="indefinite"></animateTransform>
+<image href="/agents/shroom.png" x="80" y="230" width="40" height="38" preserveAspectRatio="xMidYMax meet"></image></g>
+<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="0.8s" repeatCount="indefinite"></animateTransform>
+<image href="/agents/cactus.png" x="220" y="226" width="40" height="42" preserveAspectRatio="xMidYMax meet"></image></g>
+
+<g shape-rendering="crispEdges">
+<path d="M170 272 L188 281 L170 290 L152 281 Z" fill="#F2E4CC"></path>
+<path d="M152 281 L170 290 L170 308 L152 299 Z" fill="#E3CFAE"></path>
+<path d="M170 290 L188 281 L188 299 L170 308 Z" fill="#D6BE98"></path>
+<g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.3;0.34;0.92;1" dur="5s" repeatCount="indefinite"></animate>
+<path d="M170 254 L188 263 L170 272 L152 263 Z" fill="#C9D8EE"></path>
+<path d="M152 263 L170 272 L170 290 L152 281 Z" fill="#A9BFE0"></path>
+<path d="M170 272 L188 263 L188 281 L170 290 Z" fill="#93AAD2"></path></g>
+<g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.62;0.66;0.92;1" dur="5s" repeatCount="indefinite"></animate>
+<path d="M152 263 L170 272 L170 232 Z" fill="#F2A48A"></path>
+<path d="M170 272 L188 263 L170 232 Z" fill="#E08A6E"></path></g>
+</g>
+
+<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="0.7s" begin="0.1s" repeatCount="indefinite"></animateTransform>
+<image href="/agents/flame.png" x="52" y="258" width="32" height="42" preserveAspectRatio="xMidYMax meet"></image></g>
+<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="0.85s" begin="0.45s" repeatCount="indefinite"></animateTransform>
+<image href="/agents/sprout.png" x="254" y="256" width="36" height="44" preserveAspectRatio="xMidYMax meet"></image></g>
+
+<g shape-rendering="crispEdges" opacity="0"><animateMotion path="M76 272 Q116 240 158 268" dur="2.5s" begin="0s" repeatCount="indefinite"></animateMotion><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.85;1" dur="2.5s" begin="0s" repeatCount="indefinite"></animate>
+<path d="M0 -6 L6 -3 L0 0 L-6 -3 Z" fill="#F7C2AE"></path><path d="M-6 -3 L0 0 L0 6 L-6 3 Z" fill="#EE9F84"></path><path d="M0 0 L6 -3 L6 3 L0 6 Z" fill="#E08A6E"></path></g>
+<g shape-rendering="crispEdges" opacity="0"><animateMotion path="M262 270 Q218 236 182 264" dur="2.5s" begin="1.25s" repeatCount="indefinite"></animateMotion><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.85;1" dur="2.5s" begin="1.25s" repeatCount="indefinite"></animate>
+<path d="M0 -6 L6 -3 L0 0 L-6 -3 Z" fill="#C9D8EE"></path><path d="M-6 -3 L0 0 L0 6 L-6 3 Z" fill="#A9BFE0"></path><path d="M0 0 L6 -3 L6 3 L0 6 Z" fill="#93AAD2"></path></g>
+<g shape-rendering="crispEdges" opacity="0"><animate attributeName="opacity" values="0;1;0" dur="1.2s" begin="0.2s" repeatCount="indefinite"></animate>
+<rect x="138" y="236" width="3" height="9" fill="#93B1E0"></rect><rect x="135" y="239" width="9" height="3" fill="#93B1E0"></rect></g>
+<g shape-rendering="crispEdges" opacity="0"><animate attributeName="opacity" values="0;1;0" dur="1.4s" begin="0.8s" repeatCount="indefinite"></animate>
+<rect x="198" y="244" width="3" height="9" fill="#F4B39B"></rect><rect x="195" y="247" width="9" height="3" fill="#F4B39B"></rect></g>
+
+<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -2;0 0" dur="1.2s" begin="0.2s" repeatCount="indefinite"></animateTransform>
+<image href="/agents/snail.png" x="85" y="298" width="50" height="32" preserveAspectRatio="xMidYMax meet"></image></g>
+<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="0.75s" begin="0.6s" repeatCount="indefinite"></animateTransform>
+<image href="/agents/penguin.png" x="212" y="288" width="36" height="42" preserveAspectRatio="xMidYMax meet"></image></g>
+<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="0.95s" begin="0.25s" repeatCount="indefinite"></animateTransform>
+<image href="/agents/cloud.png" x="149" y="320" width="42" height="32" preserveAspectRatio="xMidYMax meet"></image></g>
+</svg>
