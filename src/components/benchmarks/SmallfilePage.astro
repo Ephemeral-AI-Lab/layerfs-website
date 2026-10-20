@@ -1,20 +1,23 @@
 ---
-// smallfile: small-file operation rates. The page leads with completeness and the Commit
-// of all the files, then what the measured rates mean for a tool call (time per 1,000
-// files), then why the kernel reference is not like-for-like, then the rate per op beside
-// that reference, and what to read with care.
+// smallfile: small-file operation rates. The page leads with completeness and the Commit,
+// then the like-for-like comparison against a FUSE baseline (libfuse's passthrough_ll in
+// the same run), then what the rates mean for a tool call, then why the kernel path is not
+// like-for-like with all three arms beside it, and what to read with care.
 import BenchShell from './BenchShell.astro';
 import Mark from '../Mark.astro';
 import NotLikeForLike from './NotLikeForLike.astro';
 import SuiteHeader from './SuiteHeader.astro';
 import { SUITES } from './suites';
 import { latestSmallfile } from './smallfile';
-import { REFERENCE } from './scope';
+import { BASELINE, BASELINE_LONG, BASELINE_NOTES, REFERENCE } from './scope';
 
 const r = latestSmallfile();
 const total = r.threads * r.filesPerThread;
 const k = (n: number) => Math.round(n).toLocaleString('en-US');
 const passed = r.ops.filter((o) => o.resultL === 'PASS').length;
+const three = r.run === 'three-arm';
+const wins = r.ops.filter((o) => o.vsPt > 1).length;
+const topPt = Math.max(...r.ops.map((o) => Math.max(o.layerfs, o.pt)));
 const top = Math.max(...r.ops.map((o) => o.disk));
 // Time for 1,000 files at the measured LayerFS rate (4 threads), in ms.
 const per1k = (rate: number) => (1000 / rate) * 1000;
@@ -34,8 +37,9 @@ const AGENT: Record<string, string> = {
 <BenchShell title="smallfile" crumb="smallfile">
   <Fragment slot="lede">
     The distributed-system-analysis small-file workload generator: {r.threads} threads create, read, append, stat, chmod, rename
-    and delete {k(total)} files of {r.fileKb} KiB, then make and remove directories. We run each operation through
-    <code class="font-mono text-[14px] text-ink-2">sandbox.exec</code> in a LayerFS v{r.version} Workspace, and on the kernel's own overlayfs as a reference.
+    and delete {k(total)} files of {r.fileKb} KiB, then make and remove directories. Each operation runs in a LayerFS v{r.version}
+    Workspace through <code class="font-mono text-[14px] text-ink-2">sandbox.exec</code>, on a FUSE baseline (libfuse's passthrough_ll),
+    and on the kernel's own overlayfs, one after the other.
   </Fragment>
 
   <SuiteHeader suite={SUITES['smallfile']} />
@@ -54,6 +58,30 @@ const AGENT: Record<string, string> = {
     </div>
   </section>
 
+  {three && (
+    <>
+      <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Against a FUSE baseline</h2>
+      <p class="m-0 mb-4 text-[14px] text-muted">The like-for-like comparison: {BASELINE_LONG}, same tool and arguments, same run. LayerFS is faster in <b class="text-ink">{wins} of {r.ops.length}</b> operations, while also recording every change for the next Commit.</p>
+      <div class="border border-line bg-white">
+        <ol class="m-0 list-none p-0">
+          {r.ops.map((o) => (
+            <li class="grid grid-cols-[96px_1fr] items-center gap-x-3 gap-y-1 border-b border-line-2 px-4 py-2 last:border-0 sm:grid-cols-[120px_1fr_190px]">
+              <span class="font-mono text-[12.5px] font-medium text-ink">{o.op}</span>
+              <span class="flex flex-col gap-[3px]">
+                <span class="relative h-2.5 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-blue" style={{ width: (o.layerfs / topPt) * 100 + '%' }} /></span>
+                <span class="relative h-2.5 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-[#B5A88F]" style={{ width: (o.pt / topPt) * 100 + '%' }} /></span>
+              </span>
+              <span class="col-span-2 text-right font-mono text-[11.5px] text-faint tabular-nums sm:col-span-1">
+                <span class="text-blue">{k(o.layerfs)}</span> / {k(o.pt)} · <b class={o.vsPt >= 1 ? 'text-green-text' : 'text-ink-2'}>{o.vsPt.toFixed(2)}×</b>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div class="flex gap-4 border-t border-line px-4 py-2 font-mono text-[11px]"><span class="text-blue">■ LayerFS</span><span class="text-[#8C7E62]">■ {BASELINE}</span><span class="ml-auto text-faint">files/s · LayerFS ÷ baseline</span></div>
+      </div>
+    </>
+  )}
+
   <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">What the rates mean for a tool call</h2>
   <p class="m-0 mb-4 text-[14px] text-muted">LayerFS time for 1,000 files at the measured rate, four threads. A typical package or source tree touches hundreds to a few thousand files per command.</p>
   <div class="grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-3 xl:grid-cols-5">
@@ -68,30 +96,33 @@ const AGENT: Record<string, string> = {
 
   <NotLikeForLike />
 
-  <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Files per second, beside the kernel path</h2>
-  <p class="m-0 mb-4 text-[14px] text-muted">smallfile's own rate per operation, both arms on one scale, as recorded. The ratio is the cost of the FUSE hop and of recording every change, against the host's fastest local path.</p>
+  <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">All three arms, beside the kernel path</h2>
+  <p class="m-0 mb-4 text-[14px] text-muted">Files/s as recorded, on one scale. {three ? 'The FUSE baseline sits even further below the kernel path than LayerFS: the gap to the kernel is the cost of FUSE itself.' : ''}</p>
   <div class="border border-line bg-white">
     <ol class="m-0 list-none p-0">
       {r.ops.map((o) => (
-        <li class="grid grid-cols-[96px_1fr] items-center gap-x-3 gap-y-1 border-b border-line-2 px-4 py-2 last:border-0 sm:grid-cols-[120px_1fr_200px]">
+        <li class="grid grid-cols-[96px_1fr] items-center gap-x-3 gap-y-1 border-b border-line-2 px-4 py-2 last:border-0 sm:grid-cols-[120px_1fr_250px]">
           <span class="font-mono text-[12.5px] font-medium text-ink">{o.op}</span>
           <span class="flex flex-col gap-[3px]">
-            <span class="relative h-2.5 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-blue" style={{ width: Math.max((o.layerfs / top) * 100, 0.6) + '%' }} /></span>
-            <span class="relative h-2.5 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-[#8A8780]" style={{ width: (o.disk / top) * 100 + '%' }} /></span>
+            <span class="relative h-2 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-blue" style={{ width: Math.max((o.layerfs / top) * 100, 0.6) + '%' }} /></span>
+            {three && <span class="relative h-2 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-[#B5A88F]" style={{ width: Math.max((o.pt / top) * 100, 0.6) + '%' }} /></span>}
+            <span class="relative h-2 bg-[#F4F2EC]"><span class="absolute inset-y-0 left-0 bg-[#8A8780]" style={{ width: (o.disk / top) * 100 + '%' }} /></span>
           </span>
-          <span class="col-span-2 text-right font-mono text-[11.5px] text-faint tabular-nums sm:col-span-1"><span class="text-blue">{k(o.layerfs)}</span> / {k(o.disk)} · {o.ratio.toFixed(2)}×</span>
+          <span class="col-span-2 text-right font-mono text-[11.5px] whitespace-nowrap text-faint tabular-nums sm:col-span-1">
+            <span class="text-blue">{k(o.layerfs)}</span>{three && <> / <span class="text-[#8C7E62]">{k(o.pt)}</span></>} / {k(o.disk)}
+          </span>
         </li>
       ))}
     </ol>
-    <div class="flex gap-4 border-t border-line px-4 py-2 font-mono text-[11px]"><span class="text-blue">■ LayerFS</span><span class="text-ink-2">■ {REFERENCE}</span><span class="ml-auto text-faint">LayerFS ÷ {REFERENCE.toLowerCase()}</span></div>
+    <div class="flex flex-wrap gap-4 border-t border-line px-4 py-2 font-mono text-[11px]"><span class="text-blue">■ LayerFS</span>{three && <span class="text-[#8C7E62]">■ {BASELINE}</span>}<span class="text-ink-2">■ {REFERENCE}</span></div>
   </div>
 
   <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Read with care</h2>
-  <ul class="m-0 grid list-none grid-cols-1 gap-px border border-line bg-line p-0 sm:grid-cols-2">
+  <ul class="m-0 grid list-none grid-cols-1 gap-px border border-line bg-line p-0 sm:grid-cols-2 xl:grid-cols-3">
     {[
-      ['Short reference runs', 'Several reference operations finished in 0.1–0.6 s, so their rates are noisy.'],
+      ...(three ? BASELINE_NOTES : []),
       ['Read after the Commit', 'The LayerFS read ran after the Commit, so it read the committed base rather than the Workspace overlay.'],
-      ['One sample each', `One run per operation and arm, host load ${r.env.load_1min?.match(/operations ([\d.–-]+)/)?.[1] ?? ''} (1 min). Cache state warm/unknown, not cold.`],
+      ['One sample each', `One run per operation and arm, host load ${r.env.load_1min?.match(/operations ([\d.–-]+)/)?.[1] ?? ''} (1 min). Cache state warm/unknown, not cold. An earlier two-arm run is in the data folder.`],
       ['This host', `Docker Desktop on an arm64 Mac, LayerFS at main ${r.commit}, smallfile aa2519de, Disposable Store.`],
     ].map(([h, t]) => (
       <li class="bg-white p-4">
@@ -101,6 +132,6 @@ const AGENT: Record<string, string> = {
     ))}
   </ul>
   <p class="m-0 mt-4 font-mono text-[12px] text-faint">
-    Data: <code>benchmark/data/smallfile/v{r.version}/</code> in the LayerFS repository (results, Commit, environment, receipts and the run record).
+    Data: <code>benchmark/data/smallfile/v{r.version}/{three ? 'three-arm/' : ''}</code> in the LayerFS repository (results, Commit, environment, receipts and the run record).
   </p>
 </BenchShell>

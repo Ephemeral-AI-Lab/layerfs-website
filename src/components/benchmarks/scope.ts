@@ -28,10 +28,19 @@ export const limit = (id: DesignLimit['id']) => LIMITS.find((l) => l.id === id)!
 export const REFERENCE = 'Kernel overlayfs';
 export const REFERENCE_LONG = "the Sandbox's own overlayfs /tmp: the kernel's in-memory path, no FUSE";
 
+/** The FUSE baseline arm: what it is and how it ran. */
+export const BASELINE = 'FUSE baseline';
+export const BASELINE_LONG = 'libfuse’s passthrough_ll (fuse-3.14.0) over a plain directory, writeback off';
+export const BASELINE_NOTES: [string, string][] = [
+  ['A sibling container', 'A Sandbox cannot host a second FUSE mount (no-new-privileges, no user namespaces), so passthrough_ll runs in a sibling container from the same image, on the same VM and kernel; the tool runs as the same uid 501.'],
+  ['Its own defaults', 'passthrough_ll runs as root with no credential switch, up to 10 threads and a 1.0 s cache timeout. It keeps nothing beyond the directory: no recording, no Commit.'],
+  ['It slows with size', 'passthrough_ll finds inodes in one mutex-guarded list, so it slows as the file count grows; part of a lead at 100,000 files is that list. An indexed server (passthrough_hp) was not measured.'],
+];
+
 /** Why a speed ratio against the reference is not like-for-like. */
 export const NOT_LIKE_FOR_LIKE: [string, string][] = [
   ['No FUSE hop', 'The reference runs inside the kernel. Every LayerFS operation is a FUSE request to its daemon, a round trip every FUSE filesystem pays.'],
   ['Writes reach the daemon', 'Kernel writeback caching is off under the FUSE contract, so each buffered write reaches LayerFS; the reference only copies into page cache.'],
   ['Every change is recorded', 'LayerFS records each change so a Commit can capture it and mount it again later. The reference keeps nothing once the container goes.'],
-  ['A ceiling, not a peer', 'Ratios show the cost of those properties against the fastest local path on this host. No FUSE baseline was measured in v1.0.0.'],
+  ['A ceiling, not a peer', 'Ratios show the cost of those properties against the fastest local path on this host. The like-for-like comparison is the FUSE baseline, libfuse’s passthrough_ll, measured in the same run.'],
 ];

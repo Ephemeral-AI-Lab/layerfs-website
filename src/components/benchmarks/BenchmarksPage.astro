@@ -42,13 +42,13 @@ const fxD = tallyArm(fx, 'sandbox-disk');
 const fxV = fsxVariants(fx);
 const fxGap = opSupport(fx).filter((o) => !o.layerfs && o.disk).length;
 // fsstress: the capture proof; pjdfstest: every LayerFS-only failure a deliberate format
-// limit; smallfile: completeness, the Commit and time per 1,000 files.
+// limit; smallfile: completeness, the Commit and LayerFS ÷ FUSE baseline per op.
 const st = latestFsstress();
 const pj = latestPjd();
 const pjSame = pj.summary.totals['sandbox-disk'].passed - pj.summary.layerfs_only;
 const sf = latestSmallfile();
-// Time for 1,000 files at the measured LayerFS rate, for the ops a tool call leans on.
-const sfPer1k = ['create', 'read', 'stat', 'delete-renamed'].map((op) => sf.ops.find((o) => o.op === op)!).map((o) => ({ op: o.op.replace('-renamed', ''), ms: 1e6 / o.layerfs }));
+// LayerFS ÷ FUSE baseline per op, bars on a log scale up to the largest lead.
+const sfTopVs = Math.max(2, ...sf.ops.map((o) => o.vsPt));
 // mdtest: completeness, the Commit, stat against the kernel path, and best write rates.
 const md = latestMdtest();
 const mdM = mdMatrix(md);
@@ -56,12 +56,12 @@ const mdRuns = new Set(md.rows.filter((x) => !x.case.startsWith('commit-')).map(
 const mdStats = mdM.map((r) => r.cells.stat).filter((x) => x !== undefined);
 const mdStatWins = mdStats.filter((x) => x!.ratio >= 1).length;
 const mdBest = (col: string, kind: string) => Math.max(...mdM.filter((r) => r.label.startsWith(kind)).map((r) => r.cells[col]?.layerfs ?? 0));
-// fio: completeness, the direct-read result, fsync under the Disposable profile, and
-// sequential rates.
+// fio: completeness, the direct-read result and LayerFS ÷ FUSE baseline per job.
 const fi = latestFio();
 const fiRuns = fi.jobs.filter((j) => !j.job.endsWith('(write)'));
 const fiJob = (name: string) => fi.jobs.find((j) => j.job === name)!;
 const fiDirect = fiJob('rand-read-direct');
+const fiFair = fi.jobs.filter((j) => !Number.isNaN(j.vsPt) && !j.cacheServed && j.comparable);
 const measured = RELEASES.filter((r) => r.measured);
 // Each release as a small stacked bar of its results; unmeasured ones are outlined.
 const COLOR: Record<string, string> = { PASS: '#3E9B74', EXCEPTION: '#D9A441', WARN: '#E7B95A', MISS: '#E07A5A', FAIL: '#C2452A', REUSED: '#C9C3B8', 'N/A': '#DDD8CE' };
@@ -210,15 +210,16 @@ const rules = [
           <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{(sf.commitRow.ms / 1000).toFixed(1)} s</p>
         </div>
       </div>
-      <div aria-label="LayerFS time per 1,000 files" class="grid grid-cols-4 gap-1.5">
-        {sfPer1k.map((x) => (
-          <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
-            <span class="font-mono text-[10.5px] text-faint">{x.op}</span>
-            <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{Math.round(x.ms)} ms</span>
+      <div aria-label="LayerFS ÷ FUSE baseline files/s per operation" class="flex flex-col gap-1">
+        {sf.ops.map((o) => (
+          <div class="grid grid-cols-[96px_1fr_44px] items-center gap-2" title={`${o.op}: LayerFS ${Math.round(o.layerfs)} files/s, FUSE baseline ${Math.round(o.pt)} files/s`}>
+            <span class="font-mono text-[10.5px] text-faint">{o.op}</span>
+            <span class="flex h-1.5 bg-[#F4F2EC]"><span class={`h-full ${o.vsPt >= 1 ? 'bg-blue' : 'bg-[#B5A88F]'}`} style={{ width: Math.min(Math.log2(Math.max(o.vsPt, 1)) / Math.log2(sfTopVs), 1) * 100 + '%' }} /></span>
+            <span class="text-right font-mono text-[10.5px] text-ink-2 tabular-nums">{o.vsPt.toFixed(2)}×</span>
           </div>
         ))}
       </div>
-      <p class="m-0 font-mono text-[12px] text-faint">LayerFS time per 1,000 files, 4 threads · beside the kernel path on the page</p>
+      <p class="m-0 font-mono text-[12px] text-faint">LayerFS ÷ FUSE baseline (libfuse passthrough_ll) · faster in {sf.ops.filter((o) => o.vsPt > 1).length} of {sf.ops.length}</p>
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every operation <span aria-hidden="true">→</span></p>
     </a>
 
@@ -257,28 +258,27 @@ const rules = [
       <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
         <div>
           <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{fi.version}</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{fiRuns.length * 2} / {fiRuns.length * 2} PASS</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{fiRuns.filter((j) => j.layerfs.result === 'PASS').length} / {fiRuns.length} PASS</p>
         </div>
         <div class="text-right">
           <p class="m-0 font-mono text-[11px] text-ink-2">O_DIRECT random read</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-green-text tabular-nums">{fiDirect.ratio.toFixed(2)}× kernel</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-green-text tabular-nums">{fiDirect.vsPt.toFixed(2)}× FUSE</p>
         </div>
       </div>
-      <div class="grid grid-cols-3 gap-1.5">
-        <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
-          <span class="font-mono text-[10.5px] text-faint">fsync'd writes/s</span>
-          <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{Math.round(fiJob('sync-write').layerfs.iops).toLocaleString('en-US')}</span>
-        </div>
-        <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
-          <span class="font-mono text-[10.5px] text-faint">seq read</span>
-          <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{Math.round(fiJob('seq-read').layerfs.bw)} MB/s</span>
-        </div>
-        <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
-          <span class="font-mono text-[10.5px] text-faint">seq write</span>
-          <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{Math.round(fiJob('seq-write').layerfs.bw)} MB/s</span>
-        </div>
+      <div aria-label="LayerFS ÷ FUSE baseline bandwidth per job" class="flex flex-col gap-1">
+        {fiFair.map((j) => (
+          <div class="grid grid-cols-[132px_1fr_44px] items-center gap-2" title={`${j.job}: LayerFS ${j.layerfs.bw} MB/s, FUSE baseline ${j.pt!.bw} MB/s`}>
+            <span class="truncate font-mono text-[10.5px] text-faint">{j.job}</span>
+            <span class="flex h-1.5">
+              <span class="relative flex-1 bg-[#F4F2EC]">{j.vsPt < 1 && <span class="absolute inset-y-0 right-0 bg-[#B5A88F]" style={{ width: Math.min(-Math.log2(j.vsPt) / 2, 1) * 100 + '%' }} />}</span>
+              <span class="w-px bg-ink/40" />
+              <span class="relative flex-1 bg-[#F4F2EC]">{j.vsPt >= 1 && <span class="absolute inset-y-0 left-0 bg-blue" style={{ width: Math.min(Math.log2(j.vsPt) / 2, 1) * 100 + '%' }} />}</span>
+            </span>
+            <span class="text-right font-mono text-[10.5px] text-ink-2 tabular-nums">{j.vsPt.toFixed(2)}×</span>
+          </div>
+        ))}
       </div>
-      <p class="m-0 font-mono text-[12px] text-faint">fsync is free on a Disposable Workspace · buffered I/O beside page cache on the page</p>
+      <p class="m-0 font-mono text-[12px] text-faint">LayerFS ÷ FUSE baseline · cache-served rows and fsync left out</p>
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every job <span aria-hidden="true">→</span></p>
     </a>
 
