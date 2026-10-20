@@ -18,7 +18,7 @@ const here = (href: string) => href !== '#' && Astro.url.pathname.startsWith(hre
     <a
       href={RELEASES}
       title="Releases"
-      class="border border-[#B9C9E8] px-1.5 py-0.5 font-mono text-[12px] leading-tight text-blue no-underline transition-colors hover:border-blue hover:bg-blue-pale"
+      class="rounded-ui border border-[#B9C9E8] px-1.5 py-0.5 font-mono text-[12px] leading-tight text-blue no-underline transition-colors hover:border-blue hover:bg-blue-pale"
     >
       {VERSION} <span aria-hidden="true">→</span><span class="sr-only">releases</span>
     </a>
@@ -40,7 +40,7 @@ const here = (href: string) => href !== '#' && Astro.url.pathname.startsWith(hre
     <a
       href={GITHUB}
       aria-label="LayerFS on GitHub"
-      class="hidden h-9 w-9 flex-none items-center justify-center border border-line text-ink-2 no-underline transition-colors hover:border-blue hover:text-blue md:flex"
+      class="hidden h-9 w-9 flex-none items-center justify-center rounded-ui border border-line text-ink-2 no-underline transition-colors hover:border-blue hover:text-blue md:flex"
     >
       <GitHubIcon />
     </a>
@@ -49,7 +49,7 @@ const here = (href: string) => href !== '#' && Astro.url.pathname.startsWith(hre
     <details class="group relative ml-auto md:hidden">
       <summary
         aria-label="Menu"
-        class="flex h-9 w-9 cursor-pointer list-none items-center justify-center border border-line text-ink-2 [&::-webkit-details-marker]:hidden"
+        class="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-ui border border-line text-ink-2 [&::-webkit-details-marker]:hidden"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="group-open:hidden">
           <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
@@ -58,7 +58,7 @@ const here = (href: string) => href !== '#' && Astro.url.pathname.startsWith(hre
           <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
         </svg>
       </summary>
-      <nav aria-label="Main" class="absolute top-full right-0 z-20 mt-2 flex w-60 flex-col border border-line bg-white font-mono text-[14px] uppercase tracking-[0.04em] shadow-[0_12px_32px_rgba(30,37,51,0.12)]">
+      <nav aria-label="Main" class="absolute top-full right-0 z-20 mt-2 flex w-60 flex-col overflow-hidden rounded-card border border-line bg-white font-mono text-[14px] uppercase tracking-[0.04em] shadow-[0_12px_32px_rgba(30,37,51,0.12)]">
         {pages.map((p) => (
           <a href={p.href} class="border-b border-line-2 px-4 py-3 text-ink-2 no-underline hover:text-blue">{p.label}</a>
         ))}

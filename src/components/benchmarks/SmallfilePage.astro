@@ -45,7 +45,7 @@ const AGENT: Record<string, string> = {
   <SuiteHeader suite={SUITES['smallfile']} />
 
   <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Completeness and the Commit</h2>
-  <section aria-label="Completeness and Commit" class="grid grid-cols-1 border border-line bg-white md:grid-cols-2">
+  <section aria-label="Completeness and Commit" class="grid grid-cols-1 rounded-card overflow-hidden border border-line bg-white md:grid-cols-2">
     <div class="flex flex-col gap-2 p-5 sm:p-6">
       <div class="flex items-center gap-2.5"><Mark size={24} class="flex-none" /><span class="font-mono text-[15px] font-semibold text-blue">LayerFS v{r.version}</span></div>
       <p class="m-0 font-mono text-[clamp(34px,5vw,52px)] leading-none font-semibold text-ink tabular-nums">{passed} / {r.ops.length} <span class="text-[0.45em] text-green-text">PASS</span></p>
@@ -62,7 +62,7 @@ const AGENT: Record<string, string> = {
     <>
       <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Against a FUSE baseline</h2>
       <p class="m-0 mb-4 text-[14px] text-muted">The like-for-like comparison: {BASELINE_LONG}, same tool and arguments, same run. LayerFS is faster in <b class="text-ink">{wins} of {r.ops.length}</b> operations, while also recording every change for the next Commit.</p>
-      <div class="border border-line bg-white">
+      <div class="rounded-card overflow-hidden border border-line bg-white">
         <ol class="m-0 list-none p-0">
           {r.ops.map((o) => (
             <li class="grid grid-cols-[96px_1fr] items-center gap-x-3 gap-y-1 border-b border-line-2 px-4 py-2 last:border-0 sm:grid-cols-[120px_1fr_190px]">
@@ -84,7 +84,7 @@ const AGENT: Record<string, string> = {
 
   <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">What the rates mean for a tool call</h2>
   <p class="m-0 mb-4 text-[14px] text-muted">LayerFS time for 1,000 files at the measured rate, four threads. A typical package or source tree touches hundreds to a few thousand files per command.</p>
-  <div class="grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-3 xl:grid-cols-5">
+  <div class="grid grid-cols-2 gap-px rounded-card overflow-hidden border border-line bg-line sm:grid-cols-3 xl:grid-cols-5">
     {r.ops.map((o) => (
       <div class="bg-white p-4">
         <p class="m-0 font-mono text-[11px] text-faint">{o.op}</p>
@@ -98,7 +98,7 @@ const AGENT: Record<string, string> = {
 
   <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">All three arms, beside the kernel path</h2>
   <p class="m-0 mb-4 text-[14px] text-muted">Files/s as recorded, on one scale. {three ? 'The FUSE baseline sits even further below the kernel path than LayerFS: the gap to the kernel is the cost of FUSE itself.' : ''}</p>
-  <div class="border border-line bg-white">
+  <div class="rounded-card overflow-hidden border border-line bg-white">
     <ol class="m-0 list-none p-0">
       {r.ops.map((o) => (
         <li class="grid grid-cols-[96px_1fr] items-center gap-x-3 gap-y-1 border-b border-line-2 px-4 py-2 last:border-0 sm:grid-cols-[120px_1fr_250px]">
@@ -118,7 +118,7 @@ const AGENT: Record<string, string> = {
   </div>
 
   <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Read with care</h2>
-  <ul class="m-0 grid list-none grid-cols-1 gap-px border border-line bg-line p-0 sm:grid-cols-2 xl:grid-cols-3">
+  <ul class="m-0 grid list-none grid-cols-1 gap-px rounded-card overflow-hidden border border-line bg-line p-0 sm:grid-cols-2 xl:grid-cols-3">
     {[
       ...(three ? BASELINE_NOTES : []),
       ['Read after the Commit', 'The LayerFS read ran after the Commit, so it read the committed base rather than the Workspace overlay.'],

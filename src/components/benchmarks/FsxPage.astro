@@ -52,7 +52,7 @@ const SDK = [
 
   <!-- Verdict per arm -->
   <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Verdict</h2>
-  <section aria-label="Verdict per arm" class="grid grid-cols-1 border border-line bg-white md:grid-cols-[1.3fr_1fr]">
+  <section aria-label="Verdict per arm" class="grid grid-cols-1 rounded-card overflow-hidden border border-line bg-white md:grid-cols-[1.3fr_1fr]">
     <div class="flex flex-col gap-2 p-5 sm:p-6">
       <div class="flex items-center gap-2.5">
         <Mark size={24} class="flex-none" />
@@ -73,7 +73,7 @@ const SDK = [
   <!-- Variant by seed -->
   <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Every variant, both seeds</h2>
   <p class="m-0 mb-4 text-[14px] text-muted">Seven fsx configurations, seeds 1 and 2, each run once per arm. PASS is fsx's own "All operations completed A-OK" with exit 0.</p>
-  <div class="scrollbars overflow-x-auto border border-line bg-white">
+  <div class="scrollbars overflow-x-auto rounded-card border border-line bg-white">
     <table class="w-full min-w-[680px] border-collapse text-[13.5px]">
       <thead>
         <tr class="border-b border-line text-left font-mono text-[11.5px]">
@@ -105,18 +105,18 @@ const SDK = [
     truncates and direct I/O ran on both arms. These are the optional ones:
   </p>
   <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-    <div class="border border-line bg-white p-5">
+    <div class="rounded-card border border-line bg-white p-5">
       <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">Outside LayerFS's FUSE surface, by design</h3>
       <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">{absent.does} {absent.why} So fsx turned these off on LayerFS. <code class="font-mono text-[12px] text-faint">{absent.source}</code></p>
       <ul class="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0">
-        {onlyRefusedByUs.map((o) => <li class="border border-line-2 bg-[#F4F2EC] px-1.5 font-mono text-[11.5px] text-ink-2">{o.op}</li>)}
+        {onlyRefusedByUs.map((o) => <li class="rounded-tag border border-line-2 bg-[#F4F2EC] px-1.5 font-mono text-[11.5px] text-ink-2">{o.op}</li>)}
       </ul>
     </div>
-    <div class="border border-line bg-white p-5">
+    <div class="rounded-card border border-line bg-white p-5">
       <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">Refused on both</h3>
       <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">The container's overlayfs refuses these too, so they say nothing about LayerFS.</p>
       <ul class="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0">
-        {refusedByBoth.map((o) => <li class="border border-line-2 px-1.5 font-mono text-[11.5px] text-faint">{o.op}</li>)}
+        {refusedByBoth.map((o) => <li class="rounded-tag border border-line-2 px-1.5 font-mono text-[11.5px] text-faint">{o.op}</li>)}
       </ul>
     </div>
   </div>
@@ -124,7 +124,7 @@ const SDK = [
   <!-- #361 then and now -->
   <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Since the v0.1.6 report</h2>
   <p class="m-0 mb-4 text-[14px] text-muted">Issue #361 reported FUSE failures on v0.1.6. fsx shows where v{r.version} stands on each.</p>
-  <div class="scrollbars overflow-x-auto border border-line bg-white">
+  <div class="scrollbars overflow-x-auto rounded-card border border-line bg-white">
     <table class="w-full min-w-[620px] border-collapse text-[13.5px]">
       <thead>
         <tr class="border-b border-line text-left font-mono text-[11.5px]">
@@ -148,7 +148,7 @@ const SDK = [
   <!-- Commit and how it ran -->
   <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">How it ran</h2>
   <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-    <div class="border border-line bg-white p-5">
+    <div class="rounded-card border border-line bg-white p-5">
       <h3 class="m-0 flex items-center gap-2 font-mono text-[14px] font-semibold text-blue"><Mark size={20} />Only through the JS SDK</h3>
       <p class="m-0 mt-2 text-[14px] leading-relaxed text-muted">Every fsx run is a <code class="font-mono text-[13px]">sandbox.exec</code> as the Sandbox's user (501), in the mounted Workspace and then in <code class="font-mono text-[13px]">/tmp</code> of the same container.</p>
       <ol class="m-0 mt-3 list-none p-0 font-mono text-[12.5px]">
@@ -160,7 +160,7 @@ const SDK = [
         ))}
       </ol>
     </div>
-    <div class="border border-line bg-white p-5">
+    <div class="rounded-card border border-line bg-white p-5">
       <h3 class="m-0 font-mono text-[14px] font-semibold text-ink">Then a Commit</h3>
       <p class="m-0 mt-2 text-[14px] leading-relaxed text-muted">After all 14 LayerFS runs, one <code class="font-mono text-[13px]">sandbox.commit</code> captured every file fsx left behind.</p>
       <p class="m-0 mt-3 font-mono text-[28px] font-semibold text-ink tabular-nums">{r.commitRow.ms.toFixed(0)} ms</p>
@@ -171,7 +171,7 @@ const SDK = [
   <!-- Speed, indicative -->
   <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Speed, indicative only</h2>
   <p class="m-0 mb-4 text-[14px] text-muted">fsx is a correctness tool; its pace is incidental. ops/s is Σ ops ÷ Σ fsx wall time over both seeds, one sample each on a loaded host.</p>
-  <div class="scrollbars overflow-x-auto border border-line bg-white">
+  <div class="scrollbars overflow-x-auto rounded-card border border-line bg-white">
     <table class="w-full min-w-[520px] border-collapse text-[13.5px]">
       <thead>
         <tr class="border-b border-line text-left font-mono text-[11.5px]">
@@ -194,7 +194,7 @@ const SDK = [
 
   <!-- Read with care -->
   <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Read with care</h2>
-  <ul class="m-0 grid list-none grid-cols-1 gap-px border border-line bg-line p-0 sm:grid-cols-2">
+  <ul class="m-0 grid list-none grid-cols-1 gap-px rounded-card overflow-hidden border border-line bg-line p-0 sm:grid-cols-2">
     {[
       ['One sample each', `Each variant, seed and arm ran once. Host load was ${r.env.load_1min?.split(';')[0].replace('cases ', '')} (1 min); seeds on one arm differ as much as some arm pairs.`],
       ['Not exercised', 'fsx’s AIO, io_uring and log-writes modes were not run; fallocate ops were off on LayerFS, which does not serve them by design.'],

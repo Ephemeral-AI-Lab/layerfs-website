@@ -17,7 +17,7 @@ const next = at >= 0 && at < written.length - 1 ? written[at + 1] : null;
   <aside class="hidden lg:block">
     <div class="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain pr-2 pb-6 [scrollbar-color:#C9C4BA_transparent] [scrollbar-width:thin]"><Sidebar current={current} /></div>
   </aside>
-  <details class="border border-line bg-white lg:hidden">
+  <details class="rounded-card overflow-hidden border border-line bg-white lg:hidden">
     <summary class="cursor-pointer px-3 py-2.5 font-mono text-[13px] text-ink-2">Docs menu</summary>
     <div class="border-t border-line-2 px-3 py-4"><Sidebar current={current} /></div>
   </details>
@@ -27,12 +27,12 @@ const next = at >= 0 && at < written.length - 1 ? written[at + 1] : null;
     {(prev || next) && (
       <nav aria-label="Previous and next" class="mt-14 grid grid-cols-2 gap-3 border-t border-line pt-6 font-mono text-[13px]">
         {prev ? (
-          <a href={prev.href} class="border border-line bg-white px-4 py-3 text-ink no-underline hover:border-blue">
+          <a href={prev.href} class="rounded-card border border-line bg-white px-4 py-3 text-ink no-underline hover:border-blue">
             <span class="block text-[11.5px] text-ghost">← Previous</span>{prev.title}
           </a>
         ) : <span />}
         {next && (
-          <a href={next.href} class="col-start-2 border border-line bg-white px-4 py-3 text-right text-ink no-underline hover:border-blue">
+          <a href={next.href} class="col-start-2 rounded-card border border-line bg-white px-4 py-3 text-right text-ink no-underline hover:border-blue">
             <span class="block text-[11.5px] text-ghost">Next →</span>{next.title}
           </a>
         )}

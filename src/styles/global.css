@@ -26,6 +26,12 @@
   --color-green: #3e9b74;
   --color-green-text: #2e7d5b;
 
+  /* Corners: tags (small inline labels), controls (buttons, chips) and cards (panels, menus,
+     the video). Pixel art stays square. */
+  --radius-tag: 4px;
+  --radius-ui: 6px;
+  --radius-card: 8px;
+
   --animate-bob: bob 0.3s ease-in-out infinite;
   --animate-blink: blink 1s steps(1) infinite;
 
@@ -102,17 +108,17 @@
   .doc b { font-weight: 600; color: var(--color-ink); }
   .doc a { color: var(--color-blue); text-decoration: underline; text-decoration-color: #2F5BB555; text-underline-offset: 3px; }
   .doc a:hover { text-decoration-color: currentColor; }
-  .doc :not(pre) > code { padding: 1px 5px; font-family: 'IBM Plex Mono', monospace; font-size: 0.86em; background: #F0EEE8; color: var(--color-ink); }
-  .doc pre.astro-code { margin: 14px 0 18px; padding: 14px 16px; border: 1px solid var(--color-line); font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; line-height: 1.65; background: var(--color-term) !important; }
-  .doc .note { padding: 10px 14px; border-left: 3px solid var(--color-blue); background: var(--color-blue-pale); font-size: 15px; }
+  .doc :not(pre) > code { padding: 1px 5px; font-family: 'IBM Plex Mono', monospace; font-size: 0.86em; background: #F0EEE8; color: var(--color-ink); border-radius: var(--radius-tag); }
+  .doc pre.astro-code { margin: 14px 0 18px; padding: 14px 16px; border: 1px solid var(--color-line); border-radius: var(--radius-card); font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; line-height: 1.65; background: var(--color-term) !important; }
+  .doc .note { padding: 10px 14px; border-left: 3px solid var(--color-blue); border-radius: 0 var(--radius-ui) var(--radius-ui) 0; background: var(--color-blue-pale); font-size: 15px; }
   .doc h3 { margin: 28px 0 6px; scroll-margin-top: 24px; font-size: 18px; font-weight: 600; color: var(--color-ink); }
   .doc h4 { display: flex; align-items: baseline; gap: 10px; margin: 26px 0 4px; scroll-margin-top: 24px; font-size: 16px; font-weight: 600; color: var(--color-ink); }
   .doc h4 > span:first-child { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 400; color: var(--color-ghost); }
   .doc h3 code { font-size: 0.92em; }
-  .doc .sig { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--color-line); background: var(--color-term); font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; color: var(--color-ink); overflow-x: auto; white-space: pre; }
+  .doc .sig { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-ui); background: var(--color-term); font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; color: var(--color-ink); overflow-x: auto; white-space: pre; }
   .doc .returns { margin: 0 0 6px; font-size: 15px; }
   .doc .returns > span:first-child { font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-ghost); margin-right: 8px; }
-  .doc .table { margin: 14px 0 20px; overflow-x: auto; border: 1px solid var(--color-line); background: #fff; }
+  .doc .table { margin: 14px 0 20px; overflow-x: auto; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: #fff; }
   .doc table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.5; }
   .doc th { padding: 8px 12px; border-bottom: 1px solid var(--color-line); background: var(--color-term-head); text-align: left; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: var(--color-muted); }
   .doc td { padding: 8px 12px; border-top: 1px solid var(--color-line-2); vertical-align: top; }
@@ -121,13 +127,13 @@
   .doc dt { margin-top: 16px; font-weight: 600; color: var(--color-ink); }
   .doc dd { margin: 2px 0 0; }
   .doc .note.warn { border-left-color: var(--color-coral); background: #FBE9E2; }
-  .doc .diagram { margin: 18px 0 22px; border: 1px solid var(--color-line); background: #fff; }
+  .doc .diagram { margin: 18px 0 22px; overflow: hidden; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: #fff; }
   .doc .diagram-scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: #C9C4BA transparent; }
   .doc .diagram svg { display: block; width: 100%; min-width: 620px; height: auto; }
   .doc .diagram figcaption { padding: 8px 14px; border-top: 1px solid var(--color-line-2); font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; line-height: 1.5; color: var(--color-muted); }
   .doc .doc-hero h1 { margin-bottom: 10px; }
   .doc .trouble-list { display: grid; gap: 10px; margin: 16px 0 20px; }
-  .doc .trouble { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; padding: 12px 16px; border: 1px solid var(--color-line); background: #fff; }
+  .doc .trouble { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; padding: 12px 16px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: #fff; }
   .doc .trouble img { width: 34px; height: 34px; object-fit: contain; image-rendering: pixelated; margin-top: 2px; }
   .doc .trouble p { margin: 0 0 4px; font-size: 15px; line-height: 1.55; }
   .doc .trouble p:last-child { margin-bottom: 0; }
@@ -136,7 +142,7 @@
   .doc .faq-list { display: grid; gap: 14px; margin: 16px 0 20px; }
   .doc .faq-q { display: flex; align-items: flex-end; gap: 10px; margin: 0 0 6px; }
   .doc .faq-q img { width: 34px; height: 34px; object-fit: contain; image-rendering: pixelated; flex: none; }
-  .doc .faq-q span { position: relative; padding: 7px 12px; border: 1px solid var(--color-blue-pale); background: var(--color-blue-pale); color: var(--color-ink); font-weight: 600; font-size: 15.5px; line-height: 1.4; }
+  .doc .faq-q span { position: relative; padding: 7px 12px; border: 1px solid var(--color-blue-pale); border-radius: var(--radius-ui); background: var(--color-blue-pale); color: var(--color-ink); font-weight: 600; font-size: 15.5px; line-height: 1.4; }
   .doc .faq-q span::before { content: ""; position: absolute; left: -7px; bottom: 8px; border: 6px solid transparent; border-right-color: var(--color-blue-pale); border-left: 0; }
   .doc .faq-a { margin: 0 0 0 44px; font-size: 15.5px; }
   .doc .glossary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 16px 0 20px; }

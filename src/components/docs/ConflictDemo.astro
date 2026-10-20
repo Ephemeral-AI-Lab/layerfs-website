@@ -10,10 +10,10 @@ import { conflictDemos, type ConflictCase } from './conflict-demos';
 const { kind, agent } = Astro.props as { kind: ConflictCase; agent?: string };
 ---
 <div class="conflict-demo my-5" data-conflict-demo>
-  <div class="diagram my-0! border-b-0!">
+  <div class="diagram my-0! rounded-b-none! border-b-0!">
     <div class="diagram-scroll"><ConflictScenes kind={kind} /></div>
   </div>
-  <div class="[&_.term-ex]:mt-0">
+  <div class="[&_.term-ex]:mt-0 [&_.term-ex]:rounded-t-none">
     <Example example={conflictDemos[kind]} agent={agent} slow />
   </div>
 </div>

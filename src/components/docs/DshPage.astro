@@ -63,7 +63,7 @@ const host = `- id: layerfs-host
     </p>
   </DocHero>
 
-  <figure class="not-prose m-0 mt-6 border border-line bg-white p-2 shadow-[0_1px_0_#E2DED6]">
+  <figure class="not-prose m-0 mt-6 rounded-card overflow-hidden border border-line bg-white p-2 shadow-[0_1px_0_#E2DED6]">
     <video controls preload="metadata" playsinline class="block h-auto w-full bg-[#F6F4EF]" src="/integrations/dsh-layerfs.mp4#t=0.1" aria-label="A dsh session with the LayerFS tab drawing what each agent did"></video>
     <figcaption class="px-1 pt-2 font-mono text-[12px] text-faint">A dsh session and its LayerFS tab, drawing each agent's Branches, Commits and merges.</figcaption>
   </figure>
@@ -72,7 +72,7 @@ const host = `- id: layerfs-host
     <h2 id="adds">What it adds</h2>
     <div class="not-prose grid grid-cols-1 gap-3 sm:grid-cols-2">
       {adds.map(([h, t]) => (
-        <div class="border border-line bg-white p-4">
+        <div class="rounded-card border border-line bg-white p-4">
           <h3 class="m-0 font-mono text-[14px] font-semibold text-ink">{h}</h3>
           <p class="m-0 mt-1.5 text-[14.5px] leading-relaxed text-muted">{t}</p>
         </div>
@@ -84,7 +84,7 @@ const host = `- id: layerfs-host
     <h2 id="how">How it works</h2>
     <ol class="not-prose m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-4">
       {flow.map(([h, t], k) => (
-        <li class="relative border border-line bg-white px-3 py-2.5 text-center">
+        <li class="relative rounded-card border border-line bg-white px-3 py-2.5 text-center">
           <span class="block font-mono text-[13px] font-semibold text-ink">{h}</span>
           <span class="block text-[13px] text-muted">{t}</span>
           {k < flow.length - 1 && <span class="absolute top-1/2 -right-2 z-[1] hidden -translate-y-1/2 font-mono text-ghost sm:block" aria-hidden="true">→</span>}

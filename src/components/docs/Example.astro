@@ -34,7 +34,7 @@ const steps = example.steps.map((step) => {
   };
 });
 ---
-<figure class="term-ex my-4 border border-line bg-term shadow-[0_1px_0_#E2DED6]" data-term data-slow={slow ? '' : undefined}>
+<figure class="term-ex my-4 rounded-card overflow-hidden border border-line bg-term shadow-[0_1px_0_#E2DED6]" data-term data-slow={slow ? '' : undefined}>
   <figcaption class="flex items-center gap-2 border-b border-line bg-term-head px-3 py-2 font-mono text-[12px]">
     <span class="flex flex-none gap-1.5" aria-hidden="true">
       <span class="size-[9px] bg-coral"></span>
@@ -43,7 +43,7 @@ const steps = example.steps.map((step) => {
     </span>
     <span class="ml-1 font-medium text-ink">Example</span>
     <span class="min-w-0 flex-1 truncate text-muted">{example.title}</span>
-    <button type="button" class="hidden cursor-pointer border border-line bg-white px-2 py-0.5 font-mono text-[11px] text-muted hover:border-blue hover:text-blue" data-replay>
+    <button type="button" class="hidden cursor-pointer rounded-ui border border-line bg-white px-2 py-0.5 font-mono text-[11px] text-muted hover:border-blue hover:text-blue" data-replay>
       ↻ Replay
     </button>
   </figcaption>

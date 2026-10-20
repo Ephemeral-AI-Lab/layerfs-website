@@ -25,7 +25,7 @@ const word = (n: number) => ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six
   <div class="flex min-h-0 flex-col gap-[clamp(14px,2.4vh,28px)] lg:flex-1 xl:flex-row xl:gap-3">
   <div class="grid min-h-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:flex-1 lg:grid-cols-3 lg:grid-rows-[repeat(2,minmax(min-content,1fr))]">
     {coreIdeas.map((idea, i) => (
-      <article class="group relative flex min-h-0 min-w-0 flex-col gap-[clamp(6px,1.2vh,12px)] overflow-hidden border border-line bg-white transition-colors hover:border-blue px-[clamp(14px,1.4vw,22px)] py-[clamp(12px,1.8vh,20px)] shadow-[0_1px_0_#E2DED6]">
+      <article class="group relative flex min-h-0 min-w-0 flex-col gap-[clamp(6px,1.2vh,12px)] rounded-card border border-line bg-white transition-colors hover:border-blue px-[clamp(14px,1.4vw,22px)] py-[clamp(12px,1.8vh,20px)] shadow-[0_1px_0_#E2DED6]">
         <div class="flex items-center gap-3">
           <svg width="28" height="28" viewBox="-1 -1 10 10" shape-rendering="crispEdges" aria-hidden="true" class="flex-none">
             <rect x="-1" y="-1" width="10" height="10" fill={idea.color} />
@@ -39,7 +39,7 @@ const word = (n: number) => ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six
         </div>
         <p class="m-0 text-[clamp(14px,1.1vw,16px)] leading-snug font-medium text-ink-2">{idea.claim}</p>
 
-        <div class="pointer-events-none relative flex h-[132px] min-h-[96px] flex-none items-center justify-center border border-line-2 bg-term px-2 py-1.5 lg:h-auto lg:flex-1">
+        <div class="pointer-events-none relative flex h-[132px] min-h-[96px] flex-none items-center justify-center rounded-ui border border-line-2 bg-term px-2 py-1.5 lg:h-auto lg:flex-1">
           <!-- Positioned from lg up so the scene fills the space left by the text without setting the row height.
                Clicks pass through it to the card's link. -->
           <div class="flex h-full w-full items-center justify-center lg:absolute lg:inset-0 lg:px-2 lg:py-1.5">
@@ -69,7 +69,7 @@ const word = (n: number) => ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six
     <ul class="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4 xl:flex-1 xl:grid-cols-1 xl:grid-rows-4">
       {supportingIdeas.map((idea, i) => (
         <li class="flex min-w-0">
-          <a href={`/docs/core-ideas/#idea-${idea.id}`} class="group flex w-full min-w-0 flex-col gap-[clamp(4px,0.8vh,8px)] border border-line bg-white px-4 py-[clamp(8px,1.3vh,14px)] text-ink no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue xl:justify-center">
+          <a href={`/docs/core-ideas/#idea-${idea.id}`} class="group flex w-full min-w-0 flex-col gap-[clamp(4px,0.8vh,8px)] rounded-card border border-line bg-white px-4 py-[clamp(8px,1.3vh,14px)] text-ink no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue xl:justify-center">
             <span class="flex items-center gap-2.5">
               <svg width="22" height="22" viewBox="-1 -1 10 10" shape-rendering="crispEdges" aria-hidden="true" class="flex-none">
                 <rect x="-1" y="-1" width="10" height="10" fill={idea.color} />

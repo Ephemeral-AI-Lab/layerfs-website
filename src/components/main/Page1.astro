@@ -36,15 +36,15 @@ import { integrations } from '../docs/integrations';
       LayerFS is the substrate under your agents. Each one mounts a complete, writable Workspace over shared committed history, does its work, commits what it changed, and goes away.
     </p>
     <div class="mt-[clamp(20px,4.5vh,40px)] flex flex-wrap justify-center gap-5">
-      <a href="/docs/" class="inline-flex items-center border border-[#D6D2CA] bg-white/50 px-6 py-3.5 font-mono text-[15px] tracking-[0.04em] text-ink no-underline hover:border-blue hover:text-blue">
+      <a href="/docs/" class="inline-flex items-center rounded-ui border border-[#D6D2CA] bg-white px-6 py-3.5 font-mono text-[15px] tracking-[0.04em] text-ink no-underline hover:border-blue hover:text-blue">
         GET STARTED
       </a>
       <!-- Opens the release video; without JS the link falls back to the file itself. -->
-      <a href="/video/layerfs-v0.1.7.mp4" data-video-open title="LayerFS v0.1.7 release video, 1:22" class="inline-flex items-center gap-2 border border-[#D6D2CA] bg-white/50 px-6 py-3.5 font-mono text-[15px] tracking-[0.04em] text-blue no-underline hover:border-blue hover:text-blue-deep">
+      <a href="/video/layerfs-v0.1.7.mp4" data-video-open title="LayerFS v0.1.7 release video, 1:22" class="inline-flex items-center gap-2 rounded-ui border border-[#D6D2CA] bg-transparent px-6 py-3.5 font-mono text-[15px] tracking-[0.04em] text-blue no-underline hover:border-blue hover:text-blue-deep">
         <svg width="10" height="10" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 0h2v8H1zM3 1h2v6H3zM5 2h1v4H5zM6 3h1v2H6z"></path></svg>
         WATCH VIDEO
       </a>
-      <a href="#page-3" class="inline-flex items-center px-1 font-mono text-[14px] tracking-[0.04em] text-muted no-underline hover:text-blue">
+      <a href="#page-3" class="inline-flex items-center rounded-ui border border-[#D6D2CA] bg-white px-6 py-3.5 font-mono text-[15px] tracking-[0.04em] text-ink no-underline hover:border-blue hover:text-blue">
         TRY IT LIVE ↓
       </a>
     </div>
@@ -65,7 +65,7 @@ import { integrations } from '../docs/integrations';
     <!-- Integrations: each one as a Lockup, on every screen. Down to 1024×640 it still clears the conveyor belt. -->
     <p aria-label="Integrations" class="mt-[clamp(12px,3.5vh,32px)] mb-0 flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 font-mono text-[12px] uppercase tracking-[0.06em] text-faint">
       {integrations.map((i) => (
-        <a href={i.href ?? '/docs/integrations/'} class={`inline-flex items-center gap-2 border bg-white/50 px-2.5 py-1.5 no-underline hover:border-blue ${i.href ? 'border-line' : 'border-dashed border-[#C9C3B8]'}`}>
+        <a href={i.href ?? '/docs/integrations/'} class={`inline-flex items-center gap-2 rounded-ui border bg-white/50 px-2.5 py-1.5 no-underline hover:border-blue ${i.href ? 'border-line' : 'border-dashed border-[#C9C3B8]'}`}>
           <Lockup integration={i} size={18} class="font-sans normal-case tracking-normal" />
           {!i.href && <span class="text-[10.5px] text-ghost">soon</span>}
         </a>

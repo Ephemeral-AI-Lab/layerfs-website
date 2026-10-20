@@ -86,7 +86,7 @@ const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(type
 
   <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
 
-    <a href="/benchmarks/fs-bench/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+    <a href="/benchmarks/fs-bench/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
       <SuiteHeader suite={SUITES['fs-bench']} compact />
       <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-3 border-y border-line-2 py-3">
         <div>
@@ -114,7 +114,7 @@ const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(type
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the comparison <span aria-hidden="true">→</span></p>
     </a>
 
-    <a href="/benchmarks/dsh-dedup/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+    <a href="/benchmarks/dsh-dedup/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
       <SuiteHeader suite={SUITES['dsh-dedup']} compact />
       <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-3 border-y border-line-2 py-3">
         <div>
@@ -139,10 +139,10 @@ const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(type
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the storage <span aria-hidden="true">→</span></p>
     </a>
 
-    <a href="/benchmarks/fs-bench-pro/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+    <a href="/benchmarks/fs-bench-pro/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
       <SuiteHeader suite={SUITES['fs-bench-pro']} compact />
       <div class="flex flex-wrap gap-1">
-        {families().slice(0, 7).map((f) => <span class="border border-line-2 px-1.5 font-mono text-[11px] text-faint">{f.replaceAll('_', ' ')}</span>)}
+        {families().slice(0, 7).map((f) => <span class="rounded-tag border border-line-2 px-1.5 font-mono text-[11px] text-faint">{f.replaceAll('_', ' ')}</span>)}
         <span class="px-1 font-mono text-[11px] text-ghost">+{families().length - 7} more</span>
       </div>
       <div aria-label="Results per release" class="flex items-end gap-2">
@@ -155,7 +155,7 @@ const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(type
                   {tally(r.rows).map(([k, n]) => <span style={{ width: (n / total) * 100 + '%', background: COLOR[k] }} />)}
                 </div>
               ) : (
-                <div class="h-3 w-full border border-dashed border-[#C9C3B8]" title={`v${r.version}: ${r.campaign.toLowerCase()}`} />
+                <div class="h-3 w-full rounded-tag border border-dashed border-[#C9C3B8]" title={`v${r.version}: ${r.campaign.toLowerCase()}`} />
               )}
               <span class="font-mono text-[10.5px] text-ghost">{r.version}</span>
             </div>
@@ -181,7 +181,7 @@ const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(type
 
   <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
 
-    <a href="/benchmarks/pjdfstest/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+    <a href="/benchmarks/pjdfstest/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
       <SuiteHeader suite={SUITES['pjdfstest']} compact />
       <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
         <div>
@@ -200,7 +200,7 @@ const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(type
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the limits <span aria-hidden="true">→</span></p>
     </a>
 
-    <a href="/benchmarks/fsx/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+    <a href="/benchmarks/fsx/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
       <SuiteHeader suite={SUITES['fsx']} compact />
       <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
         <div>
@@ -229,7 +229,7 @@ const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(type
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every run <span aria-hidden="true">→</span></p>
     </a>
 
-    <a href="/benchmarks/fsstress/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+    <a href="/benchmarks/fsstress/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
       <SuiteHeader suite={SUITES['fsstress']} compact />
       <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
         <div>
@@ -255,7 +255,7 @@ const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(type
 
   <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
 
-    <a href="/benchmarks/smallfile/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+    <a href="/benchmarks/smallfile/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
       <SuiteHeader suite={SUITES['smallfile']} compact />
       <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
         <div>
@@ -280,7 +280,7 @@ const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(type
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every operation <span aria-hidden="true">→</span></p>
     </a>
 
-    <a href="/benchmarks/mdtest/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+    <a href="/benchmarks/mdtest/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
       <SuiteHeader suite={SUITES['mdtest']} compact />
       <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
         <div>
@@ -306,7 +306,7 @@ const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(type
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every phase <span aria-hidden="true">→</span></p>
     </a>
 
-    <a href="/benchmarks/fio/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+    <a href="/benchmarks/fio/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
       <SuiteHeader suite={SUITES['fio']} compact />
       <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
         <div>
@@ -338,7 +338,7 @@ const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(type
   </div>
 
   <h2 class="m-0 mt-12 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">How every suite is measured</h2>
-  <div class="grid grid-cols-1 gap-px border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
+  <div class="grid grid-cols-1 gap-px rounded-card overflow-hidden border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
     {rules.map(([h, t]) => (
       <div class="bg-white p-4">
         <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">{h}</h3>
