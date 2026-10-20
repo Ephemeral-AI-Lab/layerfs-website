@@ -28,8 +28,6 @@ src/
     benchmarks/fs-bench/       /benchmarks/fs-bench/ (LayerFS against Cloudflare Computer)
     benchmarks/dsh-dedup/      /benchmarks/dsh-dedup/ (157 snapshots: LayerFS against Btrfs, then Git)
     benchmarks/fs-bench-pro/   /benchmarks/fs-bench-pro/
-    benchmarks/mount-bootstrap/ /benchmarks/mount-bootstrap/ (mock data)
-    benchmarks/store-growth/   /benchmarks/store-growth/ (mock data)
     releases/index.astro       /releases/
     blog/index.astro           /blog/
   layouts/Base.astro           <head>, header, footer
@@ -107,9 +105,6 @@ src/
       Chip.astro               one result as recorded (PASS, EXCEPTION, WARN, MISS, FAIL, REUSED, N/A)
       fsBenchPro.ts            reads each release's fs-bench-pro CSVs into one row shape
       FsBenchProPage.astro     releases, families by release, every case on a log axis
-      mock.ts                  MOCK DATA for the two suites that have not run
-      MountBootstrapPage.astro per-call phases and repeated-mount spread (mock data)
-      StoreGrowthPage.astro    bytes written against bytes stored, with wall time (mock data)
     releases/ReleasesPage.astro          the changelog (placeholder)
     blog/BlogPage.astro        the blog index (placeholder)
     demo/sim.js                demo model: Branches, Sandboxes, Workspaces, call spans
@@ -237,6 +232,5 @@ in the LayerFS repository (themselves copies of `release-notes/<version>/`). Eac
 own subset of the registered families and timed cases differently (per-case timers through
 v0.1.5, complete command wall in v0.1.6), all against the reference implementation R9c retired, so the page shows releases side by side and marks
 where one can't be read against the one before. Results are copied, never recomputed. v0.1.7
-published no benchmarks and 1.0.0 waits on issue #332. Mount bootstrap and Store growth have not
-run: their numbers come from `mock.ts`, and their cards and pages say "mock data" on every view.
+published no benchmarks and 1.0.0 waits on issue #332.
 To add a release, copy its folder from the repository's `benchmark/data/fs-bench-pro/` and add it to `RELEASES` in `fsBenchPro.ts`.

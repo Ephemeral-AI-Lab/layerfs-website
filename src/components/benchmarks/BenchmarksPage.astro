@@ -1,13 +1,11 @@
 ---
 // The benchmarks index: one card per suite. fs-bench (LayerFS against Cloudflare Computer),
 // dsh-dedup (157 snapshots against Btrfs), the #365 suites (fsx, fsstress, pjdfstest,
-// smallfile, mdtest, fio) and fs-bench-pro are drawn from their release CSVs;
-// the other suites have not run and their cards say so (mock data). Each card opens the
-// suite's own page, shaped for what that suite measures.
+// smallfile, mdtest, fio) and fs-bench-pro are drawn from their release CSVs. Each card
+// opens the suite's own page, shaped for what that suite measures.
 import BenchShell from './BenchShell.astro';
 import Chip from './Chip.astro';
 import { RELEASES, families, latest, tally } from './fsBenchPro';
-import { MOCK_SUITES } from './mock';
 import SuiteHeader from './SuiteHeader.astro';
 import { SUITES } from './suites';
 import { latestFsBench, summary as fsSummary } from './fsBench';
@@ -311,23 +309,6 @@ const rules = [
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">{measured.length} releases measured <span aria-hidden="true">→</span></p>
     </a>
 
-    {MOCK_SUITES.map((m) => (
-      <a href={`/benchmarks/${m.slug}/`} class="group flex flex-col gap-3 border border-dashed border-[#D9C9A3] bg-white/70 p-5 no-underline transition-colors hover:border-blue">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <h3 class="m-0 font-mono text-[17px] font-semibold text-ink">{m.name}</h3>
-            <p class="m-0 mt-1 text-[14.5px] leading-snug text-muted">{m.what}</p>
-          </div>
-          <img src={`/agents/${m.agent}.png`} alt="" class="h-9 w-auto flex-none opacity-80 [image-rendering:pixelated]" />
-        </div>
-        <div class="flex flex-wrap gap-1">
-          {m.families.map((f) => <span class="border border-line-2 px-1.5 font-mono text-[11px] text-faint">{f}</span>)}
-        </div>
-        <p class="m-0 font-mono text-[12.5px] text-ghost">{m.headline} <span class="text-[#7A5410]">(made up)</span></p>
-        <div class="flex flex-wrap gap-1.5"><Chip result="MOCK" /><Chip result="NONE" title="This suite has not run yet" /></div>
-        <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the planned page <span aria-hidden="true">→</span></p>
-      </a>
-    ))}
   </div>
 
   <h2 class="m-0 mt-12 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">How every suite is measured</h2>
