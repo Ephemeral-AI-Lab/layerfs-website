@@ -1,12 +1,13 @@
 ---
 // The third page (id page-3, after the six ideas): the history and the terminals, no
-// captions. From xl up the page fills one screen and the demo takes all of it.
+// captions. From lg up the page fills one screen and the demo takes all of it, History and
+// the terminals side by side; below lg a switch shows one of them at a time.
 import OrchestrationDemo from '../demo/OrchestrationDemo.jsx';
 ---
-<section id="page-3" aria-labelledby="page-3-title" class="page mx-auto flex max-w-[1440px] flex-col gap-4 px-4 py-10 sm:px-[clamp(16px,4vw,56px)] xl:h-dvh xl:min-h-[640px] xl:py-[clamp(16px,3vh,32px)]">
+<section id="page-3" aria-labelledby="page-3-title" class="page mx-auto flex max-w-[1440px] flex-col gap-4 px-4 py-10 sm:px-[clamp(16px,4vw,56px)] lg:h-dvh lg:min-h-[640px] lg:py-[clamp(16px,3vh,32px)]">
   <h2 id="page-3-title" class="sr-only">Agent tool calls and their history</h2>
 
-  <div class="min-h-0 xl:flex-1">
+  <div class="min-h-0 lg:flex-1">
     <OrchestrationDemo client:visible />
   </div>
 </section>

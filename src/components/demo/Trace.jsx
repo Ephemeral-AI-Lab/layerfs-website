@@ -156,7 +156,7 @@ function packLanes(branches, st, pad, px, boxH) {
   return { rows, rowOf, height: Math.max(boxH, top + MAIN_H + down * h), mi: 0 };
 }
 
-function Trace({ t, active, hov, setHov, onPick, head }) {
+function Trace({ t, active, hov, setHov, onPick, onOpen, head, hide }) {
   const wrap = useRef(null);
   const [w, setW] = useState(320);
   const [anchor, setAnchor] = useState(null); // left edge in ticks while panned; null follows now
@@ -516,7 +516,7 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
             const enter = () => { setTip(sp); setHov({ ws: sp.ws, bid: sp.bid }); };
             const leave = () => { setTip(null); setHov(null); };
             return (
-              <g key={sp.label} opacity={!lit(r.id) ? 0.3 : r.id !== sp.bid ? 0.55 : 1} onMouseEnter={enter} onMouseLeave={leave} onClick={() => click(sp.bid)}>
+              <g key={sp.label} opacity={!lit(r.id) ? 0.3 : r.id !== sp.bid ? 0.55 : 1} onMouseEnter={enter} onMouseLeave={leave} onClick={() => { click(sp.bid); if (!drag.current?.moved && onOpen) onOpen(); }}>
                 {dense ? (
                   <rect x={x - 1} y={y - 6} width="2.5" height="12" fill={on ? INK : b.status === 'stopped' ? DRY : b.color} />
                 ) : (
@@ -604,7 +604,7 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
   };
 
   return (
-    <section aria-label="History" class="flex min-w-0 flex-[1_1_440px] flex-col border border-line bg-white shadow-[0_1px_0_#E2DED6,0_12px_32px_rgba(30,37,51,0.06)] xl:h-full xl:flex-[0_1_40%]">
+    <section aria-label="History" class={`flex min-w-0 flex-[1_1_440px] flex-col rounded-card overflow-hidden border border-line bg-white shadow-[0_1px_0_#E2DED6,0_12px_32px_rgba(30,37,51,0.06)] lg:h-full lg:flex-[0_1_40%] ${hide ? 'max-lg:hidden' : ''}`}>
       <div class="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-tab px-3.5 py-2 font-mono text-xs text-faint">
         <span class="font-medium tracking-[0.06em] text-ink">HISTORY</span>
         <span style={{ color: GREEN_DARK }}>main @ {head.main}</span>
@@ -615,7 +615,7 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
               type="button"
               onClick={() => setFocus(null)}
               title="Show every Branch"
-              class="flex cursor-pointer items-center gap-1.5 border bg-white px-1.5 py-0.5 font-mono text-[11px]"
+              class="flex cursor-pointer items-center gap-1.5 rounded-tag border bg-white px-1.5 py-0.5 font-mono text-[11px]"
               style={{ borderColor: byId[focus].color, color: byId[focus].text }}
             >
               <span class="h-2 w-2" style={{ background: byId[focus].color }} />
@@ -624,7 +624,7 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
             </button>
           )}
           {/* the tree standing upright or lying on its side */}
-          <div role="group" aria-label="History view" class="flex border border-line bg-white">
+          <div role="group" aria-label="History view" class="flex rounded-ui overflow-hidden border border-line bg-white">
             {[['upright', 'Upright', 'M6 11V1M6 6L2.5 3M6 8L9.5 5'], ['sideways', 'Sideways', 'M1 6H11M6 6L3 2.5M8 6L5 9.5']].map(([v, label, d]) => (
               <button
                 key={v}
@@ -642,8 +642,8 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
       </div>
 
       <>
-        {/* a set height below xl: upright, the content grows with the run, so the panel must not */}
-        <div class="relative flex h-[520px] flex-none flex-col sm:h-[560px] xl:h-auto xl:min-h-0 xl:flex-1">
+        {/* a set height below lg: upright, the content grows with the run, so the panel must not */}
+        <div class="relative flex h-[520px] flex-none flex-col sm:h-[560px] lg:h-auto lg:min-h-0 lg:flex-1">
           {/* time axis (lying down; upright, the times sit at the plot's left edge) */}
           {!upright && (
             <div class="flex flex-none border-b border-line-2">
@@ -689,7 +689,7 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
             <button
               type="button"
               onClick={() => setAnchor(null)}
-              class="absolute right-4 bottom-3 min-h-9 cursor-pointer border border-[#C9D6EE] bg-white px-3 py-1.5 font-mono text-xs text-blue shadow-[0_4px_12px_rgba(30,37,51,0.1)] hover:border-blue"
+              class="absolute right-4 bottom-3 min-h-9 cursor-pointer rounded-ui border border-[#C9D6EE] bg-white px-3 py-1.5 font-mono text-xs text-blue shadow-[0_4px_12px_rgba(30,37,51,0.1)] hover:border-blue"
             >
               Jump to now
             </button>
@@ -787,4 +787,4 @@ function Trace({ t, active, hov, setHov, onPick, head }) {
 
 // The demo re-renders on every typed character; the trace only needs to when the tick moves,
 // a terminal prints a history event (hv), or the hover changes.
-export default memo(Trace, (a, b) => a.t.tick === b.t.tick && a.t.hv === b.t.hv && a.t.speed === b.t.speed && a.hov === b.hov && a.active === b.active && a.t.branches.length === b.t.branches.length);
+export default memo(Trace, (a, b) => a.t.tick === b.t.tick && a.t.hv === b.t.hv && a.t.speed === b.t.speed && a.hov === b.hov && a.hide === b.hide && a.active === b.active && a.t.branches.length === b.t.branches.length);
