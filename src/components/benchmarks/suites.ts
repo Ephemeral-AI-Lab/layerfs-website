@@ -21,10 +21,11 @@ export interface SuiteVersion {
 }
 
 export type CategoryId = 'agent' | 'correctness' | 'performance';
-export type TagGroup = 'exercises' | 'against' | 'origin' | 'status';
+export type TagGroup = 'exercises' | 'origin' | 'status';
 export interface Tag { label: string; group: TagGroup }
 
-/** The tag vocabulary: what a suite exercises, what it compares with, where the tool comes from. */
+/** The tag vocabulary: what a suite exercises and where the tool comes from. What it is
+ * compared with is each suite's `against`, shown as its own badge on every card. */
 export const TAG = {
   posix: { label: 'POSIX', group: 'exercises' },
   integrity: { label: 'data integrity', group: 'exercises' },
@@ -35,8 +36,6 @@ export const TAG = {
   mixed: { label: 'mixed workload', group: 'exercises' },
   history: { label: 'Commit & history', group: 'exercises' },
   dedup: { label: 'storage & dedup', group: 'exercises' },
-  vsFuse: { label: 'vs FUSE baseline', group: 'against' },
-  vsKernel: { label: 'vs kernel', group: 'against' },
   standard: { label: 'industry standard', group: 'origin' },
   theirs: { label: 'Computer’s own suite', group: 'origin' },
   ours: { label: 'LayerFS suite', group: 'origin' },
@@ -54,7 +53,7 @@ export interface Suite {
   slug: string;
   name: string;
   what: string;
-  against?: string; // the system a head-to-head suite compares LayerFS with (shown as its own badge)
+  against: string; // what LayerFS is compared with (the badge on every card and page header)
   category: CategoryId;
   tags: Tag[];
   versions: SuiteVersion[];
@@ -182,6 +181,7 @@ export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fsstress' | 'pjd
   },
   fsx: {
     slug: 'fsx',
+    against: 'kernel overlayfs',
     category: 'correctness',
     tags: [TAG.integrity, TAG.standard],
     name: 'fsx',
@@ -190,6 +190,7 @@ export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fsstress' | 'pjd
   },
   fsstress: {
     slug: 'fsstress',
+    against: 'kernel overlayfs',
     category: 'correctness',
     tags: [TAG.concurrency, TAG.history, TAG.standard],
     name: 'fsstress',
@@ -198,38 +199,43 @@ export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fsstress' | 'pjd
   },
   pjdfstest: {
     slug: 'pjdfstest',
+    against: 'kernel overlayfs',
     category: 'correctness',
-    tags: [TAG.posix, TAG.vsKernel, TAG.standard],
+    tags: [TAG.posix, TAG.standard],
     name: 'pjdfstest',
     what: 'POSIX conformance: 238 test files and 8,798 assertions, LayerFS against the kernel’s own overlayfs in the same Sandbox.',
     versions: PJDFSTEST.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.summary.files} files`, env: pjdEnv[r.version] ?? [] })),
   },
   smallfile: {
     slug: 'smallfile',
+    against: 'FUSE baseline',
     category: 'performance',
-    tags: [TAG.smallFiles, TAG.vsFuse, TAG.standard],
+    tags: [TAG.smallFiles, TAG.standard],
     name: 'smallfile',
     what: 'Small-file operation rates: 100,000 files of 4 KiB created, read, appended, renamed and deleted by four threads.',
     versions: SMALLFILE.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.ops.length} operations`, env: sfEnv[r.version] ?? [] })),
   },
   mdtest: {
     slug: 'mdtest',
+    against: 'FUSE baseline',
     category: 'performance',
-    tags: [TAG.metadata, TAG.vsFuse, TAG.standard],
+    tags: [TAG.metadata, TAG.standard],
     name: 'mdtest',
     what: 'Metadata rates from the IOR suite: create, stat, open and remove files and directories with 1 and 4 MPI processes.',
     versions: MDTEST.map((r) => ({ version: r.version, state: 'measured' as const, note: 'files and directories, 1 and 4 processes', env: mdEnv[r.version] ?? [] })),
   },
   fio: {
     slug: 'fio',
+    against: 'FUSE baseline',
     category: 'performance',
-    tags: [TAG.dataIo, TAG.vsFuse, TAG.standard],
+    tags: [TAG.dataIo, TAG.standard],
     name: 'fio',
     what: 'Data I/O: sequential and random, buffered and direct reads and writes, bandwidth, IOPS and latency.',
     versions: FIO.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.jobs.length} job directions`, env: fioEnv[r.version] ?? [] })),
   },
   'fs-bench-pro': {
     slug: 'fs-bench-pro',
+    against: 'per-case targets',
     category: 'agent',
     tags: [TAG.history, TAG.ours, TAG.legacy],
     name: 'fs-bench-pro',

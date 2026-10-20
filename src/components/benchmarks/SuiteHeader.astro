@@ -21,10 +21,9 @@ const pill = (state: string, on: boolean) =>
         ? 'border-dashed border-blue/50 bg-blue-pale/60 text-blue'
         : 'border-dashed border-[#C9C3B8] bg-transparent text-ghost';
 const label = 'w-[64px] flex-none font-mono text-[10.5px] tracking-[0.08em] text-faint uppercase';
-// One look per tag group, so the comparison stands out from what the suite exercises.
+// One look per tag group: what the suite exercises, where the tool comes from, legacy.
 const TAG_TONE: Record<TagGroup, string> = {
   exercises: 'border-line-2 bg-white text-ink-2',
-  against: 'border-blue/40 bg-blue-pale/60 text-blue',
   origin: 'border-transparent bg-[#F4F2EC] text-muted',
   status: 'border-dashed border-[#C9C3B8] bg-transparent text-ghost',
 };
