@@ -1,13 +1,18 @@
 // Cloudflare Workers static assets: `npm run build && npx wrangler@4 deploy` uploads dist/ and
 // serves it at layerfs.ai and www.layerfs.ai. Both are Custom Domains: Cloudflare creates their
 // DNS records and certificates in the layerfs.ai zone on deploy.
+// The videos go through worker/index.js first, which answers byte-range requests (the assets
+// layer always sends the whole file, so videos could not seek, nor play in Safari).
 {
   "name": "layerfs-website",
   "compatibility_date": "2026-10-01",
+  "main": "./worker/index.js",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "none"
+    "not_found_handling": "none",
+    "run_worker_first": ["/video/*", "/integrations/*.mp4"]
   },
   "routes": [
     { "pattern": "layerfs.ai", "custom_domain": true },

@@ -11,7 +11,8 @@ npm run preview   # serve dist/
 ```
 
 The site is live at https://layerfs.ai (and www.layerfs.ai), served by Cloudflare Workers static
-assets from `wrangler.jsonc`. To publish the current tree (sign in once with `npx wrangler@4 login`):
+assets from `wrangler.jsonc`; only the videos pass through `worker/index.js` first, for byte
+ranges (seeking, and Safari). To publish the current tree (sign in once with `npx wrangler@4 login`):
 
 ```
 npm run build && npx wrangler@4 deploy
@@ -132,6 +133,9 @@ public/
   integrations/pi.svg          the Pi mark, as supplied
   favicon.svg
   github-preview.png           the GitHub social preview (1280 × 640): mark, slogan, hero agent scenes
+  video/layerfs-v0.1.7.mp4     the v0.1.7 release video (1080p30, under the 25 MiB asset limit), and its poster
+worker/
+  index.js                     answers byte-range requests for the videos, which the assets layer cannot
 ```
 
 The GitHub social preview is `src/pages/github-preview.astro`, a fixed 1280 × 640 page not
