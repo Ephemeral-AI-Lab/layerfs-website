@@ -1,0 +1,32 @@
+---
+// The release video in a lightbox. Any element with data-video-open opens it; Esc, the close
+// button or a click outside the video closes it and pauses playback. preload="none" keeps
+// visitors who never press play from downloading it. The file is the v0.1.7 release video
+// re-encoded to 1080p30 H.264 so it stays under the 25 MiB Workers asset limit.
+---
+<dialog id="release-video" aria-label="LayerFS v0.1.7 release video" class="m-auto w-[min(1280px,calc(100vw-32px))] max-w-none border-0 bg-transparent p-0 backdrop:bg-ink/80 backdrop:backdrop-blur-sm">
+  <div class="flex justify-end pb-2">
+    <button type="button" data-video-close class="inline-flex items-center gap-2 border border-white/30 bg-ink/60 px-3 py-1.5 font-mono text-[13px] tracking-[0.04em] text-white hover:border-white">
+      CLOSE <span aria-hidden="true">✕</span>
+    </button>
+  </div>
+  <video controls playsinline preload="none" poster="/video/layerfs-v0.1.7-poster.jpg" class="block aspect-video h-auto max-h-[calc(100dvh-96px)] w-full bg-paper shadow-2xl">
+    <source src="/video/layerfs-v0.1.7.mp4" type="video/mp4" />
+  </video>
+</dialog>
+
+<script>
+  const dialog = document.getElementById('release-video') as HTMLDialogElement;
+  const video = dialog.querySelector('video')!;
+  document.querySelectorAll('[data-video-open]').forEach((el) =>
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      dialog.showModal();
+      video.play().catch(() => {});
+    }),
+  );
+  dialog.querySelector('[data-video-close]')!.addEventListener('click', () => dialog.close());
+  // A click on the backdrop lands on the dialog itself, not on its children.
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => video.pause());
+</script>
