@@ -1,11 +1,12 @@
 ---
 // The header every benchmark suite shares, on its overview card (compact) and on its own
-// page: the LayerFS versions the suite has results for, and the environment each ran in.
+// page: its tags (the page also names its category), the LayerFS versions the suite has
+// results for, and the environment each ran in.
 // The card names the suite and shows the newest version's environment; the page (whose
 // title and lede already name the suite) shows every measured version's environment side
 // by side. What comes below the header is the suite's own.
 import Mark from '../Mark.astro';
-import { current, type Suite } from './suites';
+import { CATEGORIES, current, type Suite, type TagGroup } from './suites';
 
 const { suite, compact = false } = Astro.props as { suite: Suite; compact?: boolean };
 const now = current(suite);
@@ -20,6 +21,14 @@ const pill = (state: string, on: boolean) =>
         ? 'border-dashed border-blue/50 bg-blue-pale/60 text-blue'
         : 'border-dashed border-[#C9C3B8] bg-transparent text-ghost';
 const label = 'w-[64px] flex-none font-mono text-[10.5px] tracking-[0.08em] text-faint uppercase';
+// One look per tag group, so the comparison stands out from what the suite exercises.
+const TAG_TONE: Record<TagGroup, string> = {
+  exercises: 'border-line-2 bg-white text-ink-2',
+  against: 'border-blue/40 bg-blue-pale/60 text-blue',
+  origin: 'border-transparent bg-[#F4F2EC] text-muted',
+  status: 'border-dashed border-[#C9C3B8] bg-transparent text-ghost',
+};
+const category = CATEGORIES.find((c) => c.id === suite.category)!;
 ---
 <header class={compact ? 'flex flex-col gap-3' : 'flex flex-col gap-4 border border-line bg-white p-5 sm:p-6'}>
   {(compact || suite.against) && (
@@ -39,6 +48,14 @@ const label = 'w-[64px] flex-none font-mono text-[10.5px] tracking-[0.08em] text
       )}
     </div>
   )}
+
+  <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
+    {compact ? null : <span class={label}>Kind</span>}
+    {!compact && <span class="mr-1 font-mono text-[11.5px] font-semibold text-ink">{category.name}</span>}
+    {suite.tags.map((t) => (
+      <span class={`inline-flex items-center border px-1.5 font-mono text-[11px] leading-[18px] ${TAG_TONE[t.group]}`}>{t.label}</span>
+    ))}
+  </div>
 
   <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
     <span class={label}>LayerFS</span>

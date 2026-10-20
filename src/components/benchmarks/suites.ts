@@ -20,11 +20,43 @@ export interface SuiteVersion {
   env: [string, string][]; // the run environment, label → value
 }
 
+export type CategoryId = 'agent' | 'correctness' | 'performance';
+export type TagGroup = 'exercises' | 'against' | 'origin' | 'status';
+export interface Tag { label: string; group: TagGroup }
+
+/** The tag vocabulary: what a suite exercises, what it compares with, where the tool comes from. */
+export const TAG = {
+  posix: { label: 'POSIX', group: 'exercises' },
+  integrity: { label: 'data integrity', group: 'exercises' },
+  concurrency: { label: 'concurrency', group: 'exercises' },
+  metadata: { label: 'metadata', group: 'exercises' },
+  smallFiles: { label: 'small files', group: 'exercises' },
+  dataIo: { label: 'data I/O', group: 'exercises' },
+  mixed: { label: 'mixed workload', group: 'exercises' },
+  history: { label: 'Commit & history', group: 'exercises' },
+  dedup: { label: 'storage & dedup', group: 'exercises' },
+  vsFuse: { label: 'vs FUSE baseline', group: 'against' },
+  vsKernel: { label: 'vs kernel', group: 'against' },
+  standard: { label: 'industry standard', group: 'origin' },
+  theirs: { label: 'Computer’s own suite', group: 'origin' },
+  ours: { label: 'LayerFS suite', group: 'origin' },
+  legacy: { label: 'legacy', group: 'status' },
+} as const satisfies Record<string, Tag>;
+
+/** Each suite sits in one category, by the question it answers. */
+export const CATEGORIES: { id: CategoryId; name: string; question: string }[] = [
+  { id: 'agent', name: 'Agent workloads', question: 'How does it do on the work agents actually do?' },
+  { id: 'correctness', name: 'Correctness', question: 'Does it behave like a real filesystem?' },
+  { id: 'performance', name: 'Performance', question: 'How fast are everyday file operations?' },
+];
+
 export interface Suite {
   slug: string;
   name: string;
   what: string;
-  against?: string; // the system a head-to-head suite compares LayerFS with
+  against?: string; // the system a head-to-head suite compares LayerFS with (shown as its own badge)
+  category: CategoryId;
+  tags: Tag[];
   versions: SuiteVersion[];
 }
 
@@ -132,6 +164,8 @@ const proEnv: Record<string, [string, string][]> = {
 export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fsstress' | 'pjdfstest' | 'smallfile' | 'mdtest' | 'fio' | 'fs-bench-pro', Suite> = {
   'fs-bench': {
     slug: 'fs-bench',
+    category: 'agent',
+    tags: [TAG.mixed, TAG.theirs],
     name: 'fs-bench',
     what: "Head to head with Cloudflare Computer on Computer's own twelve-scenario filesystem benchmark, run unchanged on the same image.",
     against: 'Cloudflare Computer',
@@ -139,6 +173,8 @@ export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fsstress' | 'pjd
   },
   'dsh-dedup': {
     slug: 'dsh-dedup',
+    category: 'agent',
+    tags: [TAG.dedup, TAG.history, TAG.ours],
     name: 'dsh-dedup',
     what: 'The whole history of a real project, 157 snapshots, kept as mountable Commits, against Btrfs snapshots of the same trees.',
     against: 'Btrfs',
@@ -146,42 +182,56 @@ export const SUITES: Record<'fs-bench' | 'dsh-dedup' | 'fsx' | 'fsstress' | 'pjd
   },
   fsx: {
     slug: 'fsx',
+    category: 'correctness',
+    tags: [TAG.integrity, TAG.standard],
     name: 'fsx',
     what: "xfstests' file exerciser: millions of random reads, writes, mapped I/O and truncates, every byte checked against a model.",
     versions: FSX.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.runs.length} runs`, env: fsxEnv[r.version] ?? [] })),
   },
   fsstress: {
     slug: 'fsstress',
+    category: 'correctness',
+    tags: [TAG.concurrency, TAG.history, TAG.standard],
     name: 'fsstress',
     what: "xfstests' stress generator: random concurrent operations from four processes, then the Workspace committed, remounted and compared entry by entry.",
     versions: FSSTRESS.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.runs.length} runs + capture proof`, env: stressEnv[r.version] ?? [] })),
   },
   pjdfstest: {
     slug: 'pjdfstest',
+    category: 'correctness',
+    tags: [TAG.posix, TAG.vsKernel, TAG.standard],
     name: 'pjdfstest',
     what: 'POSIX conformance: 238 test files and 8,798 assertions, LayerFS against the kernel’s own overlayfs in the same Sandbox.',
     versions: PJDFSTEST.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.summary.files} files`, env: pjdEnv[r.version] ?? [] })),
   },
   smallfile: {
     slug: 'smallfile',
+    category: 'performance',
+    tags: [TAG.smallFiles, TAG.vsFuse, TAG.standard],
     name: 'smallfile',
     what: 'Small-file operation rates: 100,000 files of 4 KiB created, read, appended, renamed and deleted by four threads.',
     versions: SMALLFILE.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.ops.length} operations`, env: sfEnv[r.version] ?? [] })),
   },
   mdtest: {
     slug: 'mdtest',
+    category: 'performance',
+    tags: [TAG.metadata, TAG.vsFuse, TAG.standard],
     name: 'mdtest',
     what: 'Metadata rates from the IOR suite: create, stat, open and remove files and directories with 1 and 4 MPI processes.',
     versions: MDTEST.map((r) => ({ version: r.version, state: 'measured' as const, note: 'files and directories, 1 and 4 processes', env: mdEnv[r.version] ?? [] })),
   },
   fio: {
     slug: 'fio',
+    category: 'performance',
+    tags: [TAG.dataIo, TAG.vsFuse, TAG.standard],
     name: 'fio',
     what: 'Data I/O: sequential and random, buffered and direct reads and writes, bandwidth, IOPS and latency.',
     versions: FIO.map((r) => ({ version: r.version, state: 'measured' as const, note: `${r.jobs.length} job directions`, env: fioEnv[r.version] ?? [] })),
   },
   'fs-bench-pro': {
     slug: 'fs-bench-pro',
+    category: 'agent',
+    tags: [TAG.history, TAG.ours, TAG.legacy],
     name: 'fs-bench-pro',
     what: 'Agent filesystem workflows on a real Store: Branches, edits, dedup, history and mixed load.',
     versions: RELEASES.map((r) => ({

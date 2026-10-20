@@ -1,13 +1,14 @@
 ---
 // The benchmarks index: one card per suite. fs-bench (LayerFS against Cloudflare Computer),
 // dsh-dedup (157 snapshots against Btrfs), the #365 suites (fsx, fsstress, pjdfstest,
-// smallfile, mdtest, fio) and fs-bench-pro are drawn from their release CSVs. Each card
-// opens the suite's own page, shaped for what that suite measures.
+// smallfile, mdtest, fio) and fs-bench-pro are drawn from their release CSVs. Cards are
+// grouped by category (suites.ts CATEGORIES) and carry the suite's tags in their header.
+// Each card opens the suite's own page, shaped for what that suite measures.
 import BenchShell from './BenchShell.astro';
 import Chip from './Chip.astro';
 import { RELEASES, families, latest, tally } from './fsBenchPro';
 import SuiteHeader from './SuiteHeader.astro';
-import { SUITES } from './suites';
+import { CATEGORIES, SUITES } from './suites';
 import { latestFsBench, summary as fsSummary } from './fsBench';
 import { latestDshDedup, mb as ddMb } from './dshDedup';
 import { latestFsx, opSupport, tallyArm, variants as fsxVariants } from './fsx';
@@ -69,6 +70,8 @@ const rules = [
   ['Speed beside storage', 'A smaller Store bought with a much slower run is reported, not hidden.'],
   ['As recorded', 'FAIL stays FAIL, N/A never becomes zero, and every number links to its release record.'],
 ];
+// The three category headings the cards are grouped under.
+const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(typeof CATEGORIES)[number]['id'], (typeof CATEGORIES)[number]>;
 ---
 <BenchShell title="Benchmarks">
   <Fragment slot="lede">
@@ -76,8 +79,13 @@ const rules = [
     runs with the method and receipts beside them, not a guarantee for your workload.
   </Fragment>
 
-  <h2 class="m-0 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Suites</h2>
+  <div class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <h2 class="m-0 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">{cat.agent.name}</h2>
+    <p class="m-0 text-[13.5px] text-muted">{cat.agent.question}</p>
+  </div>
+
   <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+
     <a href="/benchmarks/fs-bench/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
       <SuiteHeader suite={SUITES['fs-bench']} compact />
       <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-3 border-y border-line-2 py-3">
@@ -131,6 +139,67 @@ const rules = [
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the storage <span aria-hidden="true">→</span></p>
     </a>
 
+    <a href="/benchmarks/fs-bench-pro/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <SuiteHeader suite={SUITES['fs-bench-pro']} compact />
+      <div class="flex flex-wrap gap-1">
+        {families().slice(0, 7).map((f) => <span class="border border-line-2 px-1.5 font-mono text-[11px] text-faint">{f.replaceAll('_', ' ')}</span>)}
+        <span class="px-1 font-mono text-[11px] text-ghost">+{families().length - 7} more</span>
+      </div>
+      <div aria-label="Results per release" class="flex items-end gap-2">
+        {RELEASES.map((r) => {
+          const total = r.rows.length;
+          return (
+            <div class="flex min-w-0 flex-1 flex-col gap-1">
+              {r.measured ? (
+                <div class="flex h-3 w-full overflow-hidden" title={`v${r.version}: ${tally(r.rows).map(([k, n]) => n + ' ' + k).join(', ')}`}>
+                  {tally(r.rows).map(([k, n]) => <span style={{ width: (n / total) * 100 + '%', background: COLOR[k] }} />)}
+                </div>
+              ) : (
+                <div class="h-3 w-full border border-dashed border-[#C9C3B8]" title={`v${r.version}: ${r.campaign.toLowerCase()}`} />
+              )}
+              <span class="font-mono text-[10.5px] text-ghost">{r.version}</span>
+            </div>
+          );
+        })}
+      </div>
+      <p class="m-0 font-mono text-[12.5px] text-ink-2">
+        latest run v{last.version} · {last.rows.length} cases · {last.proofs.pass}/{last.proofs.total} proofs pass
+      </p>
+      <div class="flex flex-wrap gap-1.5">
+        {tally(last.rows).map(([k, n]) => <Chip result={k} n={n} />)}
+        <Chip result="PENDING" title="1.0.0 benchmark preparation is issue #332" />
+      </div>
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">{measured.length} releases measured <span aria-hidden="true">→</span></p>
+    </a>
+
+  </div>
+
+  <div class="mt-10 mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <h2 class="m-0 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">{cat.correctness.name}</h2>
+    <p class="m-0 text-[13.5px] text-muted">{cat.correctness.question}</p>
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+
+    <a href="/benchmarks/pjdfstest/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <SuiteHeader suite={SUITES['pjdfstest']} compact />
+      <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
+        <div>
+          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{pj.version} vs kernel overlayfs</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">0 unexpected</p>
+        </div>
+        <div class="text-right">
+          <p class="m-0 font-mono text-[11px] text-ink-2">reference passes kept</p>
+          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{Math.round((pjSame / pj.summary.totals['sandbox-disk'].passed) * 100)}%</p>
+        </div>
+      </div>
+      <ul class="m-0 flex list-none flex-col gap-1 p-0">
+        {pjdClasses.map((c) => <li class="flex justify-between gap-2 font-mono text-[11.5px]"><span class="text-ink-2">{c.name}</span><span class="text-faint">{limit(c.limit).name}</span></li>)}
+      </ul>
+      <p class="m-0 font-mono text-[12px] text-faint">every LayerFS-only failure is a deliberate format limit · {pj.summary.files} files · as uid 501</p>
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the limits <span aria-hidden="true">→</span></p>
+    </a>
+
     <a href="/benchmarks/fsx/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
       <SuiteHeader suite={SUITES['fsx']} compact />
       <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
@@ -177,24 +246,14 @@ const rules = [
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the proof <span aria-hidden="true">→</span></p>
     </a>
 
-    <a href="/benchmarks/pjdfstest/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['pjdfstest']} compact />
-      <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{pj.version} vs kernel overlayfs</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">0 unexpected</p>
-        </div>
-        <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">reference passes kept</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{Math.round((pjSame / pj.summary.totals['sandbox-disk'].passed) * 100)}%</p>
-        </div>
-      </div>
-      <ul class="m-0 flex list-none flex-col gap-1 p-0">
-        {pjdClasses.map((c) => <li class="flex justify-between gap-2 font-mono text-[11.5px]"><span class="text-ink-2">{c.name}</span><span class="text-faint">{limit(c.limit).name}</span></li>)}
-      </ul>
-      <p class="m-0 font-mono text-[12px] text-faint">every LayerFS-only failure is a deliberate format limit · {pj.summary.files} files · as uid 501</p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the limits <span aria-hidden="true">→</span></p>
-    </a>
+  </div>
+
+  <div class="mt-10 mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <h2 class="m-0 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">{cat.performance.name}</h2>
+    <p class="m-0 text-[13.5px] text-muted">{cat.performance.question}</p>
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
 
     <a href="/benchmarks/smallfile/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
       <SuiteHeader suite={SUITES['smallfile']} compact />
@@ -274,39 +333,6 @@ const rules = [
       </div>
       <p class="m-0 font-mono text-[12px] text-faint">LayerFS ÷ FUSE baseline · cache-served rows and fsync left out</p>
       <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every job <span aria-hidden="true">→</span></p>
-    </a>
-
-    <a href="/benchmarks/fs-bench-pro/" class="group flex flex-col gap-3 border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['fs-bench-pro']} compact />
-      <div class="flex flex-wrap gap-1">
-        {families().slice(0, 7).map((f) => <span class="border border-line-2 px-1.5 font-mono text-[11px] text-faint">{f.replaceAll('_', ' ')}</span>)}
-        <span class="px-1 font-mono text-[11px] text-ghost">+{families().length - 7} more</span>
-      </div>
-      <div aria-label="Results per release" class="flex items-end gap-2">
-        {RELEASES.map((r) => {
-          const total = r.rows.length;
-          return (
-            <div class="flex min-w-0 flex-1 flex-col gap-1">
-              {r.measured ? (
-                <div class="flex h-3 w-full overflow-hidden" title={`v${r.version}: ${tally(r.rows).map(([k, n]) => n + ' ' + k).join(', ')}`}>
-                  {tally(r.rows).map(([k, n]) => <span style={{ width: (n / total) * 100 + '%', background: COLOR[k] }} />)}
-                </div>
-              ) : (
-                <div class="h-3 w-full border border-dashed border-[#C9C3B8]" title={`v${r.version}: ${r.campaign.toLowerCase()}`} />
-              )}
-              <span class="font-mono text-[10.5px] text-ghost">{r.version}</span>
-            </div>
-          );
-        })}
-      </div>
-      <p class="m-0 font-mono text-[12.5px] text-ink-2">
-        latest run v{last.version} · {last.rows.length} cases · {last.proofs.pass}/{last.proofs.total} proofs pass
-      </p>
-      <div class="flex flex-wrap gap-1.5">
-        {tally(last.rows).map(([k, n]) => <Chip result={k} n={n} />)}
-        <Chip result="PENDING" title="1.0.0 benchmark preparation is issue #332" />
-      </div>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">{measured.length} releases measured <span aria-hidden="true">→</span></p>
     </a>
 
   </div>
