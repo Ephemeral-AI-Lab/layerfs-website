@@ -129,7 +129,8 @@ data/
   fs-bench-pro/v<version>/     each release's benchmark CSVs, as in the LayerFS repo's benchmark/data/fs-bench-pro
 public/
   agents/*.png                 the 14 pixel agents
-  integrations/dsh-layerfs.mp4 the LayerFS × DSH demo video (dsh/dsh-layerfs.mp4)
+  integrations/dsh-*           the LayerFS × DSH page: a recorded run (1080p30, silent), its poster, and three tutorial stills cut from it
+  integrations/runs/           screenshots of the Wayfare and Quarry runs (dsh/demo/*/assets in the LayerFS repo)
   integrations/dsh.svg         the DSH (DeepSeek) whale, from deepseek-harness/website/public/favicon.svg
   integrations/pi.svg          the Pi mark, as supplied
   favicon.svg

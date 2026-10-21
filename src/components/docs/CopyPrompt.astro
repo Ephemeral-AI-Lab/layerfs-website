@@ -1,12 +1,17 @@
 ---
 // A prompt to paste into your coding agent, in a terminal-style box with a copy button.
-// `bodyClass` bounds the text's height (it then scrolls inside the box).
+// `bodyClass` bounds the text's height (it then scrolls inside the box). A `head` slot, when
+// given, takes the place of the icon and label (the docs home puts its setup switch there).
 const { prompt, label = 'Prompt for your agent', bodyClass = '' } = Astro.props as { prompt: string; label?: string; bodyClass?: string };
 ---
 <div class="copy-prompt not-prose my-6 rounded-card overflow-hidden border border-line bg-term shadow-[0_1px_0_#E2DED6]">
   <div class="flex items-center gap-2 border-b border-line bg-term-head px-3 py-2 font-mono text-xs">
-    <img src="/agents/cloud.png" alt="" class="h-[18px] w-[22px] object-contain" />
-    <span class="font-medium text-ink">{label}</span>
+    {Astro.slots.has('head') ? <slot name="head" /> : (
+      <>
+        <img src="/agents/cloud.png" alt="" class="h-[18px] w-[22px] object-contain" />
+        <span class="font-medium text-ink">{label}</span>
+      </>
+    )}
     <button
       type="button"
       data-copy
@@ -16,7 +21,7 @@ const { prompt, label = 'Prompt for your agent', bodyClass = '' } = Astro.props 
       <span data-copy-label>Copy prompt</span>
     </button>
   </div>
-  <pre data-prompt tabindex="0" aria-label="Install prompt" class={`m-0 overflow-auto overscroll-contain px-4 py-3 font-mono text-[13px] leading-[1.65] whitespace-pre-wrap text-ink [scrollbar-color:#C9C4BA_transparent] [scrollbar-width:thin] ${bodyClass}`}>{prompt}</pre>
+  <pre data-prompt tabindex="0" aria-label={label} class={`m-0 overflow-auto overscroll-contain px-4 py-3 font-mono text-[13px] leading-[1.65] whitespace-pre-wrap text-ink [scrollbar-color:#C9C4BA_transparent] [scrollbar-width:thin] ${bodyClass}`}>{prompt}</pre>
 </div>
 
 <script>
