@@ -1,6 +1,7 @@
 ---
 // The docs home, laid out like a site's front page and centred top to bottom: a headline,
-// the three steps of setting up, the install prompt, then the six docs sections in
+// a switch between the two setups (LayerFS × DSH, the default, or the SDK alone), each with
+// its three steps, install prompt and requirements, then the six docs sections in
 // reading order, numbered 01 to 06; the Integrations card lists every integration. From 1280px wide and 700px tall the header and the page
 // share exactly one screen: the prompt scrolls inside a bounded box and the sections sit in
 // one row. Smaller, the page scrolls.
@@ -8,12 +9,36 @@ import Header from '../Header.astro';
 import CopyPrompt from './CopyPrompt.astro';
 import IdeaIcon from './IdeaIcon.astro';
 import { prompt } from './install-prompt';
+import { dshPrompt } from './dsh-prompt';
 import { entry, sections } from './nav';
 import { ideas } from '../main/page3/ideas';
 import Lockup from '../Lockup.astro';
 import { integrations, STATUS } from './integrations';
 
-const steps = ['Copy the prompt', 'Paste it into your agent', 'It works on its own Branch'];
+const dsh = integrations.find((i) => i.id === 'dsh')!;
+
+// The two setups the switch offers; LayerFS × DSH is shown first. Each has its own lede,
+// steps, prompt and requirement line; the switch shows one set and hides the other.
+const paths = [
+  {
+    id: 'dsh',
+    tab: 'LayerFS × DSH',
+    lede: 'Your coding agent installs LayerFS and its DeepSeek Harness plugin. Then every agent in dsh works on its own Branch, and you watch them all, live.',
+    steps: ['Copy the prompt', 'Paste it into your agent', 'Open dsh web and watch every Branch grow'],
+    prompt: dshPrompt,
+    needs: 'Needs Node 22.19+, pnpm and Docker (Docker Desktop on macOS)',
+    more: { href: '/docs/integrations/dsh/', text: 'See it first →' },
+  },
+  {
+    id: 'sdk',
+    tab: 'SDK only',
+    lede: 'Setting LayerFS up is a prompt for your coding agent. It reads the setup guide, builds what it needs and works on a Branch of its own, where every tool call is a Commit.',
+    steps: ['Copy the prompt', 'Paste it into your agent', 'It works on its own Branch'],
+    prompt,
+    needs: 'Needs a Linux host, Docker Engine and Node 20+',
+    more: { href: '/docs/sdk/', text: 'SDK reference →' },
+  },
+];
 
 // The 14 pixel agents, seven a side beside the headline and the prompt. Each stands a set
 // distance out from the prompt's edge (GAP plus its own step), so they keep clear of the
@@ -50,30 +75,42 @@ const right = [
     <section aria-labelledby="docs-title" class="flex max-w-[720px] flex-none flex-col items-center gap-[clamp(8px,1.4vh,14px)]">
       <p class="m-0 font-mono text-[12.5px] tracking-[0.14em] text-blue uppercase">LayerFS docs</p>
       <h1 id="docs-title" class="m-0 text-[clamp(32px,min(5vw,5.8vh),58px)] leading-[1.05] font-semibold tracking-tight">Start with one paste.</h1>
-      <p class="m-0 max-w-[60ch] text-[clamp(16px,2.2vh,18.5px)] leading-[1.55] text-muted">
-        Setting LayerFS up is a prompt for your coding agent. It reads the setup guide, builds what it needs and
-        works on a Branch of its own, where every tool call is a Commit.
-      </p>
+      {paths.map((p, k) => (
+        <p data-path={p.id} hidden={k > 0} class="m-0 max-w-[60ch] text-[clamp(16px,2.2vh,18.5px)] leading-[1.55] text-muted">{p.lede}</p>
+      ))}
     </section>
 
     {/* 2. setting up: three steps, then the prompt in a bounded, scrolling box */}
     <section aria-labelledby="docs-setup" class="flex w-full max-w-[820px] flex-none flex-col items-center gap-[clamp(10px,1.8vh,18px)]">
       <h2 id="docs-setup" class="sr-only">Set up LayerFS</h2>
-      <ol class="m-0 flex list-none flex-col items-start gap-x-3 gap-y-2 p-0 font-mono text-[13px] text-ink-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
-        {steps.map((s, k) => (
-          <li class="flex items-center gap-2.5">
-            <span class="flex h-6 w-6 items-center justify-center bg-blue text-[12px] font-medium text-white">{k + 1}</span>
-            {s}
-            {k < steps.length - 1 && <span class="hidden text-ghost sm:inline" aria-hidden="true">→</span>}
-          </li>
-        ))}
-      </ol>
-      <div class="w-full text-left [&>.copy-prompt]:my-0">
-        <CopyPrompt prompt={prompt} bodyClass="h-[180px] xl:h-[clamp(76px,12vh,190px)]" />
-      </div>
-      <p class="m-0 font-mono text-[12.5px] text-ghost">
-        Needs a Linux host, Docker Engine and Node 20+
-      </p>
+      {paths.map((p, k) => (
+        <div data-path={p.id} role="tabpanel" hidden={k > 0} class="flex w-full flex-col items-center gap-[clamp(10px,1.8vh,18px)]">
+          <ol class="m-0 flex list-none flex-col items-start gap-x-3 gap-y-2 p-0 font-mono text-[13px] text-ink-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
+            {p.steps.map((st, n) => (
+              <li class="flex items-center gap-2.5">
+                <span class="flex h-6 w-6 items-center justify-center bg-blue text-[12px] font-medium text-white">{n + 1}</span>
+                {st}
+                {n < p.steps.length - 1 && <span class="hidden text-ghost sm:inline" aria-hidden="true">→</span>}
+              </li>
+            ))}
+          </ol>
+          <div class="w-full text-left [&>.copy-prompt]:my-0">
+            <CopyPrompt prompt={p.prompt} label={p.id === 'dsh' ? 'Prompt for your agent: LayerFS × DSH' : 'Prompt for your agent: LayerFS SDK'} bodyClass="h-[180px] xl:h-[clamp(76px,12vh,190px)]">
+              <span slot="head" role="tablist" aria-label="Choose a setup" class="inline-flex rounded-ui border border-line bg-white p-0.5">
+                {paths.map((q, n) => (
+                  <button type="button" role="tab" data-path-tab={q.id} aria-selected={q.id === p.id ? 'true' : 'false'} aria-label={q.tab} class="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border-0 bg-transparent px-2.5 py-1 font-mono text-[12px] text-ink-2 aria-selected:bg-blue-pale aria-selected:text-blue aria-selected:ring-1 aria-selected:ring-blue/40">
+                    {q.id === 'dsh' ? <Lockup integration={dsh} size={16} wordmark class="font-sans" /> : q.tab}
+                    {n === 0 && <span class="text-[10.5px] opacity-75">recommended</span>}
+                  </button>
+                ))}
+              </span>
+            </CopyPrompt>
+          </div>
+          <p class="m-0 font-mono text-[12.5px] text-ghost">
+            {p.needs} · <a href={p.more.href} class="text-blue no-underline hover:underline">{p.more.text}</a>
+          </p>
+        </div>
+      ))}
     </section>
     </div>
 
@@ -90,8 +127,9 @@ const right = [
             <li class="flex">
               <Box
                 href={href}
-                class={`group flex w-full flex-col items-center gap-[clamp(6px,1vh,10px)] rounded-card border border-line bg-white px-4 py-[clamp(12px,2vh,18px)] text-ink no-underline shadow-[0_1px_0_#E2DED6] transition-colors ${href ? 'hover:border-blue' : ''}`}
+                class={`group relative flex w-full flex-col items-center gap-[clamp(6px,1vh,10px)] rounded-card border bg-white px-4 py-[clamp(12px,2vh,18px)] text-ink no-underline shadow-[0_1px_0_#E2DED6] transition-colors ${s.section === 'Integrations' ? 'border-blue ring-1 ring-blue/25' : 'border-line'} ${href ? 'hover:border-blue' : ''}`}
               >
+                {s.section === 'Integrations' && <span class="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-tag bg-blue px-2 py-0.5 font-mono text-[10.5px] tracking-[0.06em] text-white uppercase">Start here</span>}
                 <span class="font-mono text-[11.5px] tracking-[0.1em] text-ghost">{String(k + 1).padStart(2, '0')}</span>
                 <span class="flex items-center gap-2">
                   <svg width="16" height="16" viewBox="0 0 12 12" aria-hidden="true" class="flex-none">
@@ -125,3 +163,13 @@ const right = [
     </section>
   </div>
 </div>
+
+<script>
+  // The setup switch: show one setup's lede, steps, prompt and requirements, hide the other's.
+  const tabs = document.querySelectorAll<HTMLButtonElement>('[data-path-tab]');
+  const show = (id: string) => {
+    tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.pathTab === id)));
+    document.querySelectorAll<HTMLElement>('[data-path]').forEach((el) => (el.hidden = el.dataset.path !== id));
+  };
+  tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.pathTab!)));
+</script>

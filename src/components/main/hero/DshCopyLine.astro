@@ -1,0 +1,42 @@
+---
+// One line under the hero's LayerFS × DSH chip: "Copy to play with LayerFS on DSH". A click
+// copies the LayerFS × DSH install prompt (dsh-prompt.ts, the same text as the LayerFS × DSH
+// page) to paste into a coding agent, and the line then says so.
+import { dshPrompt } from '../../docs/dsh-prompt';
+---
+<button
+  type="button"
+  data-dsh-copy
+  data-prompt={dshPrompt}
+  title="Copies a prompt that sets up LayerFS × DSH. Paste it into your coding agent."
+  class="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 font-mono text-[11px] tracking-[0.04em] text-blue normal-case hover:text-blue-deep hover:underline"
+>
+  <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1h6v7H4zM2 4v7h6" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+  <span data-dsh-text aria-live="polite">Copy to play with LayerFS on DSH</span>
+</button>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('[data-dsh-copy]')!;
+  const text = button.querySelector<HTMLElement>('[data-dsh-text]')!;
+  const label = text.textContent;
+  const prompt = button.dataset.prompt || '';
+
+  // Without clipboard access (an insecure page, say), copy through a selected textarea.
+  const fallback = () => {
+    const area = Object.assign(document.createElement('textarea'), { value: prompt, readOnly: true });
+    area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  };
+  let timer: number | undefined;
+  button.addEventListener('click', async () => {
+    let ok = true;
+    try { await navigator.clipboard.writeText(prompt); } catch { ok = fallback(); }
+    text.textContent = ok ? 'Copied: paste it into your coding agent' : 'Copy blocked: see the guide';
+    clearTimeout(timer);
+    timer = window.setTimeout(() => (text.textContent = label), 4000);
+  });
+</script>
