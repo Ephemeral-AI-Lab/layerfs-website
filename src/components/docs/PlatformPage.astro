@@ -43,7 +43,7 @@ const build = `npm --prefix sdk/js run build:native   # on the Linux host that l
         <tr><td>Linux</td><td>For Store calls (<code>fs</code>, <code>branch</code>, <code>project</code>). On a Mac, run your agent's process in a Linux container that mounts the Store's volume.</td></tr>
         <tr><td>Local filesystem</td><td>ext4, xfs or btrfs for the Store. NFS, virtiofs and bind mounts from macOS are refused.</td></tr>
         <tr><td>Docker Engine</td><td>Sandboxes are containers. <code>LAYERFS_DOCKER</code> names the socket, <code>/var/run/docker.sock</code> by default.</td></tr>
-        <tr><td>Node 20+</td><td>The SDK is <code>@layerfs/sdk</code> 0.1.7, a private package linked from the LayerFS checkout, not npm.</td></tr>
+        <tr><td>Node 20+</td><td>The SDK is <code>@layerfs/sdk</code> 1.0.0, a private package linked from the LayerFS checkout, not npm.</td></tr>
         <tr><td>A native addon</td><td>Built for the host that loads it, with the pinned Rust toolchain.</td></tr>
       </tbody>
     </table></div>

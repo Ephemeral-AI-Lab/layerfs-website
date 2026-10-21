@@ -1,6 +1,6 @@
 // Site navigation, shared by the header and the footer. Each page has its own folder under
 // src/components and a route under src/pages.
-export const VERSION = 'v0.1.7';
+export const VERSION = 'v1.0.0';
 export const RELEASES = '/releases/';
 export const GITHUB = 'https://github.com/Ephemeral-AI-Lab/layerfs';
 
