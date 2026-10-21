@@ -134,7 +134,7 @@ public/
   integrations/pi.svg          the Pi mark, as supplied
   favicon.svg
   github-preview.png           the GitHub social preview (1280 × 640): mark, slogan, hero agent scenes
-  video/layerfs-v0.1.7.mp4     the v0.1.7 release video (1080p30, under the 25 MiB asset limit), and its poster
+  video/layerfs-v1.0.0-release.mp4  the v1.0 release video (1080p30, under the 25 MiB asset limit), and its poster
   robots.txt                   lets search engines and AI assistants crawl and cite; points at the sitemap
 worker/
   index.js                     answers byte-range requests for the videos, which the assets layer cannot
