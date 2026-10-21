@@ -1,0 +1,18 @@
+---
+// The page Cloudflare serves for a missing path (not_found_handling: "404-page").
+import Base from '../layouts/Base.astro';
+import Header from '../components/Header.astro';
+---
+<Base title="Not found · LayerFS" description="This page does not exist." noindex>
+  <Header />
+  <section aria-labelledby="nf-title" class="mx-auto flex min-h-[60vh] max-w-[1440px] flex-col justify-center gap-3 px-4 py-16 sm:px-8">
+    <p class="m-0 font-mono text-[13px] tracking-[0.12em] text-blue uppercase">404</p>
+    <h1 id="nf-title" class="m-0 text-[clamp(32px,4vw,52px)] leading-tight font-semibold tracking-tight">This page does not exist.</h1>
+    <p class="m-0 max-w-[60ch] text-[17px] text-muted">It may have moved. Start from one of these:</p>
+    <p class="m-0 flex flex-wrap gap-3 font-mono text-[14px]">
+      <a href="/" class="rounded-ui border border-line bg-white px-4 py-2 text-ink no-underline hover:border-blue hover:text-blue">Home</a>
+      <a href="/docs/" class="rounded-ui border border-line bg-white px-4 py-2 text-ink no-underline hover:border-blue hover:text-blue">Docs</a>
+      <a href="/benchmarks/" class="rounded-ui border border-line bg-white px-4 py-2 text-ink no-underline hover:border-blue hover:text-blue">Benchmarks</a>
+    </p>
+  </section>
+</Base>

@@ -134,9 +134,16 @@ public/
   favicon.svg
   github-preview.png           the GitHub social preview (1280 × 640): mark, slogan, hero agent scenes
   video/layerfs-v0.1.7.mp4     the v0.1.7 release video (1080p30, under the 25 MiB asset limit), and its poster
+  robots.txt                   lets search engines and AI assistants crawl and cite; points at the sitemap
 worker/
   index.js                     answers byte-range requests for the videos, which the assets layer cannot
+scripts/
+  seo.mjs                      runs after astro build: sitemap.xml, llms.txt and llms-full.txt from dist/
 ```
+
+Search and AI answers: every page carries a canonical link to layerfs.ai, social preview tags
+(github-preview.png) and its own title and description; the home page adds schema.org data for
+the project, its maker and the release video. `src/pages/404.astro` is the not-found page.
 
 The GitHub social preview is `src/pages/github-preview.astro`, a fixed 1280 × 640 page not
 linked from the site. To re-render it, build, serve `dist/` (for example

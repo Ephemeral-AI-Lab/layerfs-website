@@ -1,0 +1,6 @@
+# Search engines and AI assistants may crawl and cite every page.
+User-agent: *
+Content-Signal: search=yes, ai-input=yes
+Allow: /
+
+Sitemap: https://layerfs.ai/sitemap.xml

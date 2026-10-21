@@ -5,11 +5,16 @@ import Footer from '../components/Footer.astro';
 interface Props {
   title?: string;
   description?: string;
+  noindex?: boolean;
 }
 const {
-  title = 'LayerFS: Ephemeral Workspaces, Durable Shared History',
-  description = 'LayerFS is the filesystem substrate for many agents: a complete writable Workspace per tool call over shared committed history.',
+  title = 'LayerFS: the filesystem for AI coding agents',
+  description = 'LayerFS is an open-source (MIT) filesystem for AI coding agents: every tool call gets a complete, writable Workspace over shared committed history, and commits what it changed.',
+  noindex = false,
 } = Astro.props;
+// One address per page (layerfs.ai, not www), and the social preview image for shared links.
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const image = new URL('/github-preview.png', Astro.site).href;
 ---
 <!doctype html>
 <html lang="en">
@@ -18,10 +23,27 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="LayerFS" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="LayerFS: Ephemeral Workspaces. Durable Shared History." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    <link rel="alternate" type="text/plain" title="LayerFS for language models" href="/llms.txt" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
+    <slot name="head" />
   </head>
   <body>
     <main>

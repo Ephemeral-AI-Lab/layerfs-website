@@ -3,8 +3,45 @@ import Base from '../layouts/Base.astro';
 import Page1 from '../components/main/Page1.astro';
 import Page2 from '../components/main/Page2.astro';
 import Page3 from '../components/main/Page3.astro';
+import { GITHUB, VERSION } from '../components/nav';
+
+// Structured data for search engines and AI answers: the project, who makes it, and the
+// release video. Keep the facts in step with the docs (license, platform, version).
+const site = 'https://layerfs.ai';
+const description = 'LayerFS is an open-source (MIT) filesystem for AI coding agents. Every tool call can mount a complete, writable Workspace over shared committed history, do its work and commit what it changed; agents on different computers share one Store, forks copy no files, and stored content is deduplicated and compressed.';
+const jsonld = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'Organization', '@id': site + '/#org', name: 'Ephemeral AI Lab', url: 'https://github.com/Ephemeral-AI-Lab' },
+    { '@type': 'WebSite', '@id': site + '/#site', name: 'LayerFS', url: site + '/', publisher: { '@id': site + '/#org' } },
+    {
+      '@type': 'SoftwareSourceCode',
+      '@id': site + '/#software',
+      name: 'LayerFS',
+      description,
+      url: site + '/',
+      codeRepository: GITHUB,
+      license: 'https://opensource.org/licenses/MIT',
+      version: VERSION.replace(/^v/, ''),
+      programmingLanguage: ['Rust', 'TypeScript'],
+      runtimePlatform: 'Linux',
+      author: { '@id': site + '/#org' },
+    },
+    {
+      '@type': 'VideoObject',
+      name: 'LayerFS ' + VERSION + ' release video',
+      description: 'The six core ideas behind LayerFS in 82 seconds: ephemeral computing, decentralized agents, multiagent coordination, a recursive filesystem, storage optimization and instant bootstrap.',
+      thumbnailUrl: site + '/video/layerfs-v0.1.7-poster.jpg',
+      contentUrl: site + '/video/layerfs-v0.1.7.mp4',
+      uploadDate: '2026-10-21',
+      duration: 'PT1M22S',
+      publisher: { '@id': site + '/#org' },
+    },
+  ],
+};
 ---
 <Base>
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(jsonld)} />
   <Page1 />
   <Page3 />
   <Page2 />

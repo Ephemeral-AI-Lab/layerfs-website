@@ -1,0 +1,119 @@
+// After `astro build`: writes dist/sitemap.xml, dist/llms.txt and dist/llms-full.txt from the
+// built pages, so all three list exactly what the site serves and use each page's own <title>
+// and description. llms.txt (https://llmstxt.org) is a short index for language models;
+// llms-full.txt is the docs, architecture, benchmarks and releases as plain text.
+// Usage: node scripts/seo.mjs (npm run build runs it).
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+
+const SITE = 'https://layerfs.ai';
+const DIST = new URL('../dist/', import.meta.url).pathname;
+// Not pages for readers: the social preview's render source and the 404 page.
+const SKIP = new Set(['/github-preview/', '/404/']);
+
+const decode = (s) =>
+  s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+
+function pages() {
+  const out = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (name === 'index.html') {
+        const path = '/' + relative(DIST, dir).split(sep).filter(Boolean).map((x) => x + '/').join('');
+        if (SKIP.has(path)) continue;
+        const html = readFileSync(p, 'utf8');
+        if (/<meta name="robots" content="noindex"/.test(html)) continue;
+        const title = decode((html.match(/<title>([^<]*)<\/title>/) || [])[1] || path).replace(/ · LayerFS( docs)?$/, '');
+        const description = decode((html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '');
+        out.push({ path, url: SITE + path, title, description, html });
+      }
+    }
+  };
+  walk(DIST);
+  return out.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+// A page's readable text as Markdown-ish plain text: the docs article if there is one, else
+// <main>; headings, list items, code blocks and table cells keep their shape.
+function text(html) {
+  const doc = html.match(/<article class="doc[^"]*">([\s\S]*)<\/article>/);
+  let s = doc ? doc[1] : (html.match(/<main>([\s\S]*)<\/main>/) || [, ''])[1];
+  s = s
+    .replace(/<(script|style|svg|header|nav|button|template)\b[\s\S]*?<\/\1>/g, '')
+    .replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/g, (_, c) => '\n```\n' + decode(c.replace(/<[^>]+>/g, '')).replace(/\n+$/, '') + '\n```\n')
+    .replace(/<h([1-4])\b[^>]*>([\s\S]*?)<\/h\1>/g, (_, n, c) => '\n\n' + '#'.repeat(Number(n)) + ' ' + c.replace(/<[^>]+>/g, ' ') + '\n')
+    .replace(/<li\b[^>]*>/g, '\n- ')
+    .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/g, (_, c) => '`' + c.replace(/<[^>]+>/g, '') + '`')
+    .replace(/<\/(td|th)>/g, ' | ')
+    .replace(/<(br|\/p|\/div|\/tr|\/dt|\/dd|\/figcaption|\/section|\/article)\b[^>]*>/g, '\n')
+    .replace(/<[^>]+>/g, ' ');
+  // tidy: one space between words, no blank runs; code blocks keep their own lines
+  const lines = [];
+  let inCode = false;
+  for (const raw of decode(s).split('\n')) {
+    if (raw.trim() === '```') inCode = !inCode;
+    const line = inCode ? raw.replace(/\s+$/, '') : raw.replace(/[ \t]+/g, ' ').trim();
+    if (!line && (!lines.length || !lines[lines.length - 1])) continue;
+    lines.push(line);
+  }
+  return lines.join('\n').replace(/\n- \n/g, '\n').trim();
+}
+
+const all = pages();
+const by = (prefix) => all.filter((p) => p.path.startsWith(prefix));
+
+writeFileSync(
+  join(DIST, 'sitemap.xml'),
+  '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    all.map((p) => `  <url><loc>${p.url}</loc></url>`).join('\n') +
+    '\n</urlset>\n',
+);
+
+const DOCS_ORDER = ['/docs/', '/docs/core-ideas/', '/docs/concepts/', '/docs/sdk/', '/docs/platform/', '/docs/help/', '/docs/integrations/', '/docs/integrations/dsh/'];
+const docs = DOCS_ORDER.map((d) => all.find((p) => p.path === d)).filter(Boolean);
+const link = (p) => `- [${p.title}](${p.url})${p.description ? ': ' + p.description : ''}`;
+const home = all.find((p) => p.path === '/');
+
+writeFileSync(
+  join(DIST, 'llms.txt'),
+  `# LayerFS
+
+> ${home.description}
+
+LayerFS is a developer preview (${(home.html.match(/v\d+\.\d+\.\d+/) || ['v0'])[0]}), MIT-licensed, source at https://github.com/Ephemeral-AI-Lab/layerfs.
+Everything that opens a project's Store must share one Linux kernel, with the Store on a local
+ext4, xfs or btrfs filesystem; setup needs a Linux host, Docker Engine and Node 20 or newer.
+The core ideas: ephemeral computing (compute exists only while a command runs), decentralized
+agents sharing one serverless Store, multiagent coordination on Branches with same-file
+conflicts refused, a recursive filesystem (forks copy no files), deduplicated and compressed
+storage, and instant bootstrap (dependencies come with every mount).
+
+## Docs
+
+${docs.map(link).join('\n')}
+
+## Architecture and benchmarks
+
+${[...by('/architecture/'), ...by('/benchmarks/')].map(link).join('\n')}
+
+## Optional
+
+${by('/releases/').map(link).join('\n')}
+- [Full text of the docs, architecture, benchmarks and releases](${SITE}/llms-full.txt)
+`,
+);
+
+const full = [...docs, ...by('/architecture/'), ...by('/benchmarks/'), ...by('/releases/')];
+writeFileSync(
+  join(DIST, 'llms-full.txt'),
+  `# LayerFS: full text\n\n> ${home.description}\n\n` +
+    full.map((p) => `---\n\nSource: ${p.url}\n\n${text(p.html)}\n`).join('\n'),
+);
+
+console.log(`seo: sitemap.xml ${all.length} pages · llms.txt · llms-full.txt ${full.length} pages`);
