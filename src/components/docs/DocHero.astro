@@ -2,10 +2,13 @@
 // A docs page header with the site's pixel agents beside it: eyebrow, title and lede on the
 // left, a small cluster of agents drifting on the right (from 768px; hidden narrower).
 // `agents` is [image name, height in px] for up to four agents, drawn in a staggered row.
-const { eyebrow, title, agents = [] } = Astro.props as {
+// `hideTitle` keeps the h1 for screen readers and search but does not show it (a page whose
+// logo, in the slot, already says the title).
+const { eyebrow, title, agents = [], hideTitle = false } = Astro.props as {
   eyebrow: string;
   title: string;
   agents?: [string, number][];
+  hideTitle?: boolean;
 };
 // Staggered spots in the 200 x 150 cluster box: [left, top] in px.
 const spots = [[8, 58], [70, 8], [128, 70], [64, 104]];
@@ -13,7 +16,7 @@ const spots = [[8, 58], [70, 8], [128, 70], [64, 104]];
 <div class="doc-hero md:grid md:grid-cols-[minmax(0,1fr)_200px] md:items-center md:gap-6">
   <div>
     <p class="eyebrow">{eyebrow}</p>
-    <h1>{title}</h1>
+    <h1 class={hideTitle ? 'sr-only' : undefined}>{title}</h1>
     <slot />
   </div>
   <div class="relative hidden h-[150px] md:block" aria-hidden="true">
