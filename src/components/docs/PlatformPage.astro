@@ -40,7 +40,8 @@ const build = `npm --prefix sdk/js run build:native   # on the Linux host that l
     <div class="table"><table>
       <thead><tr><th>You need</th><th>Details</th></tr></thead>
       <tbody>
-        <tr><td>Linux</td><td>For Store calls (<code>fs</code>, <code>branch</code>, <code>project</code>). On a Mac, run your agent's process in a Linux container that mounts the Store's volume.</td></tr>
+        <tr><td>Linux</td><td>For Store calls (<code>fs</code>, <code>branch</code>, <code>project</code>). On a Mac, run your agent's process in a Linux container that mounts the Store's volume, or use LayerFS × DSH, which does that for you.</td></tr>
+        <tr><td>macOS, through DSH</td><td><a href="/docs/integrations/dsh/">LayerFS × DSH</a> runs on a Mac with Docker Desktop: its Host keeps one long-lived Linux container, <code>layerfs-store</code>, and every Store call runs there, so the rule above still holds.</td></tr>
         <tr><td>Local filesystem</td><td>ext4, xfs or btrfs for the Store. NFS, virtiofs and bind mounts from macOS are refused.</td></tr>
         <tr><td>Docker Engine</td><td>Sandboxes are containers. <code>LAYERFS_DOCKER</code> names the socket, <code>/var/run/docker.sock</code> by default.</td></tr>
         <tr><td>Node 20+</td><td>The SDK is <code>@layerfs/sdk</code> 1.0.0, a private package linked from the LayerFS checkout, not npm.</td></tr>
