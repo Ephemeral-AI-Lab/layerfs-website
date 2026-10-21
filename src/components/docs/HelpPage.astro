@@ -45,6 +45,14 @@ const faq: [string, string, string][] = [
   ['axolotl', 'Does Windows work?', 'Not for Store calls; they need Linux. Run your agent in a Linux container or VM that holds the Store on a local filesystem.'],
 ];
 
+// The FAQ again as schema.org FAQPage data for search engines and AI answers: answers as text.
+const plain = (h: string) => h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faq.map(([, q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: plain(a) } })),
+};
+
 // [term, definition (HTML)]
 const glossary: [string, string][] = [
   ['Branch', 'A named line of Commits where agents work. Forking one copies no files.'],
@@ -68,6 +76,7 @@ const glossary: [string, string][] = [
 ];
 ---
 <DocsLayout current="/docs/help/" toc={toc}>
+  <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
   <DocHero eyebrow="Help" title="Help" agents={[['ghost', 48], ['bat', 30], ['cloud', 40], ['jelly', 46]]}>
     <p class="lede">Fixes for the refusals you'll meet, answers to common questions, and the words LayerFS uses.</p>
   </DocHero>

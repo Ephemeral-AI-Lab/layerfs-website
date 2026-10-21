@@ -30,6 +30,7 @@ src/
     docs/sdk.astro             /docs/sdk/
     docs/platform.astro        /docs/platform/
     docs/help.astro            /docs/help/
+    docs/compare.astro         /docs/compare/ (LayerFS against git worktrees, copies, overlayfs, snapshots)
     docs/integrations/         /docs/integrations/ and /docs/integrations/dsh/
     architecture/index.astro   /architecture/
     benchmarks/index.astro     /benchmarks/

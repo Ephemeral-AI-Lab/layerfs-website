@@ -76,7 +76,7 @@ writeFileSync(
     '\n</urlset>\n',
 );
 
-const DOCS_ORDER = ['/docs/', '/docs/core-ideas/', '/docs/concepts/', '/docs/sdk/', '/docs/platform/', '/docs/help/', '/docs/integrations/', '/docs/integrations/dsh/'];
+const DOCS_ORDER = ['/docs/', '/docs/core-ideas/', '/docs/concepts/', '/docs/sdk/', '/docs/platform/', '/docs/help/', '/docs/compare/', '/docs/integrations/', '/docs/integrations/dsh/'];
 const docs = DOCS_ORDER.map((d) => all.find((p) => p.path === d)).filter(Boolean);
 const link = (p) => `- [${p.title}](${p.url})${p.description ? ': ' + p.description : ''}`;
 const home = all.find((p) => p.path === '/');
@@ -92,10 +92,11 @@ writeFileSync(
 LayerFS is a developer preview (${(home.html.match(/v\d+\.\d+\.\d+/) || ['v0'])[0]}), MIT-licensed, source at https://github.com/Ephemeral-AI-Lab/layerfs.
 Everything that opens a project's Store must share one Linux kernel, with the Store on a local
 ext4, xfs or btrfs filesystem; setup needs a Linux host, Docker Engine and Node 20 or newer.
-The core ideas: ephemeral computing (compute exists only while a command runs), decentralized
-agents sharing one serverless Store, multiagent coordination on Branches with same-file
-conflicts refused, a recursive filesystem (forks copy no files), deduplicated and compressed
-storage, and instant bootstrap (dependencies come with every mount).
+The core ideas: ephemeral computing (compute exists only while a command runs), agents in many
+Sandboxes sharing one serverless Store (one SQLite file, no database server), multiagent
+coordination on Branches with same-file conflicts refused, a recursive filesystem (forks copy
+no files), deduplicated and compressed storage, and instant bootstrap (dependencies come with
+every mount).
 
 ## Docs
 

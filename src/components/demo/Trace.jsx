@@ -604,8 +604,8 @@ function Trace({ t, active, hov, setHov, onPick, onOpen, head, hide }) {
   };
 
   return (
-    <section aria-label="History" class={`flex min-w-0 flex-[1_1_440px] flex-col rounded-card overflow-hidden border border-line bg-white shadow-[0_1px_0_#E2DED6,0_12px_32px_rgba(30,37,51,0.06)] lg:h-full lg:flex-[0_1_40%] ${hide ? 'max-lg:hidden' : ''}`}>
-      <div class="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-tab px-3.5 py-2 font-mono text-xs text-faint">
+    <section aria-label="History" class={`flex min-w-0 flex-[1_1_440px] flex-col rounded-card border border-line bg-white shadow-[0_1px_0_#E2DED6,0_12px_32px_rgba(30,37,51,0.06)] lg:h-full lg:flex-[0_1_40%] ${hide ? 'max-lg:hidden' : ''}`}>
+      <div class="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-t-[7px] border-b border-line bg-tab px-3.5 py-2 font-mono text-xs text-faint">
         <span class="font-medium tracking-[0.06em] text-ink">HISTORY</span>
         <span style={{ color: GREEN_DARK }}>main @ {head.main}</span>
         <span>{commits.toLocaleString('en-US')} commits · {live_} live</span>

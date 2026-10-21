@@ -84,9 +84,9 @@ function Term({ head, lines, lit, onHover, stamp, minH = 'min-h-[176px]', grow =
     <div
       onMouseEnter={onHover}
       onMouseLeave={() => onHover && onHover(null)}
-      class={`flex ${minH} ${grow ? 'flex-1' : ''} min-w-0 flex-col rounded-card overflow-hidden border bg-term transition-shadow lg:min-h-0 ${lit ? 'border-blue shadow-[0_0_0_2px_#2F5BB5]' : 'border-line'}`}
+      class={`flex ${minH} ${grow ? 'flex-1' : ''} min-w-0 flex-col rounded-card border bg-term transition-shadow lg:min-h-0 ${lit ? 'border-blue shadow-[0_0_0_2px_#2F5BB5]' : 'border-line'}`}
     >
-      <div class="flex items-center gap-2 overflow-hidden border-b border-line bg-term-head px-2.5 py-1.5 font-mono text-xs whitespace-nowrap">{head}</div>
+      <div class="flex items-center gap-2 overflow-hidden rounded-t-[7px] border-b border-line bg-term-head px-2.5 py-1.5 font-mono text-xs whitespace-nowrap">{head}</div>
       <div class="relative flex min-h-0 flex-1 flex-col">
         <Watermark lines={stamp} />
         <Lines lines={lines} />
@@ -117,8 +117,8 @@ function StorePanel({ s, commits }) {
     </div>
   );
   return (
-    <div class="flex flex-none flex-col rounded-card overflow-hidden border border-line bg-term">
-      <div class="flex items-center gap-2 border-b border-line bg-term-head px-2.5 py-1.5 font-mono text-xs">
+    <div class="flex flex-none flex-col rounded-card border border-line bg-term">
+      <div class="flex items-center gap-2 rounded-t-[7px] border-b border-line bg-term-head px-2.5 py-1.5 font-mono text-xs">
         <FsIcon />
         <span class="font-medium">store.stats</span>
         <span class="-mr-2 ml-auto" />
@@ -149,8 +149,8 @@ function AgentBoard({ v }) {
   const cards = v.board.filter((r) => r.id !== 'pool');
   const pool = v.board.find((r) => r.id === 'pool');
   return (
-    <div class="flex min-h-[320px] flex-1 flex-col rounded-card overflow-hidden border border-line bg-white lg:min-h-0">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-term-head px-2.5 py-1.5 font-mono text-xs text-faint">
+    <div class="flex min-h-[320px] flex-1 flex-col rounded-card border border-line bg-white lg:min-h-0">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-t-[7px] border-b border-line bg-term-head px-2.5 py-1.5 font-mono text-xs text-faint">
         <span class="font-medium text-ink">sandboxes</span>
         <span>{v.counts.sb}</span>
         <span class="-mr-2 ml-auto" />
@@ -158,11 +158,11 @@ function AgentBoard({ v }) {
         <span>{v.counts.idle} idle</span>
       </div>
       {/* the Sandboxes sit on a sand floor; white cards keep the text off the texture */}
-      <div class="sand-floor grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(170px,1fr))] content-start gap-2 overflow-y-auto p-2">
+      <div class="sand-floor grid min-h-0 flex-1 last:rounded-b-[7px] auto-rows-min grid-cols-[repeat(auto-fill,minmax(170px,1fr))] content-start gap-2 overflow-y-auto p-2">
         {cards.length === 0 && <div class="col-span-full py-6 text-center font-mono text-xs text-[#8C6A3A]">no Branch yet · the orchestrator forks one from main</div>}
         {cards.map((r) => (
-          <div key={r.id} class="card-drop flex min-w-0 flex-col rounded-ui overflow-hidden border bg-white transition-opacity" style={{ borderColor: r.color, opacity: r.dim ? 0.55 : 1 }}>
-            <div class="flex items-center gap-2 px-2 py-1 font-mono text-[12.5px]" style={{ background: r.color + '1A' }}>
+          <div key={r.id} class="card-drop flex min-w-0 flex-col rounded-ui border bg-white transition-opacity" style={{ borderColor: r.color, opacity: r.dim ? 0.55 : 1 }}>
+            <div class="flex items-center gap-2 rounded-t-[5px] px-2 py-1 font-mono text-[12.5px]" style={{ background: r.color + '1A' }}>
               <span class="h-2.5 w-2.5 flex-none" style={{ background: r.color }} />
               <span class="truncate font-medium" style={{ color: r.text }}>{r.name}</span>
               <span class="ml-auto flex-none text-[11px] text-faint">{r.note}</span>
@@ -185,7 +185,7 @@ function AgentBoard({ v }) {
         ))}
       </div>
       {pool && (
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[#E4D6B8] bg-[#EFE3C8] px-2.5 py-1.5 font-mono text-[11px] text-[#8C6A3A]">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-b-[7px] border-t border-[#E4D6B8] bg-[#EFE3C8] px-2.5 py-1.5 font-mono text-[11px] text-[#8C6A3A]">
           <span>unassigned</span>
           {pool.chips.map((c) => <img key={c.key} src={c.avatar} alt={c.name} title={c.name} class="h-[18px] w-[22px] object-contain opacity-70" />)}
         </div>
@@ -330,8 +330,8 @@ export default function OrchestrationDemo() {
         ))}
       </div>
       <Trace t={v.trace} active={v.active} hov={hov} setHov={setHov} onPick={pick} onOpen={() => setPane('terminals')} head={{ main: v.mainHead, commits: v.commits }} hide={pane !== 'history'} />
-      <section aria-label="Terminals" class={`flex min-w-0 flex-[999_1_560px] flex-col rounded-card overflow-hidden border border-line bg-white lg:h-full lg:flex-1 ${pane !== 'terminals' ? 'max-lg:hidden' : ''} ${SHADOW}`}>
-        <div class="flex min-h-12 items-end border-b border-line bg-tab">
+      <section aria-label="Terminals" class={`flex min-w-0 flex-[999_1_560px] flex-col rounded-card border border-line bg-white lg:h-full lg:flex-1 ${pane !== 'terminals' ? 'max-lg:hidden' : ''} ${SHADOW}`}>
+        <div class="flex min-h-12 items-end rounded-t-[7px] border-b border-line bg-tab">
         <div role="tablist" aria-label="Branches" class="flex min-w-0 flex-1 flex-wrap items-end gap-1 px-2 pt-2">
           {v.tabs.map((t, k) => {
             const on = t.id === v.active;

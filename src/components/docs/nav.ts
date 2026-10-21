@@ -72,11 +72,15 @@ export const sections: DocSection[] = [
     section: 'Help',
     blurb: 'Fixes, answers and definitions.',
     href: '/docs/help/',
-    items: parts('/docs/help/', [
-      ['Troubleshooting', 'troubleshooting'],
-      ['FAQ', 'faq'],
-      ['Glossary', 'glossary'],
-    ]),
+    items: [
+      ...parts('/docs/help/', [
+        ['Troubleshooting', 'troubleshooting'],
+        ['FAQ', 'faq'],
+        ['Glossary', 'glossary'],
+      ]),
+      // a page of its own, outside the six sections' reading order
+      { title: 'How LayerFS compares', href: '/docs/compare/' },
+    ],
   },
 ];
 
