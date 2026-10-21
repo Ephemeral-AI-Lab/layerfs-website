@@ -1,7 +1,8 @@
 // After `astro build`: writes dist/sitemap.xml, dist/llms.txt and dist/llms-full.txt from the
 // built pages, so all three list exactly what the site serves and use each page's own <title>
 // and description. llms.txt (https://llmstxt.org) is a short index for language models;
-// llms-full.txt is the docs, architecture, benchmarks and releases as plain text.
+// llms-full.txt is the docs, architecture, benchmarks and releases as plain text. Pages marked
+// noindex (placeholders) are left out of all three.
 // Usage: node scripts/seo.mjs (npm run build runs it).
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -80,6 +81,8 @@ const docs = DOCS_ORDER.map((d) => all.find((p) => p.path === d)).filter(Boolean
 const link = (p) => `- [${p.title}](${p.url})${p.description ? ': ' + p.description : ''}`;
 const home = all.find((p) => p.path === '/');
 
+const full = [...docs, ...by('/architecture/'), ...by('/benchmarks/'), ...by('/releases/')];
+const what = by('/releases/').length ? 'the docs, architecture, benchmarks and releases' : 'the docs, architecture and benchmarks';
 writeFileSync(
   join(DIST, 'llms.txt'),
   `# LayerFS
@@ -104,12 +107,10 @@ ${[...by('/architecture/'), ...by('/benchmarks/')].map(link).join('\n')}
 
 ## Optional
 
-${by('/releases/').map(link).join('\n')}
-- [Full text of the docs, architecture, benchmarks and releases](${SITE}/llms-full.txt)
+${[...by('/releases/').map(link), `- [Full text of ${what}](${SITE}/llms-full.txt)`].join('\n')}
 `,
 );
 
-const full = [...docs, ...by('/architecture/'), ...by('/benchmarks/'), ...by('/releases/')];
 writeFileSync(
   join(DIST, 'llms-full.txt'),
   `# LayerFS: full text\n\n> ${home.description}\n\n` +
