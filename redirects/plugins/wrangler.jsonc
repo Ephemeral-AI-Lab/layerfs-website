@@ -1,0 +1,11 @@
+// plugins.layerfs.ai, a Worker of its own that only redirects to layerfs.ai/plugins/
+// (index.js). Deploy from the repository root with
+//   npx wrangler@4 deploy -c redirects/plugins/wrangler.jsonc
+// plugins.layerfs.ai is a Custom Domain: Cloudflare creates its DNS record and certificate in
+// the layerfs.ai zone on deploy. The site itself (../../wrangler.jsonc) is not touched.
+{
+  "name": "layerfs-plugins-redirect",
+  "compatibility_date": "2026-10-01",
+  "main": "./index.js",
+  "routes": [{ "pattern": "plugins.layerfs.ai", "custom_domain": true }]
+}

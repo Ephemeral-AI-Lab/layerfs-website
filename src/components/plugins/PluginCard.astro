@@ -1,0 +1,51 @@
+---
+// One plugin in the catalog: logo, name, status, who made it, the summary, its tags and
+// platforms, and its newest version with the LayerFS it was tested with along the foot.
+import PluginLogo from './PluginLogo.astro';
+import { PLATFORMS, STATUS, short } from './schema';
+import type { Plugin } from './registry';
+
+const { plugin: p } = Astro.props as { plugin: Plugin };
+const v = p.versions[0];
+---
+<a
+  href={`/plugins/${p.id}/`}
+  class="group flex w-full flex-col rounded-card border border-line bg-white text-ink no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue"
+>
+  <div class="flex flex-col gap-3 p-5">
+    <div class="flex items-start gap-3">
+      <PluginLogo src={p.logo} name={p.name} />
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span class="text-[17px] leading-tight font-semibold tracking-tight">{p.name}</span>
+          <span class={`rounded-tag px-1.5 py-px font-mono text-[11px] ${STATUS[p.status].tone}`}>{STATUS[p.status].label}</span>
+          {p.draft && <span class="rounded-tag border border-dashed border-[#D9A441] px-1.5 font-mono text-[11px] text-[#7A5410]">draft</span>}
+        </div>
+        <div class="mt-1 flex flex-wrap items-center gap-x-1.5 font-mono text-[12px] text-faint">
+          <span>{p.authors.map((a) => a.name).join(', ')}</span>
+          {p.official && (
+            <span class="inline-flex items-center gap-1 text-blue">
+              <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8l1.5 1.1 1.9-.1.6 1.8 1.5 1.1-.6 1.8.6 1.8-1.5 1.1-.6 1.8-1.9-.1L6 11.2l-1.5-1.1-1.9.1-.6-1.8L.5 7.3l.6-1.8-.6-1.8L2 2.6l.6-1.8 1.9.1z" fill="currentColor" /><path d="M3.8 6.1l1.5 1.5 3-3" fill="none" stroke="#fff" stroke-width="1.3" /></svg>
+              official
+            </span>
+          )}
+          {p.host && <span>· for {p.host.name}</span>}
+        </div>
+      </div>
+    </div>
+    <p class="m-0 text-[15px] leading-relaxed text-muted">{p.summary}</p>
+    <div class="flex flex-wrap gap-1.5">
+      {p.tags.map((t) => <span class="rounded-tag bg-blue-pale px-1.5 py-0.5 font-mono text-[11.5px] text-blue">#{t}</span>)}
+    </div>
+    <div class="font-mono text-[12px] text-faint">{p.platforms.map((x) => PLATFORMS[x]).join(' · ')}</div>
+  </div>
+  <div class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-2 bg-term px-5 py-2.5 font-mono text-[12px] text-faint">
+    <span title="The newest version">
+      <span class="text-ink-2">v{v.version}</span>{p.versions.length > 1 && <span class="text-ghost"> +{p.versions.length - 1} older</span>}
+    </span>
+    <span title="The LayerFS release and commit the newest version was tested with">
+      layerfs {v.layerfs.version} <span class="text-ghost">@</span> <span class="text-ink-2">{short(v.layerfs.commit)}</span>
+    </span>
+    <span class="ml-auto text-blue group-hover:underline">Open →</span>
+  </div>
+</a>

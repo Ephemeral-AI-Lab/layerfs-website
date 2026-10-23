@@ -1,0 +1,13 @@
+---
+import Base from '../../layouts/Base.astro';
+import PluginPage from '../../components/plugins/PluginPage.astro';
+import { plugins, type Plugin } from '../../components/plugins/registry';
+
+export function getStaticPaths() {
+  return plugins.map((plugin) => ({ params: { id: plugin.id }, props: { plugin } }));
+}
+const { plugin } = Astro.props as { plugin: Plugin };
+---
+<Base title={`${plugin.name} · LayerFS plugins`} description={plugin.summary}>
+  <PluginPage plugin={plugin} />
+</Base>

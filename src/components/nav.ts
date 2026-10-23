@@ -9,6 +9,7 @@ export const RELEASES = `${GITHUB}/releases/tag/${VERSION}`;
 // `short` is the label between 768px and 1024px, where the full one doesn't fit.
 export const pages: { label: string; short?: string; href: string }[] = [
   { label: 'Docs', href: '/docs/' },
+  { label: 'Plugins', href: '/plugins/' },
   { label: 'Architecture', short: 'Arch', href: '/architecture/' },
   { label: 'Benchmarks', short: 'Bench', href: '/benchmarks/' },
   { label: 'Blog', href: '/blog/' },

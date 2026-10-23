@@ -18,6 +18,14 @@ ranges (seeking, and Safari). To publish the current tree (sign in once with `np
 npm run build && npx wrangler@4 deploy
 ```
 
+https://plugins.layerfs.ai is a Worker of its own that redirects every request to the same page
+under https://layerfs.ai/plugins/ (`redirects/plugins/`). It changes only when that folder does;
+publish it with:
+
+```
+npx wrangler@4 deploy -c redirects/plugins/wrangler.jsonc
+```
+
 ## Layout
 
 ```
