@@ -9,7 +9,7 @@ import { C } from './palette';
 const W = 160;
 const X = (k: number) => 16 + k * (W + 16);
 const steps = [
-  { n: '1', name: 'commit', lines: ['sandbox.commit(id, ws)', 'cart moved to C2 and', 'changed cart.js too'] },
+  { n: '1', name: 'commit', lines: ['workspace.commit(ws)', 'cart moved to C2 and', 'changed cart.js too'] },
   { n: '2', name: 'Conflict', lines: [] },
   { n: '3', name: 'fix', lines: ['edit the file with', 'ordinary commands,', 'then check:', "grep -rn '^<<<<<<<'"] },
   { n: '4', name: 'commit again', lines: ['merges onto C2', 'as one Commit'] },

@@ -108,7 +108,7 @@ function Chip({ c }) {
   );
 }
 
-// Store totals as the operator's store.stats reports them, for the whole project.
+// Store totals as backend.store.project.get_storage reports them, for the whole project.
 function StorePanel({ s, commits }) {
   const tile = (value, label, tone) => (
     <div class="flex min-w-0 flex-col rounded-ui border border-line-2 bg-white px-2 py-1">
@@ -120,7 +120,7 @@ function StorePanel({ s, commits }) {
     <div class="flex flex-none flex-col rounded-card border border-line bg-term">
       <div class="flex items-center gap-2 rounded-t-[7px] border-b border-line bg-term-head px-2.5 py-1.5 font-mono text-xs">
         <FsIcon />
-        <span class="font-medium">store.stats</span>
+        <span class="font-medium">get_storage</span>
         <span class="-mr-2 ml-auto" />
         <Tag tone="coral">main · read-only</Tag>
       </div>

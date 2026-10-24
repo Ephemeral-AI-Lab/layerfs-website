@@ -1,7 +1,7 @@
 ---
 // Docs Platform and limits: where LayerFS runs, how durable its Store is, how concurrent
-// work behaves, the size limits, and what history does not hold. Sources: sdk/js
-// (README, package.json, src) and core/docs/architecture/83 and 84 on main 00226a2290,
+// work behaves, the size limits, and what history does not hold. Sources: api/ (README,
+// how-to-use, agent/sdk/src) on the #428 branch at fb83195e9e, core/docs/architecture/83 and 84,
 // plus the owner rules in AGENTS.md (Disposable profile only, no retries).
 import { Code } from 'astro:components';
 import DocsLayout from './DocsLayout.astro';
@@ -17,7 +17,8 @@ const toc = [
   { id: 'not-saved', text: "What isn't saved" },
 ];
 
-const build = `npm --prefix sdk/js run build:native   # on the Linux host that loads it`;
+const build = `npm --prefix api install                 # in the LayerFS checkout: links the packages
+npm --prefix api run build:native        # the native addon, on the host that loads it`;
 ---
 <DocsLayout current="/docs/platform/" toc={toc}>
   <DocHero eyebrow="Platform and limits" title="Platform and limits" agents={[['cactus', 50], ['penguin', 46], ['snail', 34], ['crab', 36]]}>
@@ -40,11 +41,11 @@ const build = `npm --prefix sdk/js run build:native   # on the Linux host that l
     <div class="table"><table>
       <thead><tr><th>You need</th><th>Details</th></tr></thead>
       <tbody>
-        <tr><td>Linux</td><td>For Store calls (<code>fs</code>, <code>branch</code>, <code>project</code>). On a Mac, run your agent's process in a Linux container that mounts the Store's volume, or use LayerFS × DSH, which does that for you.</td></tr>
-        <tr><td>macOS, through DSH</td><td><a href="/docs/integrations/dsh/">LayerFS × DSH</a> runs on a Mac with Docker Desktop: its Host keeps one long-lived Linux container, <code>layerfs-store</code>, and every Store call runs there, so the rule above still holds.</td></tr>
+        <tr><td>Linux</td><td>Store calls (<code>fs</code>, <code>branch</code>, <code>project</code>) run in your own process.</td></tr>
+        <tr><td>macOS or Windows, through the worker</td><td><a href="/docs/sdk/integration/#runtime-platforms"><code>@layerfs/runtime</code></a> keeps one long-lived Linux worker per LayerFS home (a <code>layerfs-worker</code> container on macOS, a Node process in a WSL2 distribution on Windows). A process whose <code>LAYERFS_WORKER_ENDPOINT</code> names it sends its Store calls there, so the rule above still holds. The route is open to any integration; <a href="/docs/integrations/dsh/">LayerFS × DSH</a> sets it up for you.</td></tr>
         <tr><td>Local filesystem</td><td>ext4, xfs or btrfs for the Store. NFS, virtiofs and bind mounts from macOS are refused.</td></tr>
         <tr><td>Docker Engine</td><td>Sandboxes are containers. <code>LAYERFS_DOCKER</code> names the socket, <code>/var/run/docker.sock</code> by default.</td></tr>
-        <tr><td>Node 20+</td><td>The SDK is <code>@layerfs/sdk</code> 1.0.0, a private package linked from the LayerFS checkout, not npm.</td></tr>
+        <tr><td>Node 20+</td><td>The SDK is three packages, <code>@layerfs/agent</code>, <code>@layerfs/runtime</code> and <code>@layerfs/backend</code>, linked from the LayerFS checkout's <code>api/</code> folder, not npm. See <a href="/docs/sdk/">SDK reference</a>.</td></tr>
         <tr><td>A native addon</td><td>Built for the host that loads it, with the pinned Rust toolchain.</td></tr>
       </tbody>
     </table></div>
@@ -80,8 +81,8 @@ const build = `npm --prefix sdk/js run build:native   # on the Linux host that l
       <li><b>Reads never wait.</b> They read a committed snapshot beside the writer.</li>
       <li><b>Writes take turns.</b> Heavy work (building and encoding the new tree) runs side by side; only the short step that checks the head, merges and publishes is one at a time. A write waits its turn instead of failing.</li>
       <li><b>Same Branch, many writers.</b> Each write merges with the head it meets: different paths both land, the same path is refused with <code>Conflict</code>. See <a href="/docs/concepts/#merge">Merge and conflicts</a>.</li>
-      <li><b>Create Sandboxes one at a time.</b> Creates take a lock per project; one that meets another is refused <code>Busy</code> before doing anything. After that, Sandboxes work independently.</li>
-      <li><b>Keep each agent sequential.</b> Give every agent its own Sandbox and let it run its calls one after another. One process can make up to six calls to one Sandbox at once.</li>
+      <li><b>Sandbox starts take turns.</b> <code>sandbox.create</code> and <code>sandbox.close</code> take the project's lock; a mount takes only its own Sandbox's lock; exec, status, Commit and unmount take neither. A lock another process holds is waited for up to 60 seconds, then refused <code>Busy</code>.</li>
+      <li><b>Keep each Workspace sequential.</b> Parallel agents each mount their own Workspaces, in a Sandbox the mount names, each holding up to 16; keep each agent's calls on its Workspace one after another. One process can make up to six calls to one Sandbox at once.</li>
       <li><b>Nothing is retried.</b> Every call is attempted once and answers its exact outcome. On <code>Unknown</code> or <code>Failed</code>, look before you act again.</li>
     </ul>
   </section>
@@ -92,13 +93,15 @@ const build = `npm --prefix sdk/js run build:native   # on the Linux host that l
     <div class="table"><table>
       <thead><tr><th>What</th><th>Limit</th></tr></thead>
       <tbody>
-        <tr><td>Project and Sandbox names</td><td>1 to 63 of <code>a-z 0-9 _ - .</code>, starting and ending with a letter or digit</td></tr>
+        <tr><td>Project names</td><td>1 to 63 of <code>a-z 0-9 _ - .</code>, starting and ending with a letter or digit</td></tr>
+        <tr><td>Workspaces per Sandbox</td><td>16; another mount there is refused <code>Capacity</code>, so <code>sandbox.create</code> another. A mount never starts a Sandbox</td></tr>
+        <tr><td><code>LayerFS.init</code> time</td><td>300 s by default; pass a longer <code>timeout</code> for a large tree. There is no unlimited option</td></tr>
         <tr><td>Commit and run messages</td><td>4096 bytes of UTF-8</td></tr>
-        <tr><td>One request</td><td>65,519 bytes for paths, edit texts and messages; file bodies are streamed and uncapped</td></tr>
+        <tr><td>File bodies</td><td>uncapped: a write's body travels in the call, in your process, and is written a record at a time</td></tr>
         <tr><td><code>fs.read</code> window</td><td>2000 lines and 48 KiB per call; huge lines come back as a prefix</td></tr>
         <tr><td>Pages</td><td>50 items by default, up to 1000</td></tr>
-        <tr><td><code>sandbox.exec</code> output</td><td>the first 1 MiB of stdout and of stderr; redirect more to a file</td></tr>
-        <tr><td><code>sandbox.exec</code> time</td><td>no timeout of its own: wrap long commands, <code>timeout 110 npm test</code></td></tr>
+        <tr><td><code>workspace.exec</code> output</td><td>returned whole, at any size; pass Writable sinks, or send long logs to a file in <code>/tmp</code> and read the end, to keep memory bounded</td></tr>
+        <tr><td><code>workspace.exec</code> time</td><td>no timeout of its own: wrap long commands, <code>timeout 110 npm test</code></td></tr>
         <tr><td>Store growth</td><td>history is never deleted; there is no garbage collection yet</td></tr>
         <tr><td>Restarts</td><td>if a Sandbox's container dies, its Workspaces and their uncommitted changes are gone</td></tr>
       </tbody>
@@ -113,12 +116,12 @@ const build = `npm --prefix sdk/js run build:native   # on the Linux host that l
     </p>
     <ul>
       <li><b>Processes, memory and sockets.</b> A dev server or a database running in a Sandbox isn't in any Commit. Forking a Branch gives you its files, not its processes.</li>
-      <li><b>Command output.</b> <code>sandbox.exec</code> returns stdout and stderr to you; they aren't stored. Save what matters to a file in the Workspace, or in your own logs.</li>
-      <li><b>Uncommitted Workspace changes.</b> Nothing is saved until <code>sandbox.commit</code>. Unmounting with <code>discard</code>, or losing the container, drops them.</li>
-      <li><b>Files outside the Workspace.</b> <code>/tmp</code> and read-only volumes mounted into a Sandbox are not part of the tree.</li>
-      <li><b>Runs without changes.</b> A step that changes nothing makes no Commit, and a message on <code>sandbox.exec</code> creates no history.</li>
+      <li><b>Command output.</b> <code>workspace.exec</code> returns stdout and stderr to you; they aren't stored. Save what matters to a file in the Workspace, or in your own logs.</li>
+      <li><b>Uncommitted Workspace changes.</b> Nothing is saved until <code>workspace.commit</code>. Unmounting with <code>discard</code>, or losing the container, drops them.</li>
+      <li><b>Files outside the Workspace.</b> <code>/tmp</code> (also <code>HOME</code>) and the package caches there stay in the container's own writable layer, not the tree, until the container is deleted.</li>
+      <li><b>Runs without changes.</b> A step that changes nothing makes no Commit, and a message on <code>workspace.exec</code> creates no history.</li>
       <li><b>Copy times.</b> <code>fs.cp</code> gives copies new timestamps; <code>fs.mv</code> keeps them.</li>
-      <li><b>Daemon logs.</b> <code>sandbox.close</code> deletes the container and its logs; save them first if you trace.</li>
+      <li><b>Daemon logs.</b> A Sandbox's container and its logs (capped at two 10 MB files) go when it is closed, or when a stopped one is reclaimed; save them first if you trace (<code>backend.daemon.sandbox.get_log</code>).</li>
     </ul>
     <p class="note">
       A command's exit doesn't prove everything it started has finished. A Commit saves the Workspace as it stands at

@@ -5,10 +5,10 @@
 import { C } from './palette';
 
 const steps = [
-  { n: '1', name: 'mount', call: 'mount(id, "cart")', overlay: 'empty', note: ['nothing copied or', 'installed'] },
-  { n: '2', name: 'exec', call: 'exec(id, ws, "npm test")', overlay: 'changes', note: ['changes land in', 'the overlay'] },
-  { n: '3', name: 'commit', call: 'commit(id, ws)', overlay: 'saved', note: ['one Commit holds', 'every change'] },
-  { n: '4', name: 'unmount', call: 'unmount(id, ws)', overlay: 'gone', note: ['overlay deleted,', 'history stays'] },
+  { n: '1', name: 'mount', call: 'mount("1", "cart")', overlay: 'empty', note: ['nothing copied or', 'installed'] },
+  { n: '2', name: 'exec', call: 'exec(ws, "npm test")', overlay: 'changes', note: ['changes land in', 'the overlay'] },
+  { n: '3', name: 'commit', call: 'commit(ws)', overlay: 'saved', note: ['one Commit holds', 'every change'] },
+  { n: '4', name: 'unmount', call: 'unmount(ws)', overlay: 'gone', note: ['overlay deleted,', 'history stays'] },
 ];
 const W = 160; // step box width
 const X = (k: number) => 16 + k * (W + 16);

@@ -5,9 +5,9 @@
 // docs/plugins/README.md in the LayerFS repository carries the same text, wrapped for GitHub,
 // with {{layerfs.commit}} unfilled; keep the two in step.
 
-// The LayerFS commit plugins build on now. It must carry api/ (#428's packages), which main does
-// not yet: this is the head of the #428 branch. Move it to main once #428 is merged.
-export const BUILD_ON = { version: 'v1.0.0', commit: 'fb83195e9edf9c1d9fd76559b1409f5a5fedd612' };
+// The LayerFS commit plugins build on now: the v1.1.0 release, the first with api/ (#428's
+// packages). Move it with each release.
+export const BUILD_ON = { version: 'v1.1.0', commit: '9f97a7ec95b662e9cb288704afa165feff132cfa' };
 
 export const buildPrompt = `Build a LayerFS plugin with me: <what it should do>.
 

@@ -1,0 +1,179 @@
+---
+// Docs SDK reference, Integration SDK: @layerfs/runtime and @layerfs/backend, for a tool
+// that runs agents (DSH is one). The runtime's settings and calls, how each platform runs
+// it, then the backend's Store and daemon calls, and LayerFS's no-UI boundary. Sources:
+// api/how-to-use/runtime.md and backend.md, api/runtime/src and api/backend/src on the #428
+// branch at fb83195e9e, and core/docs/issues/428/layerfs-backend-runtime.md and
+// ui-frontend.md.
+import { Code } from 'astro:components';
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+import ReleaseNote from './ReleaseNote.astro';
+import { backendCalls, observeSkill, runtimeCalls, type HostCall } from './sdk-calls';
+
+const toc = [
+  { id: 'host', text: 'What a host does' },
+  { id: 'runtime', text: '@layerfs/runtime' },
+  { id: 'runtime-settings', text: 'Settings' },
+  { id: 'runtime-platforms', text: 'Platforms' },
+  { id: 'backend', text: '@layerfs/backend' },
+  { id: 'no-ui', text: 'No UI in LayerFS' },
+];
+
+// A call as written in code: `group.call(args)`; the two factories are on their class.
+const written = ([group, call, args]: HostCall) => `${group}.${call}(${args})`;
+const groupsOf = (list: HostCall[]) => [...new Set(list.map(([g]) => g))];
+
+const runtimeEx = `import { LayerFSRuntime } from "@layerfs/runtime";
+
+const runtime = await LayerFSRuntime.open({ home, image, bundle });   // a LayerFS home, not a project
+try {
+  const { missing } = await runtime.status();                          // settings still missing, if any
+  const job = await runtime.project.start_init("shop", "/src/shop", { timeout: 600_000 });
+  console.log(await runtime.project.get_init(job.id));                 // { step, scanned, totals, imported, … }
+  for await (const event of runtime.events.subscribe({ project: "shop" })) {
+    console.log(event.actor, event.method, event.ms);                  // one line per call, from every process
+  }
+} finally {
+  await runtime.close();
+}`;
+
+const backendEx = `import { LayerFS } from "@layerfs/agent";
+import { LayerFSBackend } from "@layerfs/backend";
+
+const layerfs = await LayerFS.open("shop");
+const backend = LayerFSBackend.of(layerfs);                 // opens nothing of its own
+const history = await backend.store.project.get_history();  // Branches, newest Commits, Layers, version
+const storage = await backend.store.project.get_storage();
+const proc = await backend.daemon.process.start(ws, "npm run dev");   // a background process in a Workspace
+await backend.daemon.process.cancel(proc.process);`;
+---
+<DocsLayout current="/docs/sdk/integration/" toc={toc}>
+  <DocHero eyebrow="SDK reference" title="Integration SDK" agents={[['penguin', 46], ['crab', 38]]}>
+    <p class="lede">
+      Two packages for a tool that runs agents, such as DSH. <code>@layerfs/runtime</code> manages a LayerFS
+      installation; <code>@layerfs/backend</code> reads what a host shows in its own views. Agents don't import either.
+    </p>
+  </DocHero>
+  <ReleaseNote />
+
+  <section>
+    <h2 id="host">What a host does</h2>
+    <p>
+      An integration host decides how its sessions map to LayerFS projects, starts Init, shows history and Workspace
+      state, and keeps the installation tidy. Its agents still do their work through
+      <a href="/docs/sdk/agent/"><code>@layerfs/agent</code></a>; a host passes them the <code>LAYERFS_*</code> settings.
+    </p>
+    <div class="table"><table>
+      <thead><tr><th>A host needs to</th><th>It calls</th></tr></thead>
+      <tbody>
+        <tr><td>Know what's installed and what's missing</td><td><code>runtime.status</code></td></tr>
+        <tr><td>Import a folder as a project, with progress</td><td><code>runtime.project.start_init</code>, <code>get_init</code></td></tr>
+        <tr><td>List and remove projects</td><td><code>runtime.project.list</code>, <code>remove</code></td></tr>
+        <tr><td>Draw a project's history and Workspaces</td><td><code>runtime.project.get_state</code>, <code>backend.store.*</code></td></tr>
+        <tr><td>Show calls as they happen</td><td><code>runtime.events.subscribe</code></td></tr>
+        <tr><td>Show a Workspace's changes, run a dev server</td><td><code>backend.daemon.workspace.*</code>, <code>backend.daemon.process.*</code></td></tr>
+        <tr><td>Clean up after crashes</td><td><code>runtime.sandbox.reclaim</code>, <code>sweep</code>, <code>list_leftovers</code>, <code>clean_leftovers</code></td></tr>
+        <tr><td>See what the home holds in Docker</td><td><code>runtime.sandbox.list</code> (each Sandbox's <code>scratch</code>), <code>runtime.volume.list</code>, <code>remove</code></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2 id="runtime"><code>@layerfs/runtime</code></h2>
+    <p>
+      The runtime opens on a LayerFS home, not on a project, so it works before the first project exists, after one is
+      removed and while the worker is down. Agents' Bash calls use the
+      <a href="/docs/sdk/agent/#layerfs"><code>layerfs</code> command</a>, the checkout's <code>api/agent/cli/</code> folder
+      over <code>@layerfs/agent</code>; the runtime has no command of its own (its older <code>lfs</code> command is
+      retired). Link it from the checkout like the other packages:
+      <code>npm install "file:$LAYERFS_REPO/api/runtime" "file:$LAYERFS_REPO/api/backend"</code>.
+    </p>
+    <Code code={runtimeEx} lang="js" theme="github-light" />
+    {groupsOf(runtimeCalls).map((g) => (
+      <div class="table"><table>
+        <thead><tr><th><code>{g}</code></th><th>Answers</th></tr></thead>
+        <tbody>
+          {runtimeCalls.filter(([cg]) => cg === g).map((c) => (
+            <tr><td><code>{written(c)}</code></td><td set:html={c[3]} /></tr>
+          ))}
+        </tbody>
+      </table></div>
+    ))}
+    <p>
+      <code>start_init</code> passes <code>timeout</code> unchanged to <code>LayerFS.init</code>, so an omitted one gets
+      its 300 s. A failed Init removes the volume and home entry it made; an uncertain one (<code>Unknown</code>, or any
+      failure on Windows) keeps everything and is recorded in <code>init-failures.jsonl</code> in <code>stateDir</code>.
+      Init labels the project's volume <code>layerfs.role=store</code>, <code>layerfs.home</code> and
+      <code>layerfs.project</code>, which is how <code>volume.list</code> tells whose it is.
+    </p>
+
+    <h3 id="runtime-settings">Settings</h3>
+    <p>A missing setting doesn't refuse <code>open</code>; <code>status().missing</code> lists it.</p>
+    <div class="table"><table>
+      <thead><tr><th>Setting</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>home</code></td><td>Required: the LayerFS home, an absolute folder</td></tr>
+        <tr><td><code>image</code></td><td>The Sandbox image digest, <code>sha256:…</code></td></tr>
+        <tr><td><code>bundle</code></td><td>A sealed Linux build folder; macOS and Windows need it for the worker</td></tr>
+        <tr><td><code>daemon</code></td><td>The Linux daemon; default the bundle's</td></tr>
+        <tr><td><code>docker</code>, <code>volumes</code></td><td>Docker Engine socket, and on Linux Docker's volumes folder</td></tr>
+        <tr><td><code>containerPrefix</code></td><td>Container name prefix; default <code>layerfs-</code></td></tr>
+        <tr><td><code>traceDir</code>, <code>stateDir</code></td><td>Trace files and the runtime's own records; default <code>traces/</code> and <code>.runtime/</code> in the home</td></tr>
+        <tr><td><code>sweep</code></td><td>Default <code>true</code>: <code>open</code> runs one <code>sandbox.sweep</code> in the background, reported by <code>status().sweep</code></td></tr>
+        <tr><td><code>wsl</code></td><td>Windows: <code>{'{'} distribution, user, node, home {'}'}</code> of the WSL2 side</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 id="runtime-platforms">Platforms</h3>
+    <div class="table"><table>
+      <thead><tr><th>Platform</th><th>How the runtime runs</th></tr></thead>
+      <tbody>
+        <tr><td>Linux</td><td>Store calls run in this process; there is no worker. Init installs the Store under Docker's volumes folder, so the process must be able to write it</td></tr>
+        <tr><td>macOS</td><td>The worker is one container per home, <code>&lt;prefix&gt;worker</code> (label <code>layerfs.role=worker</code>), running the bundle's real SDK. Init runs in a container of its own with the source folder mounted read-only. The worker's secret reaches <code>docker run</code> through its environment, never its command line</td></tr>
+        <tr><td>Windows</td><td>The worker is a Node process in a WSL2 distribution; Init runs in the worker. <code>close()</code> drains and ends it</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">
+      <b>The worker route is open to any integration.</b> On macOS and Windows the runtime hands its worker's endpoint to
+      <code>@layerfs/agent</code> (<code>useWorker</code>, without changing the environment), so every client made after
+      <code>open</code> in its process uses the worker; a client made before keeps its in-process binding. One worker per
+      process: a second runtime of another home is refused. Another process, such as an agent's command, uses the worker
+      when its <code>LAYERFS_WORKER_ENDPOINT</code> names the endpoint file, <code>&lt;home&gt;/worker/endpoint.json</code>;
+      the integration that runs it sets that. The worker checks every file of the bundle's <code>manifest.json</code>
+      before it listens.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="backend"><code>@layerfs/backend</code></h2>
+    <p>
+      The backend wraps an open agent client. <code>store.*</code> calls read the project's Store and need no Sandbox;
+      <code>daemon.*</code> calls need the Sandbox running, else <code>NoSuchSandbox</code>. Background processes run
+      through the Sandbox's ordinary command launcher. The
+      <a href={observeSkill} target="_blank" rel="noopener">layerfs-sdk-observe skill</a> covers these calls and the call
+      trace.
+    </p>
+    <Code code={backendEx} lang="js" theme="github-light" />
+    {groupsOf(backendCalls).map((g) => (
+      <div class="table"><table>
+        <thead><tr><th><code>{g}</code></th><th>Answers</th></tr></thead>
+        <tbody>
+          {backendCalls.filter(([cg]) => cg === g).map((c) => (
+            <tr><td><code>{written(c)}</code></td><td set:html={c[3]} /></tr>
+          ))}
+        </tbody>
+      </table></div>
+    ))}
+  </section>
+
+  <section>
+    <h2 id="no-ui">No UI in LayerFS</h2>
+    <p>
+      LayerFS ships no UI and serves no HTTP. Its packages are calls that take data and return data; each integration
+      builds its own routes, authentication and views on top of them. DSH's LayerFS tab is one such view, drawn from
+      <code>runtime.project.get_state</code>, the backend's reads and <code>runtime.events.subscribe</code>. See
+      <a href="/docs/integrations/dsh/">LayerFS × DSH</a>.
+    </p>
+  </section>
+</DocsLayout>

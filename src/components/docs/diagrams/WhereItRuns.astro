@@ -6,8 +6,8 @@
 import { C } from './palette';
 
 const sandboxes = [
-  { x: 214, name: 'dev', agent: 'frog' },
-  { x: 334, name: 'ci', agent: 'bot' },
+  { x: 214, name: '1', agent: 'frog' },
+  { x: 334, name: '2', agent: 'bot' },
 ];
 const away = [
   { y: 52, name: 'macOS host', sub: 'Store over a VM boundary' },
@@ -18,8 +18,8 @@ const away = [
 <svg viewBox="0 0 720 286" role="img" aria-labelledby="wr-title wr-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
   <title id="wr-title">Where LayerFS runs</title>
   <desc id="wr-desc">
-    One Linux host, one kernel: your process with the SDK, Sandbox containers dev and ci each running a LayerFS daemon
-    for an agent, and the Store on a local ext4, xfs or btrfs volume that all of them open directly, with Docker Engine
+    One Linux host, one kernel: your process with the SDK, Sandbox containers 1 and 2 each running a LayerFS daemon
+    for the Workspaces mounted there, and the Store on a local ext4, xfs or btrfs volume that all of them open directly, with Docker Engine
     running the containers. Outside the host and crossed out: a macOS host, a network filesystem and another machine;
     from there, Store calls fail Unsupported.
   </desc>
@@ -32,7 +32,7 @@ const away = [
 
   <rect x="32" y="60" width="164" height="76" fill={C.ink} />
   <text x="46" y="84" font-size="12" fill="#fff" font-weight="600">your process</text>
-  <text x="46" y="100" font-size="10" fill="#C9CFDA">Node 20+ · @layerfs/sdk</text>
+  <text x="46" y="100" font-size="10" fill="#C9CFDA">Node 20+ · @layerfs/agent</text>
   <text x="46" y="122" font-size="10" fill="#C9CFDA">native addon</text>
 
   {sandboxes.map(({ x, name, agent }) => (

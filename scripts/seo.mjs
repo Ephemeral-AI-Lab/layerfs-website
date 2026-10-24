@@ -76,7 +76,7 @@ writeFileSync(
     '\n</urlset>\n',
 );
 
-const DOCS_ORDER = ['/docs/', '/docs/core-ideas/', '/docs/concepts/', '/docs/sdk/', '/docs/platform/', '/docs/help/', '/docs/compare/', '/docs/integrations/', '/docs/integrations/dsh/'];
+const DOCS_ORDER = ['/docs/', '/docs/core-ideas/', '/docs/concepts/', '/docs/sdk/', '/docs/sdk/agent/', '/docs/sdk/integration/', '/docs/platform/', '/docs/help/', '/docs/compare/', '/docs/integrations/', '/docs/integrations/dsh/'];
 const docs = DOCS_ORDER.map((d) => all.find((p) => p.path === d)).filter(Boolean);
 const link = (p) => `- [${p.title}](${p.url})${p.description ? ': ' + p.description : ''}`;
 const home = all.find((p) => p.path === '/');

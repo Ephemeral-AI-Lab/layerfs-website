@@ -16,22 +16,22 @@ export const conflictDemos: Record<ConflictCase, Example> = {
       },
       {
         say: 'B commits. Nothing is published; the merge, with a marker block, is written into its Workspace, which now follows C2.',
-        call: 'await layerfs.sandbox.commit(box, ws, "Rename qty")',
+        call: 'await layerfs.workspace.commit(ws, "Rename qty")',
         out: 'LayerFSError: Conflict\n  detail: { head: "c2…", conflicts: [{ path: "/src/cart.js", kind: "content", blocks: 1 }] }',
       },
       {
         say: 'The markers are in the file, for any command to read.',
-        call: 'await layerfs.sandbox.exec(box, ws, "cat src/cart.js")',
+        call: 'await layerfs.workspace.exec(ws, "cat src/cart.js")',
         out: '<<<<<<< workspace\nconst total = price * quantity;\n=======\nconst total = cents(price) * qty;\n>>>>>>> cart@c2…',
       },
       {
         say: 'B writes the line both changes wanted, with an ordinary command.',
-        call: 'await layerfs.sandbox.exec(box, ws,\n  "echo \'const total = cents(price) * quantity;\' > src/cart.js")',
+        call: 'await layerfs.workspace.exec(ws,\n  "echo \'const total = cents(price) * quantity;\' > src/cart.js")',
         out: '{ kind: "exit:0", exitCode: 0, stdout: "", stderr: "" }',
       },
       {
         say: 'No marker block is left, so the Commit lands on C2.',
-        call: 'await layerfs.sandbox.commit(box, ws, "Rename qty")',
+        call: 'await layerfs.workspace.commit(ws, "Rename qty")',
         out: '{ kind: "Committed", head: "c3…", commit: { parent: "c2…", message: "Rename qty" } }',
       },
     ],
@@ -47,12 +47,12 @@ export const conflictDemos: Record<ConflictCase, Example> = {
       },
       {
         say: 'A builds at 10:02 and commits first.',
-        call: 'await layerfs.sandbox.exec(boxA, wsA, "npm run build")\nawait layerfs.sandbox.commit(boxA, wsA, "Build")',
+        call: 'await layerfs.workspace.exec(wsA, "npm run build")\nawait layerfs.workspace.commit(wsA, "Build")',
         out: '{ kind: "Committed", head: "c3…" }',
       },
       {
         say: 'B built at 10:05. Its Commit meets C3, reads the head\'s rules, and the newer file wins with no conflict.',
-        call: 'await layerfs.sandbox.commit(boxB, wsB, "Build")',
+        call: 'await layerfs.workspace.commit(wsB, "Build")',
         out: '{ kind: "Committed", head: "c4…", commit: { mergedFrom: "c3…",\n  lww: [{ path: "/dist/app.js", kept: "ours", deleted: false, rule: "dist/" }] } }',
       },
     ],

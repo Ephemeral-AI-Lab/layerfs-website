@@ -116,6 +116,11 @@
   .doc h4 > span:first-child { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 400; color: var(--color-ghost); }
   .doc h3 code { font-size: 0.92em; }
   .doc .sig { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-ui); background: var(--color-term); font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; color: var(--color-ink); overflow-x: auto; white-space: pre; }
+  .doc .forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; margin: 0 0 8px; }
+  .doc .form { display: flex; flex-direction: column; min-width: 0; }
+  .doc .form > span { margin: 0 0 3px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: var(--color-ghost); }
+  .doc .form .sig { flex: 1; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .doc .form .sig.none { font-family: inherit; font-size: 14px; color: var(--color-muted); }
   .doc .returns { margin: 0 0 6px; font-size: 15px; }
   .doc .returns > span:first-child { font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-ghost); margin-right: 8px; }
   .doc .table { margin: 14px 0 20px; overflow-x: auto; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: #fff; }

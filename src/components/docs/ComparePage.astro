@@ -66,7 +66,7 @@ const jsonld = {
     <p>
       A LayerFS <a href="/docs/concepts/#sandbox">Workspace</a> is the whole tree: tracked files, ignored files,
       dependencies and <code>.git</code> itself. Mounting one binds the committed tree without copying it, so
-      dependencies come with every mount. Every <code>fs</code> write and every <code>sandbox.commit</code> becomes a
+      dependencies come with every mount. Every <code>fs</code> write and every <code>workspace.commit</code> becomes a
       <a href="/docs/concepts/#commit">Commit</a> on the agent's Branch, a failing step included. Git is not replaced:
       <code>.git</code> is a folder like any other, and Git commands work inside a Workspace as usual.
     </p>

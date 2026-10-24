@@ -21,10 +21,10 @@ const toc = [
   { id: 'history', text: 'History' },
 ];
 
-const init = `import { LayerFS } from "@layerfs/sdk";
+const init = `import { LayerFS } from "@layerfs/agent";
 
-const layerfs = new LayerFS("shop");     // lazy: no file, addon or network I/O yet
-await layerfs.project.init("./shop");    // main @ L0: the whole tree, once`;
+const layerfs = await LayerFS.init("shop", "/work/shop");   // main @ L0: the whole tree, once
+// any later process: const layerfs = await LayerFS.open("shop");`;
 
 const fork = `await layerfs.branch.fork("cart");               // from main's newest Layer
 await layerfs.branch.fork("cart.1", "cart");     // from cart's head
@@ -34,18 +34,15 @@ const publish = `const result = await layerfs.branch.publish("cart");
 // { kind: "Added", publishedLayer, basedOn,
 //   overwroteCount, overwrote: [first 50], overwroteHasMore }`;
 
-const sandbox = `const id = await layerfs.sandbox.create("dev", "shop", process.env.LAYERFS_IMAGE, {
-  volumes: [{ volume: "pnpm-store", target: "/pnpm" }],   // optional, read-only
-});
+const sandbox = `// One Workspace per Bash call: mount, run, commit, unmount.
+const own = await layerfs.sandbox.create();               // { sandbox: "1", image }: the only call that starts one
+const ws = await layerfs.workspace.mount(own.sandbox, "cart");   // { sandbox: "1", path: "/workspaces/1" }
+await layerfs.workspace.exec(ws, "npm install && npm test", "Run tests");
+await layerfs.workspace.commit(ws, "Fix cart total");
+await layerfs.workspace.unmount(ws);
 
-// One Workspace per Bash call: mount, run, commit, unmount.
-const ws = await layerfs.sandbox.mount(id, "cart");       // "/workspaces/1"
-await layerfs.sandbox.exec(id, ws, "npm install && npm test", "Run tests");
-await layerfs.sandbox.status(id, ws);                     // its base, the Branch head, what changed
-await layerfs.sandbox.commit(id, ws, "Fix cart total");
-await layerfs.sandbox.unmount(id, ws);
-
-await layerfs.sandbox.close(id);                          // once no Workspace is mounted`;
+// Mount more Workspaces in the same Sandbox, up to 16; close it when you're done:
+await layerfs.sandbox.close(own.sandbox);                 // once no Workspace is mounted there`;
 
 const history = `await layerfs.branch.list_commits("cart", 20, 0);             // newest first
 await layerfs.branch.diff_branches("main", "cart", 50, 0, { hunks: false });
@@ -70,14 +67,14 @@ await layerfs.fs.read("3f2a…", "/app/cart/total.ts", 1, 40);   // any Commit, 
     <p>
       A <b>project</b> is one source tree under LayerFS. Its name is 1 to 63 lowercase ASCII letters, digits,
       <code>_</code>, <code>-</code> and <code>.</code>, starting and ending with a letter or digit.
-      <code>new LayerFS(name)</code> selects it and does nothing else; the client opens files, loads its native addon
-      and connects only when a call needs to.
+      <code>LayerFS.open(name)</code> opens it in your process and answers a client; it is refused as
+      <code>NoSuchProject</code> if the project doesn't exist.
     </p>
     <p>
-      <code>project.init(sourcePath)</code> reads the tree once and makes it the first Layer on main,
+      <code>LayerFS.init(name, sourcePath)</code> reads the tree once and makes it the first Layer on main,
       <code>main @ L0</code>. It takes everything: source, <code>.git</code> and its index, <code>node_modules</code>,
       build caches, symlinks and every ignored file. Git ignore rules don't filter LayerFS state. A second Init of a name
-      that exists is refused as <code>Exists</code>; later clients find the project without reading the source again.
+      that exists is refused as <code>Exists</code>; later processes open the project without reading the source again.
     </p>
     <Code code={init} lang="js" theme="github-light" />
     <p>
@@ -94,8 +91,8 @@ await layerfs.fs.read("3f2a…", "/app/cart/total.ts", 1, 40);   // any Commit, 
     </Figure>
     <p>
       Init also records the Store's policy for its life: the size under which a file is kept whole (131072 bytes by
-      default) and the delta depths for whole files, chunks and metadata (16, 8 and 8). Pass
-      <code>new LayerFS(name, {'{'} storePolicy {'}'})</code> to choose your own.
+      default) and the delta depths for whole files, chunks and metadata (16, 8 and 8). Set
+      <code>LAYERFS_STORE_POLICY</code> before Init to choose your own.
     </p>
     <p class="note">
       Every process that opens a Store must share one Linux kernel, and the Store must be on a local ext4, xfs or btrfs
@@ -137,13 +134,13 @@ await layerfs.fs.read("3f2a…", "/app/cart/total.ts", 1, 40);   // any Commit, 
     <h2 id="commit"><span class="idea">03</span> Commit and Layer</h2>
     <p>
       A <b>Commit</b> is one saved change on a Branch. Every <code>fs</code> write call makes one, and so does every
-      <code>sandbox.commit</code> and every merge. A Commit names the tree it saved and its parent; a merge Commit has
+      <code>workspace.commit</code> and every merge. A Commit names the tree it saved and its parent; a merge Commit has
       two. Commits never change, and a Commit id is a ref you can read, fork from or diff.
     </p>
     <ul>
       <li><b>Messages.</b> Each write takes an optional message, up to 4096 bytes of UTF-8. Leave it out and LayerFS describes the operation. The message is part of the Commit's identity.</li>
       <li><b>No change, no Commit.</b> A write that leaves the tree as it was answers <code>UpToDate</code> with the current head. A message alone never makes a Commit.</li>
-      <li><b>Runs aren't Commits.</b> <code>sandbox.exec</code> takes a message too, but a run creates no history; the Commit after it does.</li>
+      <li><b>Runs aren't Commits.</b> <code>workspace.exec</code> takes a message too, but a run creates no history; the Commit after it does.</li>
     </ul>
     <p>
       A <b>Layer</b> is one published state of main. Init makes <code>main @ L0</code>, and each
@@ -176,29 +173,27 @@ await layerfs.fs.read("3f2a…", "/app/cart/total.ts", 1, 40);   // any Commit, 
 
     <h3 id="sandbox-container">The Sandbox</h3>
     <p>
-      A named Docker container running its own LayerFS daemon, bound to one project and one image for its life. The daemon
+      A Docker container running its own LayerFS daemon, bound to one project and one image for its life. The daemon
       opens the project's Store directly and serves the Workspaces' files; it doesn't supervise commands.
     </p>
     <ul>
-      <li><b>Names.</b> 1 to 63 lowercase letters, digits, <code>_</code>, <code>-</code> and <code>.</code>; the name is the Sandbox's id in every later call. Names are unique in the LayerFS home, so creating a live name again is <code>Exists</code>.</li>
-      <li><b>Image.</b> A local image digest, <code>sha256:</code> and 64 hex characters.</li>
-      <li><b>Extra volumes.</b> Existing volumes can be mounted read-only outside <code>/workspaces</code>, a shared package store say. A write there fails <code>EROFS</code>.</li>
-      <li><b>One at a time to create.</b> Creates share a lock per project, and a create that meets another is refused as <code>Busy</code> before it does anything. Once created, Sandboxes work independently and at the same time.</li>
-      <li><b>Closing.</b> <code>sandbox.close</code> stops and deletes the container. It's refused as <code>MountsActive</code> while any Workspace is mounted.</li>
+      <li><b>Numbered and named.</b> A project's Sandboxes are numbered <code>1</code>, <code>2</code>, … and each holds up to 16 Workspaces. <code>sandbox.create</code> starts the lowest free number and is the only call that starts one; every mount names the Sandbox it goes in. There is no placement.</li>
+      <li><b>Image.</b> A local image digest, <code>sha256:</code> and 64 hex characters, <code>LAYERFS_IMAGE</code> by default. One project's Sandboxes may run different images.</li>
+      <li><b>Closing.</b> A Sandbox closes itself two minutes after its last Workspace is unmounted. <code>sandbox.close</code> closes one now; it is refused as <code>MountsActive</code> while any Workspace is mounted. The next <code>sandbox.create</code> reclaims a closed one and uses its number again.</li>
     </ul>
 
     <h3 id="workspace">The Workspace</h3>
     <p>
       A complete, writable filesystem over a Branch's head, mounted at <code>/workspaces/1</code>,
-      <code>/workspaces/2</code> and so on. It holds the whole tree, ignored files and dependencies included, so commands
+      <code>/workspaces/2</code> and so on in its Sandbox. It is <code>{'{'} sandbox, path {'}'}</code>, as the mount answered. It holds the whole tree, ignored files and dependencies included, so commands
       run as they would in a fresh checkout that was already installed.
     </p>
     <ul>
       <li><b>Mounting is cheap.</b> A mount doesn't scan, copy or install the tree. Its only new file is the Workspace's own small overlay database; content loads from the Store as it's read.</li>
-      <li><b>Running commands.</b> <code>sandbox.exec</code> runs <code>bash -c</code> in the Workspace and returns the exit code, stdout and stderr. Any other process that can see the mount works through ordinary file calls too, whether you started it with <code>sandbox.exec</code> or not.</li>
-      <li><b>Commit saves everything so far.</b> <code>sandbox.commit</code> saves the Workspace as it stands, which can include several commands' changes. Nothing happens on its own: no automatic Commit, timeout or unmount.</li>
+      <li><b>Running commands.</b> <code>workspace.exec</code> runs <code>bash -c</code> in the Workspace and returns the exit code, stdout and stderr. Any other process that can see the mount works through ordinary file calls too, whether you started it with <code>workspace.exec</code> or not.</li>
+      <li><b>Commit saves everything so far.</b> <code>workspace.commit</code> saves the Workspace as it stands, which can include several commands' changes. Nothing happens on its own: no automatic Commit, timeout or unmount.</li>
       <li><b>One Workspace, many calls.</b> Mount one per tool call, or keep one for a whole task and Commit as you go. Several calls can share one Workspace at once.</li>
-      <li><b>Unmount ends it.</b> <code>sandbox.unmount</code> deletes the overlay; the history stays. With changes not yet committed it's refused as <code>Dirty</code>, unless you pass <code>discard = true</code>.</li>
+      <li><b>Unmount ends it.</b> <code>workspace.unmount</code> deletes the overlay; the history stays. With changes not yet committed it's refused as <code>Dirty</code>, unless you pass <code>discard = true</code>.</li>
     </ul>
   </section>
 

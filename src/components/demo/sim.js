@@ -94,7 +94,7 @@ export class Sim {
       // writes are instant spans; publishes add Layers to main.
       layers: ['L0'], br: {}, spans: [], pubs: [{ label: 'L0', bid: null, t: 0 }], merges: [], terms: new Set(),
       orch: terminal(11), fs: terminal(3, true),
-      // Mirrors operator store.stats (StoreStatistics): byte totals plus what Init imported.
+      // Mirrors backend.store.project.get_storage: byte totals plus what Init imported.
       store: { logical: 48e6, canonical: 31.2e6, stored: 9.4e6, metadata: 0.42e6, free: 0.18e6, init: { entries: 14210, files: 12480, bytes: 48e6 } },
       agents: NAMES.map((name, i) => ({ i, name, avatar: `/agents/${name}.png`, team: Math.floor(i / 4), b: null, call: null, fsUntil: 0 })),
     };

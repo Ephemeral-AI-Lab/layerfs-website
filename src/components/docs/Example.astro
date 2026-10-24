@@ -10,12 +10,19 @@
 // event with its number (0 when it starts again), so a scene beside it can follow along
 // (ConflictDemo.astro).
 // Outputs are examples with shortened ids, not recorded runs.
+// With `cli` (cli-examples.ts, one entry per step) the same session plays as layerfs
+// commands: a `$` prompt on each command line, shell highlighting, and refusal lines (the
+// JSON on stderr and `exit 125`) in red.
 import { Code } from 'astro:components';
 import Mark from '../Mark.astro';
 import type { Example } from './examples';
+import type { CliStep } from './cli-examples';
 
 // `slow` holds each output longer, so a scene beside the terminal can be read as it changes.
-const { example, agent: chosen, slow = false } = Astro.props as { example: Example; agent?: string; slow?: boolean };
+const { example, agent: chosen, slow = false, cli, label = 'Example' } = Astro.props as {
+  example: Example; agent?: string; slow?: boolean; cli?: CliStep[]; label?: string;
+};
+const lang = cli ? 'bash' : 'js';
 
 // The agents no wider than the 48px the body keeps free on its right for them (bat is wider).
 const agents = ['ghost', 'bot', 'frog', 'penguin', 'jelly', 'sprout', 'flame', 'shroom', 'axolotl', 'cloud', 'crab', 'snail', 'cactus'];
@@ -23,13 +30,30 @@ let hash = 0;
 for (const c of example.title) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
 const agent = chosen ?? agents[hash % agents.length];
 
+// A command line continues the one before after a trailing \ or inside a heredoc, so it
+// gets no prompt of its own.
+function promptsOf(text: string) {
+  let open: string | null = null;
+  let more = false;
+  return text.split('\n').map((line) => {
+    const prompt = cli ? (open === null && !more ? '$' : '') : '';
+    if (open !== null) { if (line.trim() === open) open = null; }
+    else { const h = line.match(/<<-?\s*['"]?(\w+)['"]?/); if (h) open = h[1]; }
+    more = line.endsWith('\\');
+    return { line, prompt };
+  });
+}
+const failed = (line: string) => line.startsWith('{"code"') || line === 'exit 125';
+
 let k = 0;
-const steps = example.steps.map((step) => {
+const steps = example.steps.map((sdk, i) => {
+  const step = cli ? { say: cli[i].say ?? sdk.say, call: cli[i].cmd, out: cli[i].out } : sdk;
   if (step.call) k += 1;
+  const mark = cli ? '#' : '//';
   return {
     k: step.call ? k : undefined,
-    comment: step.call ? `// ${k}. ${step.say}` : `// ${step.say}`,
-    call: step.call,
+    comment: step.call ? `${mark} ${k}. ${step.say}` : `${mark} ${step.say}`,
+    lines: step.call ? promptsOf(step.call) : [],
     out: step.out?.replaceAll('← ', ''),
   };
 });
@@ -41,7 +65,7 @@ const steps = example.steps.map((step) => {
       <span class="size-[9px] bg-[#E3B341]"></span>
       <span class="size-[9px] bg-green"></span>
     </span>
-    <span class="ml-1 font-medium text-ink">Example</span>
+    <span class="ml-1 font-medium text-ink">{label}</span>
     <span class="min-w-0 flex-1 truncate text-muted">{example.title}</span>
     <button type="button" class="hidden cursor-pointer rounded-ui border border-line bg-white px-2 py-0.5 font-mono text-[11px] text-muted hover:border-blue hover:text-blue" data-replay>
       ↻ Replay
@@ -55,27 +79,41 @@ const steps = example.steps.map((step) => {
     {steps.map((step) => (
       <div data-k={step.k}>
         <div class="whitespace-pre-wrap text-ghost" data-t="c">{step.comment}</div>
-        {step.call && (
+        {step.lines.length > 0 && (cli ? (
+          <div class="whitespace-pre-wrap break-words [&_code]:bg-transparent! [&_code]:p-0! [&_code]:text-[1em]!" data-t="in">
+            {/* One prompt per command; a continued line is indented under it. */}
+            {step.lines.map(({ line, prompt }) => (
+              <div class="grid grid-cols-[1.5ch_minmax(0,1fr)] gap-x-[1ch]">
+                <span class="text-blue select-none" aria-hidden="true">{prompt}</span>
+                <div><Code code={line} lang={lang} theme="github-light" inline /></div>
+              </div>
+            ))}
+          </div>
+        ) : (
           <div class="grid grid-cols-[1.5ch_minmax(0,1fr)] gap-x-[1ch]" data-t="in">
             <span class="text-blue select-none" aria-hidden="true">›</span>
             <div class="whitespace-pre-wrap break-words [&_code]:bg-transparent! [&_code]:p-0! [&_code]:text-[1em]!">
               {/* One inline block per line: Astro's inline Code keeps only a snippet's first line. */}
-              {step.call.split('\n').map((line) => (
-                <div><Code code={line} lang="js" theme="github-light" inline /></div>
+              {step.lines.map(({ line }) => (
+                <div><Code code={line} lang={lang} theme="github-light" inline /></div>
               ))}
             </div>
           </div>
-        )}
-        {step.out && (
+        ))}
+        {step.out && (cli ? (
+          <div class="whitespace-pre-wrap break-words" data-t="out">
+            {step.out.split('\n').map((line) => <div class={failed(line) ? 'text-coral-text' : 'text-ink-2'}>{line}</div>)}
+          </div>
+        ) : (
           <div
             class:list={['whitespace-pre-wrap break-words', step.out.startsWith('LayerFSError') ? 'text-coral-text' : 'text-ink-2']}
             data-t="out"
           >{step.out}</div>
-        )}
+        ))}
       </div>
     ))}
     <div class="grid grid-cols-[1.5ch_minmax(0,1fr)] gap-x-[1ch]" data-t="end" aria-hidden="true">
-      <span class="text-blue">›</span>
+      <span class="text-blue">{cli ? '$' : '›'}</span>
       <span><span class="term-caret"></span><span class="term-hero" aria-hidden="true"><img src={`/agents/${agent}.png`} alt="" /></span></span>
     </div>
   </div>

@@ -82,7 +82,7 @@ const { id } = Astro.props as { id: string };
       <li><b>Content addressing.</b> Every object is named by the hash of its bytes, so identical content is stored once.</li>
       <li><b>Chunking.</b> Files under 128 KiB are kept whole; larger ones are cut by content into chunks of about 8 to 32 KiB, so an edit changes only nearby chunks.</li>
       <li><b>Deltas and compression.</b> A file or chunk can be stored as a delta against its last version, and everything is packed and compressed with zstd.</li>
-      <li><b>Measured per Store.</b> The operator API's <code>store.stats</code> reports both ratios: dedupe (logical ÷ canonical) and compression (canonical ÷ stored).</li>
+      <li><b>Measured per Store.</b> <code>backend.store.project.get_storage</code> reports both ratios: dedupe (logical ÷ canonical) and compression (canonical ÷ stored).</li>
     </ul>
   </>
 )}
@@ -95,7 +95,7 @@ const { id } = Astro.props as { id: string };
     </p>
     <h3>How it works</h3>
     <ul>
-      <li><b>Init takes everything, once.</b> <code>project.init</code> captures source, <code>.git</code>, dependencies, caches, symlinks and every ignored file as main's first Layer.</li>
+      <li><b>Init takes everything, once.</b> <code>LayerFS.init</code> captures source, <code>.git</code>, dependencies, caches, symlinks and every ignored file as main's first Layer.</li>
       <li><b>A mount binds the whole tree.</b> No scan, copy or install. The only file it creates is the Workspace's small overlay database.</li>
       <li><b>Content loads on demand.</b> Files are read from the Store as they're opened, so the first read still pays real I/O.</li>
       <li><b>Installs are just changes.</b> An install that changes <code>node_modules</code> is committed, and every later mount has it.</li>
@@ -112,7 +112,7 @@ const { id } = Astro.props as { id: string };
     <h3>How it works</h3>
     <ul>
       <li><b>File calls</b> commit as they write.</li>
-      <li><b>Bash calls</b> commit when the orchestrator calls <code>sandbox.commit</code> after the command. It saves the whole Workspace, background processes' writes included.</li>
+      <li><b>Bash calls</b> commit when the orchestrator calls <code>workspace.commit</code> after the command. It saves the whole Workspace, background processes' writes included.</li>
       <li><b>No change, no Commit.</b> A call that leaves the tree as it was ends <code>UpToDate</code>.</li>
       <li><b>Every Commit is a ref.</b> Read any file at it, diff any two, or fork from one to carry on.</li>
     </ul>

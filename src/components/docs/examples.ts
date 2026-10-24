@@ -1,30 +1,30 @@
-// The examples of each SDK operation, shown inside its block on the docs SDK page
+// The examples of each SDK operation, shown inside its block on the Agent SDK page
 // (Method.astro): zero to three per call. Each is a short script, one numbered step per
 // call with a comment saying what it does, and the output each step prints. Calls and
-// result fields follow sdk/js and the SDK page's reference; the values are examples with
-// shortened ids, and no number here is a measurement.
+// result fields follow api/agent/sdk and the Agent SDK page's reference; the values are
+// examples with shortened ids, and no number here is a measurement.
 
 export type Step = { say: string; call?: string; out?: string };
 export type Example = { title: string; steps: Step[] };
 
 export const opExamples: Record<string, Example[]> = {
-  'project.init': [
+  'LayerFS.init': [
     {
-      title: 'Init once, then reuse',
+      title: 'Init once, then open',
       steps: [
         {
-          say: 'Init reads the source tree once, ignored files included, and makes it main\'s first Layer.',
-          call: 'await layerfs.project.init("/work/shop")',
-          out: '{ kind: "Initialized", project: "shop", layer: "324a…", root: "e34e…", store: "…" }',
+          say: 'Init reads the source tree once, ignored files included, makes it main\'s first Layer, and answers an open client.',
+          call: 'const layerfs = await LayerFS.init("shop", "/work/shop")\nlayerfs.created',
+          out: '{ kind: "Initialized", project: "shop", layer: "324a…", root: "e34e…", store: "/layerfs-store/global/store.sqlite" }',
         },
         {
-          say: 'A second Init of the same name is refused. The project already exists: use it.',
-          call: 'await layerfs.project.init("/work/shop")',
+          say: 'A second Init of the same name is refused. The project already exists: open it.',
+          call: 'await LayerFS.init("shop", "/work/shop")',
           out: 'LayerFSError: Exists',
         },
         {
-          say: 'Later clients, in any process, find the project without reading the source again.',
-          call: 'const later = new LayerFS("shop")\nawait later.project.list_branches()',
+          say: 'Later processes open the project without reading the source again.',
+          call: 'const later = await LayerFS.open("shop")\nawait later.project.list_branches()',
           out: '{ items: [{ name: "main", id: null, head: null, … }], hasMore: false }',
         },
       ],
@@ -434,103 +434,74 @@ export const opExamples: Record<string, Example[]> = {
     },
   ],
 
-  'sandbox.create': [
-    {
-      title: 'Create a Sandbox for an agent',
-      steps: [
-        {
-          say: 'A named container with its own daemon, for one project and one image. Extra volumes mount read-only.',
-          call: 'await layerfs.sandbox.create("builder", "shop", process.env.LAYERFS_IMAGE, {\n  volumes: [{ volume: "pnpm-store", target: "/pnpm" }],\n})',
-          out: '"builder"',
-        },
-        {
-          say: 'Names are unique in the LayerFS home. Reuse the Sandbox instead of creating it again.',
-          call: 'await layerfs.sandbox.create("builder", "shop", process.env.LAYERFS_IMAGE)',
-          out: 'LayerFSError: Exists',
-        },
-      ],
-    },
-  ],
-
-  'sandbox.mount': [
+  'workspace.mount': [
     {
       title: 'Mount a Branch',
       steps: [
         {
-          say: 'Each mount is a new Workspace with its own path. It binds the whole tree without copying it.',
-          call: 'await layerfs.sandbox.mount("builder", "cart")\nawait layerfs.sandbox.mount("builder", "search")',
-          out: '"/workspaces/1"\n← "/workspaces/2"',
+          say: 'Each mount is a new Workspace in the Sandbox it names. It binds the whole tree without copying it.',
+          call: 'await layerfs.workspace.mount("1", "cart")\nawait layerfs.workspace.mount("1", "search")',
+          out: '{ sandbox: "1", path: "/workspaces/1", image: "sha256:…" }\n← { sandbox: "1", path: "/workspaces/2", image: "sha256:…" }',
         },
         {
           say: 'main can\'t be mounted. Fork it and mount the fork.',
-          call: 'await layerfs.sandbox.mount("builder", "main")',
+          call: 'await layerfs.workspace.mount("1", "main")',
           out: 'LayerFSError: NoSuchBranch',
+        },
+        {
+          say: 'A mount never starts a Sandbox. One that closed itself is refused; create a new one and mount there.',
+          call: 'await layerfs.workspace.mount("3", "cart")\nconst own = await layerfs.sandbox.create()\nawait layerfs.workspace.mount(own.sandbox, "cart")',
+          out: 'LayerFSError: NoSuchSandbox\n← { sandbox: "3", image: "sha256:…" }\n← { sandbox: "3", path: "/workspaces/1", image: "sha256:…" }',
         },
       ],
     },
   ],
 
-  'sandbox.exec': [
+  'workspace.exec': [
     {
       title: 'Run a command',
       steps: [
         {
           say: 'The command runs with bash -c in the Workspace. Bound it with timeout: LayerFS never stops a command itself.',
-          call: 'await layerfs.sandbox.exec(id, path, "timeout 110 npm test 2>&1", "Run tests")',
+          call: 'await layerfs.workspace.exec(ws, "timeout 110 npm test 2>&1", "Run tests")',
           out: '{ kind: "exit:0", exitCode: 0, stdout: "# pass 3 …", stderr: "", truncated: false }',
         },
         {
           say: 'A run makes no history. Commit afterwards to save what it changed.',
-          call: 'await layerfs.sandbox.commit(id, path, "npm test")',
+          call: 'await layerfs.workspace.commit(ws, "npm test")',
           out: '{ kind: "UpToDate", head: "c3c2…" }',
         },
       ],
     },
     {
-      title: 'Big output',
+      title: 'Long output',
       steps: [
         {
           say: 'Send long output to a file in /tmp, outside the Workspace, so it isn\'t committed.',
-          call: 'await layerfs.sandbox.exec(id, path,\n  "timeout 110 npm run build >/tmp/build.log 2>&1; echo $? >/tmp/build.code")',
+          call: 'await layerfs.workspace.exec(ws,\n  "timeout 110 npm run build >/tmp/build.log 2>&1; echo $? >/tmp/build.code")',
           out: '{ kind: "exit:0", exitCode: 0, stdout: "" }',
         },
         {
           say: 'Then read just the end of it.',
-          call: 'await layerfs.sandbox.exec(id, path,\n  "cat /tmp/build.code; tail -n 60 /tmp/build.log")',
+          call: 'await layerfs.workspace.exec(ws,\n  "cat /tmp/build.code; tail -n 60 /tmp/build.log")',
           out: '{ exitCode: 0, stdout: "0\\n… built in 4.2s" }',
         },
       ],
     },
   ],
 
-  'sandbox.status': [
-    {
-      title: 'Has the Branch moved?',
-      steps: [
-        {
-          say: 'Another agent committed to cart while this Workspace was mounted.',
-          call: 'await layerfs.sandbox.status(id, path)',
-          out: '{ base: "c4d3…", branchHead: "c5e4…", headMovedSinceMount: true, branch: "cart", … }',
-        },
-        {
-          say: 'Nothing to do yet: the next Commit merges with the new head.',
-        },
-      ],
-    },
-  ],
-
-  'sandbox.commit': [
+  'workspace.commit': [
     {
       title: 'Commit what a command changed',
       steps: [
         {
           say: 'The Commit saves the whole Workspace as it stands, including files from background processes.',
-          call: 'await layerfs.sandbox.exec(id, path, "timeout 110 npm install dayjs")\nawait layerfs.sandbox.commit(id, path, "Add dayjs")',
+          call: 'await layerfs.workspace.exec(ws, "timeout 110 npm install dayjs")\nawait layerfs.workspace.commit(ws, "Add dayjs")',
           out: '{ kind: "Committed", head: "c4d3…", commit: { message: "Add dayjs", … } }',
         },
         {
           say: 'With nothing changed, it answers UpToDate and makes no Commit.',
-          call: 'await layerfs.sandbox.commit(id, path, "Again")',
+          call: 'await layerfs.workspace.commit(ws, "Again")',
           out: '{ kind: "UpToDate", head: "c4d3…" }',
         },
       ],
@@ -540,7 +511,7 @@ export const opExamples: Record<string, Example[]> = {
       steps: [
         {
           say: 'Another agent committed to cart. This Commit changed other files, so it merges and lands on top.',
-          call: 'await layerfs.sandbox.commit(id, path, "Tax 9%")',
+          call: 'await layerfs.workspace.commit(ws, "Tax 9%")',
           out: '{ kind: "Committed", head: "c6f5…", merged: { from: "c4d3…", head: "c5e4…" } }',
         },
       ],
@@ -550,30 +521,30 @@ export const opExamples: Record<string, Example[]> = {
       steps: [
         {
           say: 'The same file changed on the new head. Nothing is published; marker blocks are written into the file.',
-          call: 'await layerfs.sandbox.commit(id, path, "Rename qty")',
+          call: 'await layerfs.workspace.commit(ws, "Rename qty")',
           out: 'LayerFSError: Conflict\n  detail: { head: "c8b7…", conflicts: [{ path: "/src/cart.js", kind: "content", … }] }',
         },
         {
           say: 'Fix the markers with ordinary commands. A Commit is refused while a complete marker block remains.',
-          call: 'await layerfs.sandbox.exec(id, path, "…edit src/cart.js…")\nawait layerfs.sandbox.commit(id, path, "Rename qty")',
+          call: 'await layerfs.workspace.exec(ws, "…edit src/cart.js…")\nawait layerfs.workspace.commit(ws, "Rename qty")',
           out: '{ kind: "Committed", head: "c9c8…" }',
         },
       ],
     },
   ],
 
-  'sandbox.unmount': [
+  'workspace.unmount': [
     {
       title: 'Uncommitted changes',
       steps: [
         {
           say: 'Unmounting with changes not yet committed is refused, so nothing is lost by accident.',
-          call: 'await layerfs.sandbox.unmount(id, path)',
+          call: 'await layerfs.workspace.unmount(ws)',
           out: 'LayerFSError: Dirty\n  detail: { changed: ["/scratch.txt"] }',
         },
         {
           say: 'Commit them, or discard them on purpose.',
-          call: 'await layerfs.sandbox.unmount(id, path, true)',
+          call: 'await layerfs.workspace.unmount(ws, true)',
           out: '{ kind: "Unmounted" }',
         },
       ],
@@ -582,17 +553,17 @@ export const opExamples: Record<string, Example[]> = {
 
   'sandbox.close': [
     {
-      title: 'Close when the agent is done',
+      title: 'Close your own Sandbox',
       steps: [
         {
-          say: 'Close is refused while a Workspace is still mounted.',
-          call: 'await layerfs.sandbox.close("builder")',
-          out: 'LayerFSError: MountsActive',
+          say: 'Close is refused while a Workspace is still mounted there.',
+          call: 'await layerfs.sandbox.close(own.sandbox)',
+          out: 'LayerFSError: MountsActive\n  detail: { workspaces: [{ sandbox: "2", path: "/workspaces/1" }] }',
         },
         {
-          say: 'Unmount every Workspace, then close. The container stops and the name is free again.',
-          call: 'await layerfs.sandbox.unmount("builder", "/workspaces/1")\nawait layerfs.sandbox.close("builder")',
-          out: '{ kind: "Unmounted" }\n← { kind: "Closed" }',
+          say: 'Unmount it, then close. The container stops and is deleted; the project\'s history is unaffected.',
+          call: 'await layerfs.workspace.unmount(ws)\nawait layerfs.sandbox.close(own.sandbox)',
+          out: '{ kind: "Unmounted" }\n← { kind: "Closed", sandbox: "2" }',
         },
       ],
     },

@@ -1,7 +1,7 @@
 ---
 // SDK reference, the client: two routes. fs, branch and project calls open the Store in
 // your own process (Linux, Store on a local ext4/xfs/btrfs; elsewhere they fail
-// Unsupported with no fallback). sandbox.* calls go through Docker to the daemon in a
+// Unsupported with no fallback). workspace.* calls go through Docker to the daemon in a
 // Sandbox, which serves Workspaces and opens the same Store directly.
 import { C } from './palette';
 ---
@@ -9,7 +9,7 @@ import { C } from './palette';
   <title id="tr-title">The SDK's two routes</title>
   <desc id="tr-desc">
     In your process, fs, branch and project calls open the Store file directly and read, save and publish there; this
-    works on Linux with the Store on a local ext4, xfs or btrfs filesystem, and fails Unsupported anywhere else. sandbox
+    works on Linux with the Store on a local ext4, xfs or btrfs filesystem, and fails Unsupported anywhere else. workspace
     calls go through Docker to the LayerFS daemon in a Sandbox, which mounts Workspaces and opens the same Store directly.
   </desc>
   <defs>
@@ -21,9 +21,9 @@ import { C } from './palette';
   {/* your process */}
   <rect x="16" y="56" width="164" height="112" fill={C.ink} />
   <text x="30" y="80" font-size="12" fill="#fff" font-weight="600">your process</text>
-  <text x="30" y="96" font-size="10" fill="#C9CFDA">@layerfs/sdk</text>
-  <text x="30" y="128" font-size="10" fill="#C9CFDA">new LayerFS("shop",</text>
-  <text x="30" y="142" font-size="10" fill="#C9CFDA">  {'{'} storePath {'}'})</text>
+  <text x="30" y="96" font-size="10" fill="#C9CFDA">@layerfs/agent</text>
+  <text x="30" y="128" font-size="10" fill="#C9CFDA">LayerFS.open("shop")</text>
+  <text x="30" y="142" font-size="10" fill="#C9CFDA">LAYERFS_STORE_PATH</text>
 
   {/* route 1: in-process */}
   <line x1="182" y1="82" x2="580" y2="82" stroke={C.muted} stroke-width="1.4" marker-end="url(#tr-arrow)" />
@@ -36,7 +36,7 @@ import { C } from './palette';
   {/* route 2: through Docker */}
   <polyline points="98,170 98,214 236,214" fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#tr-arrow)" />
   <rect x="112" y="186" width="96" height="40" fill="#fff" stroke={C.line} />
-  <text x="124" y="203" font-size="11" fill={C.ink} font-weight="600">sandbox.*</text>
+  <text x="124" y="203" font-size="11" fill={C.ink} font-weight="600">workspace.*</text>
   <text x="124" y="218" font-size="9.5" fill={C.muted}>via Docker</text>
   <rect x="240" y="176" width="232" height="72" fill="#fff" stroke={C.ink} stroke-width="1.2" />
   <rect x="240.6" y="176.6" width="230.8" height="24" fill={C.termHead} />

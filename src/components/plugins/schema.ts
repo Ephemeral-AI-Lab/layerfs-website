@@ -16,14 +16,15 @@ export type Platform = keyof typeof PLATFORMS;
 
 // What the plugin builds against in the LayerFS repository.
 export const USES = {
-  'sdk-js': 'JavaScript SDK',
-  operator: 'SDK operator',
+  agent: '@layerfs/agent',
+  backend: '@layerfs/backend',
+  runtime: '@layerfs/runtime',
   daemon: 'layerfs-daemon',
 } as const;
 export type Use = keyof typeof USES;
 
 // LayerFS releases a version can name as the one at or before its pinned commit.
-export const LAYERFS_VERSIONS = ['v1.0.0', 'v0.1.7'] as const;
+export const LAYERFS_VERSIONS = ['v1.1.0', 'v1.0.0', 'v0.1.7'] as const;
 
 // preview: works, partly checked; available: used and checked.
 export const STATUS = {

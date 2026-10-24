@@ -38,16 +38,24 @@ export const sections: DocSection[] = [
   },
   {
     section: 'SDK reference',
-    blurb: 'Every call in the four SDK groups.',
+    blurb: 'The three JavaScript packages and every call in them.',
     href: '/docs/sdk/',
     items: [
-      ...parts('/docs/sdk/', [['The client', 'client']]),
+      { title: 'Agent SDK', href: '/docs/sdk/agent/' },
       ...families.map((f) => ({
         title: f,
-        href: `/docs/sdk/#${f}`,
-        items: parts('/docs/sdk/', calls.filter(([cf]) => cf === f).map(([, m]) => [m, callAnchor(f, m)])),
+        href: `/docs/sdk/agent/#${f}`,
+        items: parts('/docs/sdk/agent/', calls.filter(([cf]) => cf === f).map(([, m]) => [m, callAnchor(f, m)])),
       })),
-      ...parts('/docs/sdk/', [['Errors and results', 'errors']]),
+      ...parts('/docs/sdk/agent/', [
+        ['layerfs command', 'layerfs'],
+        ['Errors and results', 'errors'],
+      ]),
+      { title: 'Integration SDK', href: '/docs/sdk/integration/' },
+      ...parts('/docs/sdk/integration/', [
+        ['@layerfs/runtime', 'runtime'],
+        ['@layerfs/backend', 'backend'],
+      ]),
     ],
   },
   {

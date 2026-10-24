@@ -1,0 +1,174 @@
+---
+// Docs SDK reference, overview: the three JavaScript packages and who uses which, the two
+// routes calls take, where they run, how to install them, and what changed from v1.0.0's single
+// @layerfs/sdk package. Sources: api/README.md, api/how-to-use (agent, backend, runtime) and
+// api/agent/sdk/src on the #428 branch at fb83195e9e, and sdk/js/README.md at tag v1.0.0 for
+// the "Coming from" table.
+import { Code } from 'astro:components';
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+import Figure from './diagrams/Figure.astro';
+import TwoRoutes from './diagrams/TwoRoutes.astro';
+import ReleaseNote from './ReleaseNote.astro';
+import { packages, skill } from './sdk-calls';
+import { GITHUB, SDK_BEFORE } from '../nav';
+
+const toc = [
+  { id: 'packages', text: 'Which package' },
+  { id: 'routes', text: 'Two routes' },
+  { id: 'platforms', text: 'Where calls run' },
+  { id: 'install', text: 'Install' },
+  { id: 'from-sdk', text: `Coming from ${SDK_BEFORE}` },
+];
+
+const install = `npm init -y >/dev/null && npm pkg set type=module
+npm install --no-audit --no-fund "file:$LAYERFS_REPO/api/agent/sdk"   # the LayerFS checkout`;
+
+const hello = `import { LayerFS } from "@layerfs/agent";
+
+const layerfs = await LayerFS.open("shop");   // settings come from the environment
+try {
+  await layerfs.branch.fork("cart");
+  await layerfs.fs.write("cart", "/README.md", "# Shop\\n", "readme");
+  const own = await layerfs.sandbox.create();           // { sandbox: "1", image }
+  try {
+    const ws = await layerfs.workspace.mount(own.sandbox, "cart");
+    try {
+      const run = await layerfs.workspace.exec(ws, "timeout 110 npm test 2>&1", "step 1");
+      await layerfs.workspace.commit(ws, \`step 1: npm test (exit \${run.exitCode})\`);
+    } finally {
+      await layerfs.workspace.unmount(ws);
+    }
+  } finally {
+    await layerfs.sandbox.close(own.sandbox);
+  }
+} finally {
+  await layerfs.close();
+}`;
+
+const build = `npm --prefix "$LAYERFS_REPO/api" install              # links the three packages to each other; downloads nothing
+npm --prefix "$LAYERFS_REPO/api" run build:native     # the addon, api/binding/layerfs.node, on the host that loads it`;
+
+// [what a script wrote against @layerfs/sdk (v1.0.0), what it writes now (HTML)]
+const moved: [string, string][] = [
+  ['<code>import … from "@layerfs/sdk"</code>', '<code>import … from "@layerfs/agent"</code>'],
+  ['the <code>sdk/js</code> folder', 'the <code>api/</code> folder: <code>api/agent/sdk</code>, <code>api/agent/cli</code>, <code>api/backend</code>, <code>api/runtime</code>, and the addon at <code>api/binding/layerfs.node</code>'],
+  ['<code>new LayerFS(name, { storePath, storePolicy, … })</code>', '<code>await LayerFS.open(name)</code>, ready when it returns; <code>new LayerFS()</code> is refused'],
+  ['options on the client', 'the environment only: <code>LAYERFS_STORE_PATH</code>, <code>LAYERFS_STORE_POLICY</code>, <code>LAYERFS_DAEMON_HOST</code>, <code>LAYERFS_TRACE</code>; an options object is refused <code>InvalidInput</code>'],
+  ['<code>DSH_LAYERFS_*</code> names as fallbacks', 'not read any more: LayerFS reads only <code>LAYERFS_*</code>, and an integration that can set only its own names maps them itself'],
+  ['<code>layerfs.project.init(folder)</code>', '<code>await LayerFS.init(name, folder, timeout?)</code>, 300 s by default, answering an open client'],
+  ['<code>workspace.mount(branch, { image }?)</code>, placed in a Sandbox for you', '<code>sandbox.create({ image }?)</code>, then <code>workspace.mount(sandbox, branch)</code>: the mount names its Sandbox, and there is no placement'],
+  ['<code>operator.sandbox.list()</code>; no way to stop a Sandbox', '<code>project.list_sandboxes</code>, <code>sandbox.list_workspaces</code>, <code>sandbox.close</code>'],
+  ['<code>workspace.status(ws)</code>', '<code>backend.daemon.workspace.status(ws)</code> in <a href="/docs/sdk/integration/#backend"><code>@layerfs/backend</code></a>'],
+  ['<code>operator.*</code> reads and processes (<code>@layerfs/sdk/operator</code>)', '<a href="/docs/sdk/integration/#backend"><code>@layerfs/backend</code></a> (<code>LayerFSBackend.of(layerfs)</code>) and <a href="/docs/sdk/integration/#runtime"><code>@layerfs/runtime</code></a>; old trace names map through <code>RENAMED_METHODS</code>'],
+  ['Store calls on Linux only', 'on macOS and Windows too, through the LayerFS home\'s worker (<code>LAYERFS_WORKER_ENDPOINT</code>), which <a href="/docs/sdk/integration/#runtime-platforms"><code>@layerfs/runtime</code></a> starts'],
+  ['a Node script for every call', 'or the <a href="/docs/sdk/agent/#layerfs"><code>layerfs</code> command</a>, one call per command'],
+];
+---
+<DocsLayout current="/docs/sdk/" toc={toc}>
+  <DocHero eyebrow="SDK reference" title="JavaScript SDK" agents={[['bot', 48], ['frog', 40], ['cloud', 44]]}>
+    <p class="lede">
+      LayerFS ships three JavaScript packages, split by who calls them, on one native addon. Agents need only
+      <code>@layerfs/agent</code>. A tool that runs agents, such as DSH, also uses <code>@layerfs/runtime</code> and
+      <code>@layerfs/backend</code>.
+    </p>
+  </DocHero>
+  <ReleaseNote />
+
+  <section>
+    <h2 id="packages">Which package</h2>
+    <div class="table"><table>
+      <thead><tr><th>Package</th><th>For</th><th>What it does</th></tr></thead>
+      <tbody>
+        {packages.map((p) => (
+          <tr>
+            <td><a href={p.href}><code>{p.name}</code></a></td>
+            <td>{p.who}</td>
+            <td>{p.does}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+    <p>
+      All three share one version and load the same Rust addon, <code>layerfs.node</code>, which opens the project's
+      Store and talks to Sandbox daemons. LayerFS ships no UI and serves no HTTP: an integration draws its own views from
+      these calls. For coding agents, the <a href={skill.dir} target="_blank" rel="noopener">layerfs-js-sdk skill</a> is
+      the guide to <code>@layerfs/agent</code>.
+    </p>
+    <Code code={hello} lang="js" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="routes">Two routes</h2>
+    <ul>
+      <li><b>Store calls</b> (<code>project</code>, <code>branch</code>, <code>fs</code>, and the backend's <code>store.*</code>) open the project's Store file <b>in your process</b> and read, save and publish there. The file is <code>global/store.sqlite</code> in the project's Docker volume, named by <code>LAYERFS_STORE_PATH</code>.</li>
+      <li><b>Workspace calls</b> (<code>workspace.*</code>, <code>sandbox.*</code>, and the backend's <code>daemon.*</code>) go to the daemon in a Sandbox container, through Docker. The daemon opens the same Store.</li>
+    </ul>
+    <Figure caption="Store calls run in your process; workspace calls go through Docker to a daemon that opens the same Store.">
+      <TwoRoutes />
+    </Figure>
+  </section>
+
+  <section>
+    <h2 id="platforms">Where calls run</h2>
+    <p>
+      Every process that opens a Store must share one Linux kernel, with the Store on a local ext4, xfs or btrfs
+      filesystem. Anywhere else, Store calls fail <code>Unsupported</code>, with no fallback.
+    </p>
+    <div class="table"><table>
+      <thead><tr><th>Platform</th><th>Store calls</th><th>Workspace calls</th></tr></thead>
+      <tbody>
+        <tr><td>Linux</td><td>In your own process</td><td>The Sandbox daemon, through Docker Engine</td></tr>
+        <tr><td>macOS, through the worker</td><td>The LayerFS home's worker container, <code>layerfs-worker</code>, that runs the real SDK in Linux</td><td>The Sandbox daemon, through Docker Desktop</td></tr>
+        <tr><td>Windows, through the worker</td><td>The LayerFS home's worker, a Node process in a WSL2 Linux distribution</td><td>The Sandbox daemon, through that distribution's Docker Engine</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">
+      The worker route is open to any integration. <a href="/docs/sdk/integration/#runtime-platforms"><code>@layerfs/runtime</code></a>
+      starts the worker and hands it to <code>@layerfs/agent</code> in its own process; any other process, such as an
+      agent's command, uses it when its <code>LAYERFS_WORKER_ENDPOINT</code> names the worker's endpoint file. An agent's
+      script is the same on all three. See <a href="/docs/platform/">Platform and limits</a>.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="install">Install</h2>
+    <p>
+      The packages are folders of the LayerFS checkout's <code>api/</code> folder (<code>api/agent/sdk</code>,
+      <code>api/backend</code>, <code>api/runtime</code>); they aren't published to npm. They need Node 20 or newer. Set
+      them up once in the checkout:
+    </p>
+    <Code code={build} lang="bash" theme="github-light" />
+    <p>Then link <code>@layerfs/agent</code> into the folder your scripts run in:</p>
+    <Code code={install} lang="bash" theme="github-light" />
+    <p>
+      An integration host links <code>api/runtime</code> and <code>api/backend</code> the same way. The
+      <a href="/docs/sdk/agent/#layerfs"><code>layerfs</code> command</a>, one agent call per shell command, is the
+      checkout's <code>api/agent/cli/</code> folder: <code>npm --prefix "$LAYERFS_REPO/api/agent/cli" install</code> links
+      it to <code>@layerfs/agent</code>. The repository's
+      <a href={`${GITHUB}/blob/main/api/README.md`} target="_blank" rel="noopener">api/README.md</a> covers builds and tests.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="from-sdk">Coming from {SDK_BEFORE}</h2>
+    <p>
+      {SDK_BEFORE} shipped one package, <code>@layerfs/sdk</code>, described in its
+      <a href={`${GITHUB}/blob/${SDK_BEFORE}/sdk/js/README.md`} target="_blank" rel="noopener">README</a>. The groups
+      <code>fs</code> and <code>branch</code>, <code>project.list_branches</code>, and the Workspace calls other than mount
+      and status take the same arguments and answer the same results. What changed:
+    </p>
+    <div class="table"><table>
+      <thead><tr><th>{SDK_BEFORE}</th><th>Now</th></tr></thead>
+      <tbody>
+        {moved.map(([was, now]) => (
+          <tr><td set:html={was} /><td set:html={now} /></tr>
+        ))}
+      </tbody>
+    </table></div>
+    <p>
+      Old trace files keep the names calls had when they ran; <code>RENAMED_METHODS</code> in <code>@layerfs/agent</code>
+      maps each old name to its new one.
+    </p>
+  </section>
+</DocsLayout>
