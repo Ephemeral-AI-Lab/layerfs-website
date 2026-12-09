@@ -62,7 +62,7 @@ const refusals: [string, string, string, string, string][] = [
     'penguin',
     'Dirty',
     '<code>workspace.unmount</code> refused because the overlay holds uncommitted changes.',
-    'Files were added, edited, or deleted in the mounted Workspace since the last Commit; the refusal carries the changed paths in <code>paths</code>.',
+    'Files were added, edited, or deleted in the mounted Workspace since the last Commit; the refusal carries the uncommitted entries in <code>changes</code> (each item naming <code>path</code>, plus <code>changes_count</code> if truncated and <code>pending_merge</code>).',
     'Save them with <code>layerfs workspace commit &lt;workspace&gt; -m "..."</code>, or pass <code>--discard</code> (<code>&#123; discard: true &#125;</code>) only to abandon them.',
   ],
   [
@@ -98,7 +98,7 @@ const refusals: [string, string, string, string, string][] = [
     'Failed',
     'Operation ran and failed (folds <code>UnknownMethod</code>, <code>Cancelled</code>).',
     'The call failed after starting (or <code>store.upgrade</code> was cancelled before its commit phase). If <code>attempted: true</code> appears beside <code>error</code>, the request reached a daemon or runtime that dropped before answering, so the outcome is uncertain.',
-    'Read <code>message</code> and re-run with <code>--detail</code>; whenever <code>attempted: true</code> is present, inspect state (<code>sandbox get</code>, <code>workspace status</code>, <code>branch get</code>) before acting again.',
+    'Inspect state first (<code>sandbox get</code>, <code>workspace status</code>, <code>branch get</code>) whenever <code>attempted: true</code> is present — never re-issue the original call just to fetch <code>--detail</code>. When <code>attempted: true</code> is absent, read <code>message</code> and fix the cause before calling again.',
   ],
   [
     'cloud',
@@ -192,7 +192,7 @@ const faq: [string, string, string][] = [
   [
     'flame',
     'Should I commit a failed step, and how do I undo?',
-    'Yes. Commit after steps with a message like <code>"npm test (exit 1)"</code> so the Branch records what happened; a step that changed nothing answers <code>unchanged: true</code> without adding a Commit. History is immutable: to undo, list earlier Commits with <code>commit.list</code> and run <code>branch.fork</code> with <code>--at &lt;commit&gt;</code>.',
+    'Yes. Commit after steps with a message like <code>"npm test (exit 1)"</code> so the Branch records what happened; a step that changed nothing answers <code>unchanged: true</code> without adding a Commit. History is immutable: to undo, list earlier Commits with <code>commit.list</code> and pass the source Branch to <code>branch.fork</code> (<code>layerfs branch fork &lt;project&gt; &lt;new-branch&gt; &lt;source-branch&gt; --at &lt;commit&gt;</code>).',
   ],
   [
     'jelly',
@@ -251,7 +251,7 @@ const glossary: [string, string][] = [
       Every call is attempted once and never retried for you. A refusal answers one of{' '}
       <b>{refusals.length} public codes</b> as <code>&#123; error, message, fix? &#125;</code> plus any fields the next
       call needs (<code>commit</code> on <code>Conflict</code>, <code>op</code> on <code>Busy</code> or{' '}
-      <code>Unresolved</code>, <code>paths</code> on <code>Dirty</code>). Pass <code>--detail</code> (or{' '}
+      <code>Unresolved</code>, <code>changes</code> on <code>Dirty</code>). Pass <code>--detail</code> (or{' '}
       <code>&#123; detail: true &#125;</code> in Node) to include <code>detail.code</code> when a more specific engine
       code was folded in. The CLI exits <code>125</code> on a refusal and <code>2</code> on invalid flags;{' '}
       <code>@layerfs/node</code> throws <code>LayerFSError</code>. See{' '}
