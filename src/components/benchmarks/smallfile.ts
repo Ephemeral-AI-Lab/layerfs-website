@@ -1,11 +1,17 @@
-// smallfile results, read at build time from each release's CSVs (copied unchanged into
-// data/smallfile/v<version>/, mirroring benchmark/data/smallfile in the LayerFS repo).
-// smallfile runs each small-file operation with 4 threads over the same 100,000 files of
-// 4 KiB. The page reads the three-arm run when a release has one (three-arm/): LayerFS
-// through the JS SDK, libfuse's passthrough_ll as the FUSE baseline, and the kernel's own
-// overlayfs; the first two-arm run stays in the data folder. Numbers are copied, never
-// recomputed; ratios are derived here.
-import { parseCsv } from './fsBenchPro';
+// smallfile results: 2.0.0 reports (SQLite and PostgreSQL, read from data/bench/2.0.0/)
+// plus the archived 1.0.0 three-arm CSV release (data/smallfile/v1.0.0/) kept for the
+// collapsed archive section. Numbers are parsed directly and never recomputed.
+import { parseCsv } from './csv';
+import {
+  type Backend,
+  BENCH_SOURCE,
+  benchBlobUrl,
+  benchTreeUrl,
+  findSection,
+  loadSuiteReports,
+  parseNum,
+  stripMd,
+} from './report';
 
 const files = import.meta.glob('/data/smallfile/**/*.csv', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const csv = (version: string, name: string) => {
@@ -15,12 +21,12 @@ const csv = (version: string, name: string) => {
 
 export interface SfOp {
   op: string;
-  layerfs: number; // files/s
-  pt: number; // files/s, passthrough_ll (NaN when the run had no FUSE baseline)
-  disk: number; // files/s, kernel overlayfs
-  vsPt: number; // LayerFS ÷ FUSE baseline
-  ratio: number; // LayerFS ÷ kernel overlayfs
-  ptVsDisk: number; // FUSE baseline ÷ kernel overlayfs: the cost of FUSE alone
+  layerfs: number;
+  pt: number;
+  disk: number;
+  vsPt: number;
+  ratio: number;
+  ptVsDisk: number;
   resultL: string;
 }
 
@@ -61,3 +67,72 @@ function release(version: string, commit: string): SmallfileRelease {
 
 export const SMALLFILE = [release('1.0.0', 'e5c7aaae05')];
 export const latestSmallfile = () => SMALLFILE[SMALLFILE.length - 1];
+
+export interface Smallfile2Row {
+  case: string;
+  operation: string;
+  mountMs: number;
+  execMs: number;
+  commitMs: number;
+  unmountMs: number;
+  filesPerSec: string;
+  filesPerSecNum: number;
+}
+
+export interface Smallfile2Backend {
+  backend: Backend;
+  label: string;
+  date: string;
+  layerfsCommit: string;
+  machine: string;
+  store: string;
+  outcome: string;
+  reportUrl: string;
+  rows: Smallfile2Row[];
+  observations: string[];
+  limitations: string[];
+}
+
+function loadSmallfile2(backend: Backend): Smallfile2Backend {
+  const rep = loadSuiteReports('smallfile')[backend];
+  const batch = BENCH_SOURCE.batches[backend];
+  const res = findSection(rep, 'Results').tables[0].rows;
+  const figs = findSection(rep, 'Tool figures').tables[0].rows;
+
+  const rows: Smallfile2Row[] = res.map((r) => {
+    const cid = stripMd(r.Case);
+    const fig = figs.find((f) => stripMd(f.Case) === cid);
+    if (!fig) throw new Error(`smallfile.ts: missing tool figure for ${cid} (${backend})`);
+    const val = stripMd(fig.Value);
+    return {
+      case: cid,
+      operation: stripMd(r.Size),
+      mountMs: parseNum(r.Mount, `smallfile ${cid} Mount`),
+      execMs: parseNum(r.Exec, `smallfile ${cid} Exec`),
+      commitMs: parseNum(r.Commit, `smallfile ${cid} Commit`),
+      unmountMs: parseNum(r.Unmount, `smallfile ${cid} Unmount`),
+      filesPerSec: val,
+      filesPerSecNum: parseNum(val.replace(/\s*files\/s$/, ''), `smallfile ${cid} files/s`),
+    };
+  });
+
+  return {
+    backend,
+    label: backend === 'sqlite' ? 'SQLite' : 'PostgreSQL',
+    date: rep.date,
+    layerfsCommit: batch.layerfsCommit,
+    machine: stripMd(rep.run.Machine),
+    store: stripMd(rep.run.Store),
+    outcome: stripMd(rep.outcome),
+    reportUrl: benchBlobUrl(batch.upstreamTemplate.replace('<suite>', 'smallfile')),
+    rows,
+    observations: findSection(rep, 'Observations').bullets.map(stripMd),
+    limitations: findSection(rep, 'Limitations').bullets.map(stripMd),
+  };
+}
+
+export const SMALLFILE_2_0 = {
+  treeUrl: benchTreeUrl('fs-basic/smallfile'),
+  sqlite: loadSmallfile2('sqlite'),
+  postgresql: loadSmallfile2('postgresql'),
+};

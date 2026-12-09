@@ -4,7 +4,7 @@
 // Sandbox's own disk; then the Workspace is committed, the Commit forked and mounted
 // again, and the two trees compared entry by entry. Numbers are copied, never recomputed;
 // only per-op success shares are derived here.
-import { parseCsv } from './fsBenchPro';
+import { parseCsv } from './csv';
 
 const files = import.meta.glob('/data/fsstress/*/*.csv', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const csv = (version: string, name: string) => {

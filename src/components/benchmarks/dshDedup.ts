@@ -3,7 +3,7 @@
 // Workspace walks the 157-checkpoint DeepSeek-harness history at stride 10, 3 and 1,
 // committing every state through the JS SDK; the closed Store is weighed against a Git
 // pack of the same trees. Numbers are copied, never recomputed.
-import { parseCsv } from './fsBenchPro';
+import { parseCsv } from './csv';
 
 const files = import.meta.glob('/data/dsh-dedup/**/*.csv', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const csv = (version: string, name: string) => {

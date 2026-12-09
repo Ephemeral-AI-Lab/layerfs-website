@@ -1,11 +1,17 @@
-// mdtest results, read at build time from each release's CSVs (copied unchanged into
-// data/mdtest/v<version>/, mirroring benchmark/data/mdtest in the LayerFS repo). IOR's
-// mdtest runs metadata phases (create, stat, open/close or rename, remove) over empty
-// files and directories with 1 and 4 MPI processes. The page reads the three-arm run when
-// a release has one (three-arm/): LayerFS through the JS SDK, libfuse's passthrough_ll as
-// the FUSE baseline, and the kernel's own overlayfs; the first two-arm run stays in the
-// data folder. Numbers are copied, never recomputed; ratios are derived here.
-import { parseCsv } from './fsBenchPro';
+// mdtest results: 2.0.0 reports (SQLite and PostgreSQL, read from data/bench/2.0.0/) plus
+// the archived 1.0.0 three-arm CSV release (data/mdtest/v1.0.0/) kept for the collapsed
+// archive section. Numbers are parsed directly and never recomputed.
+import { parseCsv } from './csv';
+import {
+  type Backend,
+  BENCH_SOURCE,
+  benchBlobUrl,
+  benchTreeUrl,
+  findSection,
+  loadSuiteReports,
+  parseNum,
+  stripMd,
+} from './report';
 
 const files = import.meta.glob('/data/mdtest/**/*.csv', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const csv = (version: string, name: string) => {
@@ -17,7 +23,6 @@ export type MdArm = 'layerfs' | 'passthrough-fuse' | 'sandbox-disk';
 export interface MdRow { case: string; arm: MdArm; procs: number; items: number; unique: boolean; phase: string; opsPerS: number }
 
 export const COLUMNS = ['creation', 'stat', 'read / rename', 'removal'] as const;
-/** Phases that change the namespace; read (open/close of an empty file) and stat are served from cache. */
 export const WRITE_COLUMNS = ['creation', 'removal'] as const;
 const column = (phase: string) =>
   phase.endsWith('_creation') ? 'creation' : phase.endsWith('_stat') ? 'stat' : phase.endsWith('_read') || phase.endsWith('_rename') ? 'read / rename' : phase.endsWith('_removal') ? 'removal' : null;
@@ -53,11 +58,11 @@ export const latestMdtest = () => MDTEST[MDTEST.length - 1];
 
 export interface MdCell {
   layerfs: number;
-  pt?: number; // ops/s, passthrough_ll (absent without a FUSE baseline, or when it did not finish)
+  pt?: number;
   disk: number;
-  ratio: number; // LayerFS ÷ kernel overlayfs
-  vsPt: number; // LayerFS ÷ FUSE baseline (NaN without one)
-  ptVsDisk: number; // FUSE baseline ÷ kernel overlayfs: the cost of FUSE alone
+  ratio: number;
+  vsPt: number;
+  ptVsDisk: number;
 }
 export interface MdMatrixRow {
   label: string;
@@ -65,15 +70,10 @@ export interface MdMatrixRow {
   procs: number;
   items: number;
   unique: boolean;
-  ptFailed: boolean; // three-arm run, and the FUSE baseline recorded no phase for this case
+  ptFailed: boolean;
   cells: Record<string, MdCell | undefined>;
 }
 
-/**
- * The ratio matrix: one row per case and kind (files or directories), one cell per phase
- * column with every arm's ops/s and the ratios. Tree creation/removal phases (a few ms,
- * below mdtest's resolution on the disk) and the Commit passes are left out.
- */
 export function matrix(r: MdtestRelease): MdMatrixRow[] {
   const cases = [...new Set(r.rows.map((x) => x.case))].filter((c) => !c.startsWith('commit-'));
   const out: MdMatrixRow[] = [];
@@ -98,10 +98,6 @@ export function matrix(r: MdtestRelease): MdMatrixRow[] {
   return out;
 }
 
-/**
- * LayerFS ÷ FUSE baseline over the phases that change the namespace (create, remove, and
- * the directory rename), for one process count: [min, max], or undefined without a baseline.
- */
 export function writeRange(m: MdMatrixRow[], procs: number): [number, number] | undefined {
   const xs = m
     .filter((row) => row.procs === procs)
@@ -109,3 +105,70 @@ export function writeRange(m: MdMatrixRow[], procs: number): [number, number] | 
     .filter((x): x is number => x !== undefined && Number.isFinite(x));
   return xs.length ? [Math.min(...xs), Math.max(...xs)] : undefined;
 }
+
+export interface Mdtest2Row {
+  case: string;
+  size: string;
+  mountMs: number;
+  execMs: number;
+  commitMs: number;
+  unmountMs: number;
+  figures: { label: string; value: string }[];
+}
+
+export interface Mdtest2Backend {
+  backend: Backend;
+  label: string;
+  date: string;
+  layerfsCommit: string;
+  machine: string;
+  store: string;
+  outcome: string;
+  reportUrl: string;
+  rows: Mdtest2Row[];
+  observations: string[];
+  limitations: string[];
+}
+
+function loadMdtest2(backend: Backend): Mdtest2Backend {
+  const rep = loadSuiteReports('mdtest')[backend];
+  const batch = BENCH_SOURCE.batches[backend];
+  const res = findSection(rep, 'Results').tables[0].rows;
+  const figs = findSection(rep, 'Tool figures').tables[0].rows;
+
+  const rows: Mdtest2Row[] = res.map((r) => {
+    const cid = stripMd(r.Case);
+    const figures = figs
+      .filter((f) => stripMd(f.Case) === cid)
+      .map((f) => ({ label: stripMd(f.Figure), value: stripMd(f.Value) }));
+    return {
+      case: cid,
+      size: stripMd(r.Size),
+      mountMs: parseNum(r.Mount, `mdtest ${cid} Mount`),
+      execMs: parseNum(r.Exec, `mdtest ${cid} Exec`),
+      commitMs: parseNum(r.Commit, `mdtest ${cid} Commit`),
+      unmountMs: parseNum(r.Unmount, `mdtest ${cid} Unmount`),
+      figures,
+    };
+  });
+
+  return {
+    backend,
+    label: backend === 'sqlite' ? 'SQLite' : 'PostgreSQL',
+    date: rep.date,
+    layerfsCommit: batch.layerfsCommit,
+    machine: stripMd(rep.run.Machine),
+    store: stripMd(rep.run.Store),
+    outcome: stripMd(rep.outcome),
+    reportUrl: benchBlobUrl(batch.upstreamTemplate.replace('<suite>', 'mdtest')),
+    rows,
+    observations: findSection(rep, 'Observations').bullets.map(stripMd),
+    limitations: findSection(rep, 'Limitations').bullets.map(stripMd),
+  };
+}
+
+export const MDTEST_2_0 = {
+  treeUrl: benchTreeUrl('fs-basic/mdtest'),
+  sqlite: loadMdtest2('sqlite'),
+  postgresql: loadMdtest2('postgresql'),
+};

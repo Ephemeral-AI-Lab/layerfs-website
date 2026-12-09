@@ -70,7 +70,7 @@ const category = CATEGORIES.find((c) => c.id === suite.category)!;
 
   <div class="flex items-start gap-x-2">
     <span class={`${label} pt-px`}>Ran on</span>
-    <div class={`grid min-w-0 flex-1 gap-x-6 gap-y-3 ${shown.length > 1 ? 'md:grid-cols-3' : ''}`}>
+    <div class={`grid min-w-0 flex-1 gap-x-6 gap-y-3 ${shown.length === 2 ? 'md:grid-cols-2' : shown.length > 2 ? 'md:grid-cols-3' : ''}`}>
       {shown.map((v) => (
         <div class="min-w-0">
           {shown.length > 1 && <p class="m-0 mb-1 font-mono text-[11.5px] font-semibold text-ink">v{v.version}</p>}

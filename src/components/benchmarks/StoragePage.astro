@@ -1,0 +1,215 @@
+---
+// Storage 2.0 page: SQLite (normal) as primary column with whole-file unique copy-up
+// reference beside every row across dedupe, deltas, compression, history-growth and
+// compact; PostgreSQL in the sidebar marked page-level (directional comparison only).
+import BenchShell from './BenchShell.astro';
+import SuiteHeader from './SuiteHeader.astro';
+import { SUITES } from './suites';
+import { STORAGE, STORAGE_CASE_DESC, type StorageSuiteId } from './storage';
+
+const sq = STORAGE.sqlite;
+const pg = STORAGE.postgresql;
+
+const suiteMeta: { id: StorageSuiteId; title: string; summary: string }[] = [
+  { id: 'dedupe', title: 'Deduplication (dedupe)', summary: 'Repeated trees within one Commit (M02) and across 10 projects in one Store (M09).' },
+  { id: 'deltas', title: 'Delta encoding (deltas)', summary: 'In-place, temp+mv, and copy+rm edits on text trees (M03–M05), 64 MiB binary edits (M06), and SQLite DB + VACUUM (M08).' },
+  { id: 'compression', title: 'Compression & per-type ratios (compression)', summary: '10,000 tiny files (M01), 64 MiB random/zeros/text (M07), and 7 real file formats (M10).' },
+  { id: 'history-growth', title: 'History growth (history-growth)', summary: '101 Commits on 1 Branch (H01), across 20 Branches (H02), and 20 Branches sharing 1 Commit (H03).' },
+  { id: 'compact', title: 'Reclamation via store compact (compact)', summary: 'Removing 15/20 Branches (R1) or 90/100 Branches (R2) and running store compact.' },
+];
+
+const fmtMbFromB = (b: number) => (b / 1e6).toFixed(2);
+const fmtBytes = (b: number) => b.toLocaleString('en-US');
+---
+<BenchShell title="Storage" crumb="Storage">
+  <Fragment slot="lede">
+    Store bytes across all five <code>fs-storage</code> suites on LayerFS 2.0 (<code>c85cef5569</code>,
+    <code>x86_64</code> WSL2). Every row includes <b>Whole-file unique</b> (what overlayfs or Docker-layer
+    copy-up would store). SQLite (<code>normal</code>) is primary; PostgreSQL (<code>pg_database_size</code>)
+    sits in the side column as a directional page-level reference only.
+  </Fragment>
+
+  <SuiteHeader suite={SUITES['storage']} />
+
+  <div class="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_410px]">
+    {/* Primary column: SQLite */}
+    <div class="min-w-0 space-y-8">
+      {suiteMeta.map((meta) => {
+        const s = sq.suites[meta.id];
+        return (
+          <section class="rounded-card overflow-hidden border border-line bg-white">
+            <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-tab px-4 py-3">
+              <div>
+                <h2 class="m-0 font-mono text-[14px] font-semibold text-ink">{meta.title}</h2>
+                <p class="m-0 mt-0.5 text-[13px] text-muted">{meta.summary}</p>
+              </div>
+              <a href={s.reportUrl} target="_blank" rel="noopener" class="font-mono text-[11px] text-blue no-underline hover:underline">
+                SQLite report ({s.date}) ↗
+              </a>
+            </header>
+
+            <div class="scrollbars overflow-x-auto">
+              <table class="w-full min-w-[740px] border-collapse text-[12.5px]">
+                <thead>
+                  <tr class="border-b border-line text-left font-mono text-[11px] text-faint">
+                    <th scope="col" class="px-3 py-2 font-medium">Case</th>
+                    <th scope="col" class="px-3 py-2 font-medium">Route</th>
+                    <th scope="col" class="px-3 py-2 text-right font-medium">Commits</th>
+                    <th scope="col" class="px-3 py-2 text-right font-medium">Raw MB</th>
+                    <th scope="col" class="px-3 py-2 text-right font-medium">SQLite Stored MB</th>
+                    <th scope="col" class="px-3 py-2 text-right font-medium">Raw ÷ stored</th>
+                    <th scope="col" class="px-3 py-2 text-right font-medium">Dedup / Comp</th>
+                    <th scope="col" class="px-3 py-2 text-right font-medium">Whole-file unique</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.headline.map((row) => {
+                    const wfuMb = fmtMbFromB(row.wholeFileUniqueBytes);
+                    const pct = Math.min((row.storedMb / (row.wholeFileUniqueBytes / 1e6)) * 100, 100);
+                    return (
+                      <tr class="border-b border-line-2 last:border-0">
+                        <th scope="row" class="px-3 py-2 text-left align-top font-mono font-semibold text-ink">
+                          {row.case}
+                          <span class="block max-w-[220px] text-[11px] font-normal text-faint">{STORAGE_CASE_DESC[row.case] ?? ''}</span>
+                        </th>
+                        <td class="px-3 py-2 align-top font-mono text-muted">{row.route}</td>
+                        <td class="px-3 py-2 text-right align-top font-mono text-muted tabular-nums">{row.commits}</td>
+                        <td class="px-3 py-2 text-right align-top font-mono text-muted tabular-nums">{row.rawMb.toFixed(2)}</td>
+                        <td class="px-3 py-2 text-right align-top font-mono font-semibold text-blue tabular-nums">{row.storedMb.toFixed(2)}</td>
+                        <td class="px-3 py-2 text-right align-top font-mono font-semibold text-green-text tabular-nums">{row.rawOverStored}</td>
+                        <td class="px-3 py-2 text-right align-top font-mono text-[11.5px] text-ink-2 tabular-nums">
+                          {row.dedup} / {row.compression}
+                        </td>
+                        <td class="px-3 py-2 text-right align-top font-mono tabular-nums">
+                          <span class="block text-ink-2">{wfuMb} MB</span>
+                          <span class="block text-[10.5px] text-ghost">{row.wholeFileUniqueRaw} B</span>
+                          <span class="mt-1 ml-auto block h-1 w-20 bg-[#F4F2EC]" title={`Stored ${row.storedMb} MB vs whole-file unique ${wfuMb} MB`}>
+                            <span class="block h-full bg-blue" style={{ width: Math.max(pct, 2) + '%' }} />
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {meta.id === 'compression' && (
+              <div class="border-t border-line-2 bg-[#FAF9F6] px-4 py-3">
+                <p class="m-0 font-mono text-[11px] font-medium text-faint uppercase">M10 per-file-type compression ratios (canonical ÷ stored)</p>
+                <div class="mt-2 flex flex-wrap gap-2">
+                  {sq.typeRatios.map((t) => (
+                    <span class="rounded-ui border border-line-2 bg-white px-2.5 py-1 font-mono text-[12px] text-ink-2">
+                      {t.kind} <b class="text-blue">{t.ratio}</b>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {meta.id === 'compact' && (
+              <div class="border-t border-line-2 bg-[#FAF9F6] p-4">
+                <p class="m-0 font-mono text-[11px] font-medium text-faint uppercase">SQLite store compact details</p>
+                <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {sq.compactDetails.map((c) => (
+                    <div class="rounded-ui border border-line-2 bg-white p-3 font-mono text-[11.5px]">
+                      <div class="flex items-center justify-between">
+                        <span class="font-semibold text-ink">{c.case} ({c.branchesBefore} → {c.branchesAfter} Branches)</span>
+                        <span class={c.freedBytes > 0 ? 'font-semibold text-green-text' : 'text-faint'}>
+                          freed {fmtBytes(c.freedBytes)} B
+                        </span>
+                      </div>
+                      <p class="m-0 mt-1 text-muted">
+                        Store size: {fmtBytes(c.sizeBeforeBytes)} → {fmtBytes(c.sizeAfterBytes)} B
+                      </p>
+                      <p class="m-0 mt-0.5 text-muted">
+                        stored_bytes: {fmtBytes(c.storedBeforeBytes)} → {fmtBytes(c.storedAfterBytes)} B · dead {fmtBytes(c.deadBytes)} B · peak temp {fmtBytes(c.peakTempBytes)} B
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div class="border-t border-line-2 px-4 py-2.5 text-[12.5px] text-muted">
+              <ul class="m-0 list-disc space-y-0.5 pl-4">
+                {s.observations.map((obs) => <li>{obs}</li>)}
+              </ul>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+
+    {/* Sidebar: PostgreSQL directional comparison */}
+    <aside class="space-y-4">
+      <div class="rounded-card border border-dashed border-[#D9A441] bg-[#FDF6E6]/60 p-4">
+        <p class="m-0 font-mono text-[11.5px] font-semibold text-[#7A5410] uppercase">PostgreSQL (sidebar · directional only)</p>
+        <p class="m-0 mt-1.5 text-[13px] leading-relaxed text-[#7A5410]">
+          PostgreSQL Store bytes come from <code>pg_database_size</code> (allocated database pages) rather than a single SQLite file. Read against SQLite for direction only (<code>按页统计，只能看方向</code>).
+        </p>
+        <dl class="m-0 mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 font-mono text-[11px] text-[#7A5410]">
+          <dt>Commit</dt><dd class="m-0"><code>{pg.layerfsCommit.slice(0, 10)}</code> ({pg.date})</dd>
+          <dt>Profile</dt><dd class="m-0">PG 17.12 · synchronous_commit=local</dd>
+        </dl>
+      </div>
+
+      {suiteMeta.map((meta) => {
+        const s = pg.suites[meta.id];
+        return (
+          <section class="rounded-card border border-line bg-white p-4">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="m-0 font-mono text-[12.5px] font-semibold text-ink">{meta.id} (PG pages)</h3>
+              <a href={s.reportUrl} target="_blank" rel="noopener" class="font-mono text-[11px] text-blue no-underline hover:underline">report ↗</a>
+            </div>
+            <div class="scrollbars mt-2 overflow-x-auto">
+              <table class="w-full min-w-[330px] border-collapse font-mono text-[11.5px]">
+                <thead>
+                  <tr class="border-b border-line-2 text-left text-[10.5px] text-faint">
+                    <th scope="col" class="py-1 pr-2 font-medium">Case</th>
+                    <th scope="col" class="py-1 px-1.5 text-right font-medium">Stored MB</th>
+                    <th scope="col" class="py-1 px-1.5 text-right font-medium">Raw ÷ stored</th>
+                    <th scope="col" class="py-1 pl-1.5 text-right font-medium">Whole-file unique</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.headline.map((row) => (
+                    <tr class="border-b border-line-2 last:border-0">
+                      <td class="py-1.5 pr-2 align-top font-medium text-ink-2">{row.case}</td>
+                      <td class="py-1.5 px-1.5 text-right align-top text-ink tabular-nums">{row.storedMb.toFixed(2)}</td>
+                      <td class="py-1.5 px-1.5 text-right align-top font-semibold text-blue tabular-nums">{row.rawOverStored}</td>
+                      <td class="py-1.5 pl-1.5 text-right align-top tabular-nums">
+                        <span class="block text-ink-2">{fmtMbFromB(row.wholeFileUniqueBytes)} MB</span>
+                        <span class="block text-[10px] text-ghost">{row.wholeFileUniqueRaw} B</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {meta.id === 'compact' && (
+              <div class="mt-2.5 space-y-1 border-t border-line-2 pt-2 font-mono text-[11px] text-muted">
+                {pg.compactDetails.map((c) => (
+                  <p class="m-0">
+                    <b class="text-ink-2">{c.case}</b>: size {fmtBytes(c.sizeBeforeBytes)} → {fmtBytes(c.sizeAfterBytes)} B · freed {fmtBytes(c.freedBytes)} B (reusable 0: pg in-place)
+                  </p>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </aside>
+  </div>
+
+  <p class="m-0 mt-6 font-mono text-[12px] text-faint">
+    Sources pinned to <code>adfa4f402</code>:{' '}
+    <a href={STORAGE.treeUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">fs-storage</a> ·{' '}
+    {suiteMeta.map((m, i) => (
+      <>
+        {i > 0 && ' · '}
+        <a href={sq.suites[m.id].reportUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">{m.id} (SQLite)</a>
+      </>
+    ))}
+  </p>
+</BenchShell>

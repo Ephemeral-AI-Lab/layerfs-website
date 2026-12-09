@@ -1,10 +1,14 @@
 ---
 // The frame every benchmarks page shares: the site header, a breadcrumb back to the
-// index, the title and lede, and for a suite that has not run, a banner saying every
-// number on the page is made up.
+// index, optional mock or 1.0.0 archived banners, the title and lede, and the page body.
 import Header from '../Header.astro';
 
-const { title, crumb, mock = false } = Astro.props as { title: string; crumb?: string; mock?: boolean };
+const { title, crumb, mock = false, archived } = Astro.props as {
+  title: string;
+  crumb?: string;
+  mock?: boolean;
+  archived?: boolean | string;
+};
 ---
 <Header />
 <div class="mx-auto max-w-[1440px] px-4 pt-8 pb-16 sm:px-8 sm:pt-10">
@@ -19,6 +23,17 @@ const { title, crumb, mock = false } = Astro.props as { title: string; crumb?: s
     <p role="note" class="mb-5 flex items-start gap-2.5 rounded-card border border-dashed border-[#D9A441] bg-[#FDF6E6] px-3.5 py-2.5 font-mono text-[12.5px] leading-relaxed text-[#7A5410]">
       <span class="flex-none font-semibold">MOCK DATA</span>
       <span>This suite has not run. Every number on this page is made up to show the layout and will be replaced by its first release receipts.</span>
+    </p>
+  )}
+  {archived && (
+    <p role="note" class="mb-5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-card border border-dashed border-[#D9A441] bg-[#FDF6E6] px-3.5 py-2.5 text-[14px] leading-relaxed text-[#7A5410]">
+      <span class="rounded-tag border border-dashed border-[#D9A441] bg-white/70 px-2 py-0.5 font-mono text-[11.5px] font-semibold">
+        {typeof archived === 'string' ? `${archived} · archived` : '1.0.0 · archived'}
+      </span>
+      <span>
+        Kept as a pre-2.0 archive (<code>Disposable</code> profile, <code>synchronous=OFF</code>). Not comparable with{' '}
+        <a href="/benchmarks/" class="font-medium text-blue underline decoration-[#2F5BB555] underline-offset-3 hover:decoration-current">2.0 results</a>.
+      </span>
     </p>
   )}
   <p class="m-0 font-mono text-[13px] tracking-[0.12em] text-blue uppercase">Benchmarks</p>
