@@ -4,7 +4,7 @@
 // reads, writes, mapped I/O, truncates and range ops, run through sandbox.exec in a
 // LayerFS Workspace and in the same Sandbox's own disk. Numbers are copied, never
 // recomputed; only sums and ratios are derived here.
-import { parseCsv } from './fsBenchPro';
+import { parseCsv } from './csv';
 
 const files = import.meta.glob('/data/fsx/*/*.csv', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const csv = (version: string, name: string) => {

@@ -22,7 +22,7 @@ const fmt = (sec: number | null) => (sec === null ? '—' : sec < 1 ? (sec * 100
 const BAR: Record<string, string> = { PASS: '#3E9B74', EXCEPTION: '#D9A441', WARN: '#E7B95A', MISS: '#E07A5A', FAIL: '#C2452A', REUSED: '#C9C3B8', 'N/A': '#DDD8CE' };
 const slug = (f: string) => f.replaceAll('_', '-');
 ---
-<BenchShell title="fs-bench-pro" crumb="fs-bench-pro">
+<BenchShell title="fs-bench-pro" crumb="fs-bench-pro" archived="1.0.0">
   <Fragment slot="lede">
     Agent filesystem workflows on a real Store: forking and merging Branches, editing files of every
     size, dedup across Branches, reading old history and mixed load. Each case runs once (seed 1) from

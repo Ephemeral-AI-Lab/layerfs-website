@@ -4,7 +4,7 @@
 // the Sandbox's own disk, as uid 501 (never root), through the JS SDK. Only an assertion
 // that fails on LayerFS and passes on the reference counts against LayerFS. Numbers are
 // copied, never recomputed.
-import { parseCsv } from './fsBenchPro';
+import { parseCsv } from './csv';
 
 const files = import.meta.glob('/data/pjdfstest/*/*.csv', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const summaries = import.meta.glob('/data/pjdfstest/*/summary.json', { import: 'default', eager: true }) as Record<string, Summary>;

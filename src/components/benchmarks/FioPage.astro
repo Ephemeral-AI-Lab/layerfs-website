@@ -1,17 +1,16 @@
 ---
-// fio: data I/O. The page leads with completeness and the Commit, then the like-for-like
-// comparison against a FUSE baseline (libfuse's passthrough_ll in the same run), marking
-// rows the page cache answered and the fsync row, then why the kernel path is not
-// like-for-like, one row per job with all three arms, what it says and what to read with
-// care.
+// fio: 2.0.0 absolute I/O rates on SQLite and PostgreSQL (no baseline arm), plus the
+// archived 1.0.0 three-arm comparison collapsed below.
 import BenchShell from './BenchShell.astro';
 import Mark from '../Mark.astro';
 import SuiteHeader from './SuiteHeader.astro';
+import BackendSwitch from './BackendSwitch.astro';
 import { SUITES } from './suites';
 import NotLikeForLike from './NotLikeForLike.astro';
-import { latestFio } from './fio';
+import { FIO_2_0, latestFio } from './fio';
 import { BASELINE, BASELINE_LONG, BASELINE_NOTES, REFERENCE } from './scope';
 
+const backends = [FIO_2_0.sqlite, FIO_2_0.postgresql];
 const r = latestFio();
 const three = r.run === 'three-arm';
 const runs = r.jobs.filter((j) => !j.job.endsWith('(write)'));
@@ -21,123 +20,180 @@ const k = (n: number) => Math.round(n).toLocaleString('en-US');
 const mbs = (n: number) => (n >= 100 ? k(n) : n.toFixed(n >= 10 ? 1 : 2)) + ' MB/s';
 const us = (n: number) => (n >= 1000 ? (n / 1000).toFixed(1) + ' ms' : n.toFixed(n >= 10 ? 0 : 1) + ' µs');
 const label = (j: (typeof r.jobs)[number]) => `${j.rw} ${j.bs}${j.numjobs > 1 ? ` × ${j.numjobs} jobs` : ''}${j.direct ? ' · O_DIRECT' : ''}${j.sync !== 'none' ? ' · ' + j.sync : ''}`;
-// Rows that compare filesystems: the baseline passed, the page cache did not answer every arm,
-// and the job is not the fsync row.
 const fair = r.jobs.filter((j) => !Number.isNaN(j.vsPt) && !j.cacheServed && j.comparable);
-// One name per job: the mixed job's read and write rows count once.
 const names = (xs: typeof fair) => [...new Set(xs.map((j) => j.job.replace(/ \((read|write)\)$/, '')))];
 const ahead = names(fair.filter((j) => j.vsPt >= 1.05)), behind = names(fair.filter((j) => j.vsPt < 0.95));
 const note = (j: (typeof r.jobs)[number]) =>
   j.pt && j.pt.result !== 'PASS' ? 'baseline failed (EINVAL)' : !j.comparable ? 'fsync: baseline flushes, Disposable does not' : j.cacheServed ? 'page cache on every arm' : '';
-const scale = (x: number) => Math.max(Math.min(Math.log2(x) / 2, 1), -1); // ±4× fills half the bar
+const scale = (x: number) => Math.max(Math.min(Math.log2(x) / 2, 1), -1);
 ---
 <BenchShell title="fio" crumb="fio">
   <Fragment slot="lede">
-    The standard I/O workload tool: sequential and random reads and writes, buffered and direct, one job with an fsync after
-    every write, 20 seconds each. Every job runs in a LayerFS v{r.version} Workspace through
-    <code class="font-mono text-[14px] text-ink-2">sandbox.exec</code>, on a FUSE baseline (libfuse's passthrough_ll), and on the kernel's own overlayfs.
+    Standard sequential and random I/O inside a mounted LayerFS 2.0 Workspace (<code>sync</code> engine,
+    <code>iodepth=1</code>, no baseline arm). 2.0 results measure pre-release main on SQLite and PostgreSQL;
+    the 1.0.0 three-arm run is kept in the collapsed archive below and is not comparable.
   </Fragment>
 
   <SuiteHeader suite={SUITES['fio']} />
 
-  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Completeness and the Commit</h2>
-  <section aria-label="Completeness and Commit" class="grid grid-cols-1 rounded-card overflow-hidden border border-line bg-white md:grid-cols-2">
-    <div class="flex flex-col gap-2 p-5 sm:p-6">
-      <div class="flex items-center gap-2.5"><Mark size={24} class="flex-none" /><span class="font-mono text-[15px] font-semibold text-blue">LayerFS v{r.version}</span></div>
-      <p class="m-0 font-mono text-[clamp(34px,5vw,52px)] leading-none font-semibold text-ink tabular-nums">{lfPass} / {runs.length} <span class="text-[0.45em] text-green-text">PASS</span></p>
-      <p class="m-0 font-mono text-[13px] text-ink-2">every LayerFS job, O_DIRECT included{ptFail.length > 0 ? ` · the FUSE baseline failed ${ptFail.map((j) => j.job).join(', ')}` : ''}</p>
-    </div>
-    <div class="flex flex-col gap-2 border-t border-line p-5 sm:p-6 md:border-t-0 md:border-l">
-      <span class="font-mono text-[12px] text-faint">one Commit of the files fio left</span>
-      <p class="m-0 font-mono text-[clamp(26px,3.4vw,38px)] leading-none font-semibold text-ink tabular-nums">{(r.commitRow.ms / 1000).toFixed(1)} s</p>
-      <p class="m-0 font-mono text-[12.5px] text-faint">{(r.commitRow.logical / 1e9).toFixed(2)} GB logical · {(r.commitRow.newStored / 1e9).toFixed(2)} GB newly stored</p>
-    </div>
-  </section>
+  <BackendSwitch
+    backends={[
+      { id: 'sqlite', label: 'SQLite (2026-12-02)', date: FIO_2_0.sqlite.date, commit: FIO_2_0.sqlite.layerfsCommit, machine: FIO_2_0.sqlite.machine, profile: FIO_2_0.sqlite.store, reportUrl: FIO_2_0.sqlite.reportUrl },
+      { id: 'postgresql', label: 'PostgreSQL (2026-12-03)', date: FIO_2_0.postgresql.date, commit: FIO_2_0.postgresql.layerfsCommit, machine: FIO_2_0.postgresql.machine, profile: FIO_2_0.postgresql.store, reportUrl: FIO_2_0.postgresql.reportUrl },
+    ]}
+    extraNote="2.0 fs-basic ran LayerFS only (no FUSE baseline or kernel reference). For 1 MiB block jobs (F01, F02), MiB/s and IOPS are numerically equal because each I/O transfers 1 MiB."
+  />
 
-  {three && (
-    <>
-      <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Against a FUSE baseline</h2>
+  <h2 class="mt-8 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">2.0.0 pre-release · Absolute rates &amp; CLI call times</h2>
+  <div class="grid grid-cols-1 gap-4 xl:grid-cols-2" data-backend-grid data-mode="both">
+    {backends.map((b) => (
+      <section data-backend-col={b.backend} class="rounded-card overflow-hidden border border-line bg-white">
+        <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-tab px-4 py-2.5">
+          <span class="font-mono text-[13px] font-semibold text-ink">{b.label}</span>
+          <span class="font-mono text-[11.5px] text-green-text">{b.outcome}</span>
+        </header>
+        <div class="scrollbars overflow-x-auto">
+          <table class="w-full min-w-[540px] border-collapse text-[12.5px]">
+            <thead>
+              <tr class="border-b border-line text-left font-mono text-[11px] text-faint">
+                <th scope="col" class="px-3 py-2 font-medium">Case</th>
+                <th scope="col" class="px-3 py-2 font-medium">Job</th>
+                <th scope="col" class="px-3 py-2 text-right font-medium">Throughput</th>
+                <th scope="col" class="px-3 py-2 text-right font-medium">IOPS</th>
+                <th scope="col" class="px-3 py-2 text-right font-medium">Mount / Exec / Commit / Unmount (ms)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {b.rows.map((row) => (
+                <tr class="border-b border-line-2 last:border-0">
+                  <th scope="row" class="px-3 py-2 text-left font-mono font-semibold text-ink">{row.case}</th>
+                  <td class="px-3 py-2 font-mono text-ink-2">{row.size}</td>
+                  <td class="px-3 py-2 text-right font-mono font-semibold text-blue tabular-nums">{row.mibPerSec}</td>
+                  <td class="px-3 py-2 text-right font-mono text-ink-2 tabular-nums">{row.iops}</td>
+                  <td class="px-3 py-2 text-right font-mono text-[11.5px] text-muted tabular-nums">
+                    {row.mountMs.toFixed(1)} / {row.execMs.toFixed(1)} / {row.commitMs.toFixed(1)} / {row.unmountMs.toFixed(1)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="border-t border-line-2 bg-[#FAF9F6] px-4 py-3">
+          <p class="m-0 font-mono text-[11px] text-faint uppercase">Notes from report</p>
+          <ul class="m-0 mt-1.5 list-disc space-y-1 pl-4 text-[12.5px] text-muted">
+            {b.limitations.map((l) => <li>{l}</li>)}
+          </ul>
+        </div>
+      </section>
+    ))}
+  </div>
+
+  <p class="m-0 mt-4 font-mono text-[12px] text-faint">
+    2.0 sources: <a href={FIO_2_0.treeUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">fs-basic/fio</a> ·{' '}
+    <a href={FIO_2_0.sqlite.reportUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">SQLite report</a> ·{' '}
+    <a href={FIO_2_0.postgresql.reportUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">PostgreSQL report</a> (pinned to <code>adfa4f402</code>).
+  </p>
+
+  <details class="mt-12 rounded-card border border-dashed border-[#D9A441] bg-[#FDF6E6]/40 p-5">
+    <summary class="flex cursor-pointer flex-wrap items-center gap-2 font-mono text-[13px] font-semibold text-[#7A5410]">
+      <span class="rounded-tag border border-dashed border-[#D9A441] bg-white px-2 py-0.5 text-[11.5px]">1.0.0 · archived</span>
+      <span>Archived LayerFS 1.0.0 three-arm comparison (arm64 Mac, Disposable profile — expand)</span>
+    </summary>
+    <div class="mt-5">
       <p class="m-0 mb-4 text-[14px] text-muted">
-        The like-for-like comparison: {BASELINE_LONG}, same jobs, same run. Where the filesystems themselves are compared, LayerFS is ahead in
-        <b class="text-ink">{ahead.length}</b> ({ahead.join(', ')}) and behind in <b class="text-ink">{behind.length}</b> ({behind.join(', ')}).
-        Rows the page cache answered on every arm, and the fsync row, are shown but not counted.
+        Measured on LayerFS v{r.version} (<code>Disposable</code> Store, <code>psync</code>, 20 s per job, arm64 Mac) with a FUSE baseline and kernel overlayfs. Kept separate from 2.0 because profile, host and job parameters differ.
       </p>
+
+      <h2 class="mt-6 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">1.0.0 · Completeness and the Commit</h2>
+      <section aria-label="Completeness and Commit" class="grid grid-cols-1 rounded-card overflow-hidden border border-line bg-white md:grid-cols-2">
+        <div class="flex flex-col gap-2 p-5 sm:p-6">
+          <div class="flex items-center gap-2.5"><Mark size={24} class="flex-none" /><span class="font-mono text-[15px] font-semibold text-blue">LayerFS v{r.version}</span></div>
+          <p class="m-0 font-mono text-[clamp(34px,5vw,52px)] leading-none font-semibold text-ink tabular-nums">{lfPass} / {runs.length} <span class="text-[0.45em] text-green-text">PASS</span></p>
+          <p class="m-0 font-mono text-[13px] text-ink-2">every LayerFS job, O_DIRECT included{ptFail.length > 0 ? ` · the FUSE baseline failed ${ptFail.map((j) => j.job).join(', ')}` : ''}</p>
+        </div>
+        <div class="flex flex-col gap-2 border-t border-line p-5 sm:p-6 md:border-t-0 md:border-l">
+          <span class="font-mono text-[12px] text-faint">one Commit of the files fio left</span>
+          <p class="m-0 font-mono text-[clamp(26px,3.4vw,38px)] leading-none font-semibold text-ink tabular-nums">{(r.commitRow.ms / 1000).toFixed(1)} s</p>
+          <p class="m-0 font-mono text-[12.5px] text-faint">{(r.commitRow.logical / 1e9).toFixed(2)} GB logical · {(r.commitRow.newStored / 1e9).toFixed(2)} GB newly stored</p>
+        </div>
+      </section>
+
+      {three && (
+        <>
+          <h2 class="mt-8 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">1.0.0 · Against a FUSE baseline</h2>
+          <p class="m-0 mb-4 text-[14px] text-muted">
+            {BASELINE_LONG}, same jobs, same run. Ahead in <b class="text-ink">{ahead.length}</b> ({ahead.join(', ')}) and behind in <b class="text-ink">{behind.length}</b> ({behind.join(', ')}).
+          </p>
+          <div class="rounded-card overflow-hidden border border-line bg-white">
+            <ol class="m-0 list-none p-0">
+              {r.jobs.map((j) => {
+                const ok = !Number.isNaN(j.vsPt);
+                const counted = ok && !j.cacheServed && j.comparable;
+                const w = ok ? scale(j.vsPt) : 0;
+                return (
+                  <li class={`grid grid-cols-[1fr_76px] items-center gap-x-3 gap-y-1 border-b border-line-2 px-4 py-2 last:border-0 sm:grid-cols-[180px_1fr_76px_220px] ${counted ? '' : 'bg-[#FAF9F6]'}`}>
+                    <span class="font-mono text-[12.5px] font-medium text-ink">{j.job}</span>
+                    <span class="order-3 col-span-2 flex h-2.5 sm:order-none sm:col-span-1">
+                      <span class="relative flex-1 bg-[#F4F2EC]">{ok && w < 0 && <span class={`absolute inset-y-0 right-0 ${counted ? 'bg-[#B5A88F]' : 'bg-[#DDD6C6]'}`} style={{ width: -w * 100 + '%' }} />}</span>
+                      <span class="w-px bg-ink/40" />
+                      <span class="relative flex-1 bg-[#F4F2EC]">{ok && w > 0 && <span class={`absolute inset-y-0 left-0 ${counted ? 'bg-blue' : 'bg-blue/35'}`} style={{ width: w * 100 + '%' }} />}</span>
+                    </span>
+                    <b class={`text-right font-mono text-[13px] tabular-nums ${!counted ? 'text-ghost' : j.vsPt >= 1 ? 'text-green-text' : 'text-ink-2'}`}>{ok ? j.vsPt.toFixed(2) + '×' : '—'}</b>
+                    <span class="order-4 col-span-2 font-mono text-[11px] text-faint sm:order-none sm:col-span-1">{note(j) || <><span class="text-blue">{mbs(j.layerfs.bw)}</span> / {mbs(j.pt!.bw)}</>}</span>
+                  </li>
+                );
+              })}
+            </ol>
+            <div class="flex flex-wrap gap-4 border-t border-line px-4 py-2 font-mono text-[11px]"><span class="text-[#8C7E62]">◀ {BASELINE} faster</span><span class="text-blue">LayerFS faster ▶</span><span class="ml-auto text-faint">LayerFS ÷ baseline bandwidth, log scale to ±4×</span></div>
+          </div>
+        </>
+      )}
+
+      <NotLikeForLike extra={['Buffered writes are the widest gap', 'The kernel path finishes a buffered 4 KiB write by copying into page cache; with writeback off, every FUSE write, LayerFS’s and the baseline’s alike, is a round trip to a server.']} />
+
+      <h2 class="mt-8 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">1.0.0 · Job by job, all three arms</h2>
       <div class="rounded-card overflow-hidden border border-line bg-white">
         <ol class="m-0 list-none p-0">
           {r.jobs.map((j) => {
-            const ok = !Number.isNaN(j.vsPt);
-            const counted = ok && !j.cacheServed && j.comparable;
-            const w = ok ? scale(j.vsPt) : 0;
+            const bars: [string, number, string][] = [['LayerFS', j.layerfs.bw, 'bg-blue'], ...(j.pt ? [[BASELINE, j.pt.result === 'PASS' ? j.pt.bw : 0, 'bg-[#B5A88F]'] as [string, number, string]] : []), [REFERENCE, j.disk.bw, 'bg-[#8A8780]']];
+            const max = Math.max(...bars.map((b) => b[1]));
             return (
-              <li class={`grid grid-cols-[1fr_76px] items-center gap-x-3 gap-y-1 border-b border-line-2 px-4 py-2 last:border-0 sm:grid-cols-[180px_1fr_76px_220px] ${counted ? '' : 'bg-[#FAF9F6]'}`}>
-                <span class="font-mono text-[12.5px] font-medium text-ink">{j.job}</span>
-                <span class="order-3 col-span-2 flex h-2.5 sm:order-none sm:col-span-1">
-                  <span class="relative flex-1 bg-[#F4F2EC]">{ok && w < 0 && <span class={`absolute inset-y-0 right-0 ${counted ? 'bg-[#B5A88F]' : 'bg-[#DDD6C6]'}`} style={{ width: -w * 100 + '%' }} />}</span>
-                  <span class="w-px bg-ink/40" />
-                  <span class="relative flex-1 bg-[#F4F2EC]">{ok && w > 0 && <span class={`absolute inset-y-0 left-0 ${counted ? 'bg-blue' : 'bg-blue/35'}`} style={{ width: w * 100 + '%' }} />}</span>
-                </span>
-                <b class={`text-right font-mono text-[13px] tabular-nums ${!counted ? 'text-ghost' : j.vsPt >= 1 ? 'text-green-text' : 'text-ink-2'}`}>{ok ? j.vsPt.toFixed(2) + '×' : '—'}</b>
-                <span class="order-4 col-span-2 font-mono text-[11px] text-faint sm:order-none sm:col-span-1">{note(j) || <><span class="text-blue">{mbs(j.layerfs.bw)}</span> / {mbs(j.pt!.bw)}</>}</span>
+              <li class="grid grid-cols-1 gap-x-4 gap-y-1.5 border-b border-line-2 px-4 py-3 last:border-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.3fr)] md:items-center">
+                <div class="min-w-0">
+                  <p class="m-0 font-mono text-[13px] font-medium text-ink">{j.job}</p>
+                  <p class="m-0 font-mono text-[11px] text-faint">{label(j)} · {j.size}</p>
+                </div>
+                <div class="flex flex-col gap-1">
+                  {bars.map(([name, bw, cls]) => (
+                    <span class="grid grid-cols-[1fr_92px] items-center gap-2" title={name}>
+                      <span class="relative h-2 bg-[#F4F2EC]"><span class={`absolute inset-y-0 left-0 ${cls}`} style={{ width: Math.max((bw / max) * 100, bw > 0 ? 0.6 : 0) + '%' }} /></span>
+                      <span class="text-right font-mono text-[11px] text-ink-2 tabular-nums">{bw > 0 ? mbs(bw) : 'FAIL'}</span>
+                    </span>
+                  ))}
+                </div>
+                <p class="m-0 font-mono text-[11px] leading-[17px] text-faint tabular-nums">
+                  IOPS <span class="text-blue">{k(j.layerfs.iops)}</span>{j.pt && <> / {j.pt.result === 'PASS' ? k(j.pt.iops) : '—'}</>} / {k(j.disk.iops)}<br />
+                  p50 <span class="text-blue">{us(j.layerfs.p50)}</span>{j.pt && <> / {j.pt.result === 'PASS' ? us(j.pt.p50) : '—'}</>} / {us(j.disk.p50)}<br />
+                  p99 <span class="text-blue">{us(j.layerfs.p99)}</span>{j.pt && <> / {j.pt.result === 'PASS' ? us(j.pt.p99) : '—'}</>} / {us(j.disk.p99)}
+                </p>
               </li>
             );
           })}
         </ol>
-        <div class="flex flex-wrap gap-4 border-t border-line px-4 py-2 font-mono text-[11px]"><span class="text-[#8C7E62]">◀ {BASELINE} faster</span><span class="text-blue">LayerFS faster ▶</span><span class="ml-auto text-faint">LayerFS ÷ baseline bandwidth, log scale to ±4×</span></div>
+        <div class="flex flex-wrap gap-4 border-t border-line px-4 py-2 font-mono text-[11px]"><span class="text-blue">■ LayerFS</span>{three && <span class="text-[#8C7E62]">■ {BASELINE}</span>}<span class="text-ink-2">■ {REFERENCE}</span></div>
       </div>
-    </>
-  )}
 
-  <NotLikeForLike extra={['Buffered writes are the widest gap', 'The kernel path finishes a buffered 4 KiB write by copying into page cache; with writeback off, every FUSE write, LayerFS’s and the baseline’s alike, is a round trip to a server.']} />
-
-  <h2 class="mt-10 mb-1 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">Job by job, all three arms</h2>
-  <p class="m-0 mb-4 text-[14px] text-muted">Bandwidth per job as recorded, each row on its own scale, with IOPS and completion latency (LayerFS / {BASELINE} / {REFERENCE.toLowerCase()}).</p>
-  <div class="rounded-card overflow-hidden border border-line bg-white">
-    <ol class="m-0 list-none p-0">
-      {r.jobs.map((j) => {
-        const bars: [string, number, string][] = [['LayerFS', j.layerfs.bw, 'bg-blue'], ...(j.pt ? [[BASELINE, j.pt.result === 'PASS' ? j.pt.bw : 0, 'bg-[#B5A88F]'] as [string, number, string]] : []), [REFERENCE, j.disk.bw, 'bg-[#8A8780]']];
-        const max = Math.max(...bars.map((b) => b[1]));
-        return (
-          <li class="grid grid-cols-1 gap-x-4 gap-y-1.5 border-b border-line-2 px-4 py-3 last:border-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.3fr)] md:items-center">
-            <div class="min-w-0">
-              <p class="m-0 font-mono text-[13px] font-medium text-ink">{j.job}</p>
-              <p class="m-0 font-mono text-[11px] text-faint">{label(j)} · {j.size}</p>
-            </div>
-            <div class="flex flex-col gap-1">
-              {bars.map(([name, bw, cls]) => (
-                <span class="grid grid-cols-[1fr_92px] items-center gap-2" title={name}>
-                  <span class="relative h-2 bg-[#F4F2EC]"><span class={`absolute inset-y-0 left-0 ${cls}`} style={{ width: Math.max((bw / max) * 100, bw > 0 ? 0.6 : 0) + '%' }} /></span>
-                  <span class="text-right font-mono text-[11px] text-ink-2 tabular-nums">{bw > 0 ? mbs(bw) : 'FAIL'}</span>
-                </span>
-              ))}
-            </div>
-            <p class="m-0 font-mono text-[11px] leading-[17px] text-faint tabular-nums">
-              IOPS <span class="text-blue">{k(j.layerfs.iops)}</span>{j.pt && <> / {j.pt.result === 'PASS' ? k(j.pt.iops) : '—'}</>} / {k(j.disk.iops)}<br />
-              p50 <span class="text-blue">{us(j.layerfs.p50)}</span>{j.pt && <> / {j.pt.result === 'PASS' ? us(j.pt.p50) : '—'}</>} / {us(j.disk.p50)}<br />
-              p99 <span class="text-blue">{us(j.layerfs.p99)}</span>{j.pt && <> / {j.pt.result === 'PASS' ? us(j.pt.p99) : '—'}</>} / {us(j.disk.p99)}
-            </p>
+      <ul class="m-0 mt-6 grid list-none grid-cols-1 gap-px rounded-card overflow-hidden border border-line bg-line p-0 sm:grid-cols-2 xl:grid-cols-3">
+        {[
+          ...(three ? BASELINE_NOTES.slice(0, 2) : []),
+          ['Read with care', `One 20 s sample per job and arm at host load ${r.env.load_1min?.match(/jobs ([\d.–-]+)/)?.[1] ?? ''} (1 min). Docker Desktop on an arm64 Mac, LayerFS at main ${r.commit}.`],
+        ].map(([h, t]) => (
+          <li class="bg-white p-4">
+            <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">{h}</h3>
+            <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">{t}</p>
           </li>
-        );
-      })}
-    </ol>
-    <div class="flex flex-wrap gap-4 border-t border-line px-4 py-2 font-mono text-[11px]"><span class="text-blue">■ LayerFS</span>{three && <span class="text-[#8C7E62]">■ {BASELINE}</span>}<span class="text-ink-2">■ {REFERENCE}</span></div>
-  </div>
-
-  <h2 class="mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">What it says</h2>
-  <ul class="m-0 grid list-none grid-cols-1 gap-px rounded-card overflow-hidden border border-line bg-line p-0 sm:grid-cols-2 xl:grid-cols-3">
-    {[
-      ['Mixed and direct I/O lead', 'Against the FUSE baseline, LayerFS is ahead on the 70/30 mixed job and on O_DIRECT random reads; on the mixed job its reads came from page cache while the baseline’s went to its server.'],
-      ['Streaming writes trail', 'Sequential and buffered random writes run below the baseline. LayerFS also records each write for the next Commit, work the baseline does not do; this run does not separate that cost.'],
-      ['fsync by profile', 'A Disposable Workspace promises no durability, so its fsync returns at once (p50 under 1 µs) where the baseline flushes to its backing. Shown, not counted.'],
-      ...(three ? BASELINE_NOTES.slice(0, 2) : []),
-      ['Read with care', `One 20 s sample per job and arm at host load ${r.env.load_1min?.match(/jobs ([\d.–-]+)/)?.[1] ?? ''} (1 min). Finished files were removed from the two reference arms to keep the VM's page cache from overflowing. Docker Desktop on an arm64 Mac, LayerFS at main ${r.commit}. An earlier two-arm run is in the data folder.`],
-    ].map(([h, t]) => (
-      <li class="bg-white p-4">
-        <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">{h}</h3>
-        <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">{t}</p>
-      </li>
-    ))}
-  </ul>
-  <p class="m-0 mt-4 font-mono text-[12px] text-faint">
-    Data: <code>benchmark/data/fio/v{r.version}/{three ? 'three-arm/' : ''}</code> in the LayerFS repository (every job, ratios, the Commit, environment, receipts with fio's JSON, and the run record).
-  </p>
+        ))}
+      </ul>
+    </div>
+  </details>
 </BenchShell>
