@@ -32,12 +32,13 @@ const toc = [
 
 const init = `import layerfs from "@layerfs/node";
 
-await layerfs.store.create("shop");
-// main @ L0: imports the whole tree once
-await layerfs.project.init("shop/api", "/work/api");
-// any later process (or another LAYERFS_ROOT / folder scope):
 const lfs = layerfs.client({ root: "/data/lfs" });
-await lfs.project.get("shop/api");`;
+await lfs.store.create("shop");
+// main @ L0: imports the whole tree once
+await lfs.project.init("shop/api", "/work/api");
+// any later process opens the same root without re-scanning:
+const later = layerfs.client({ root: "/data/lfs" });
+await later.project.get("shop/api");`;
 
 const fork = `// Fork from main's newest Layer, another Branch, or an 8+ hex Commit prefix:
 await layerfs.branch.fork("shop/api", "cart", "main");
@@ -45,7 +46,8 @@ await layerfs.branch.fork("shop/api", "cart.1", "cart");
 await layerfs.branch.fork("shop/api", "cart.old", "cart", { at: "3f2a1b0c" });`;
 
 const publish = `await layerfs.branch.publish("shop/api", "cart");
-// { commit: "32220c54…" }  (refuses Conflict if main gained Layers since fork)
+// { commit: "32220c54…" }  (unchanged: true if main already holds this tree;
+//                           refuses Conflict if main gained other Layers)
 
 // To keep newer work on main, merge main in first, test, then publish:
 await layerfs.branch.merge("shop/api", "cart", "main", { into: "cart-release" });
@@ -94,10 +96,13 @@ await layerfs.file.read("shop/api", "cart", "/src/total.ts", {
     <h2 id="home"><span class="idea">01</span> Home, machines and Stores</h2>
     <p>
       Every LayerFS 2.0 call runs inside a <b>Home</b>, located under <code>LAYERFS_ROOT</code> (default{' '}
-      <code>~/.layerfs</code>) as <code>&lt;root&gt;/home</code>. It holds JSON records, locks, process leases and
-      secrets for every machine, Store, project, Sandbox and backup bucket. Only host processes read or write the Home;
-      VMs and containers never mount it. Older or foreign homes are refused <code>Unsupported</code> rather than
-      silently migrated.
+      <code>~/.layerfs</code>): normally <code>&lt;root&gt;/home</code>, or <code>&lt;root&gt;</code> itself when{' '}
+      <code>&lt;root&gt;/layerfs.json</code> exists. It holds JSON records, locks, process leases and secrets for
+      every machine, Store, project, Sandbox and backup bucket. Only host processes read or write the Home; VMs and
+      containers never mount it. A compatible layout 3 home retains its id and upgrades to layout 4 on its first
+      ordinary open (once checked free of legacy host conflicts); incompatible or foreign folders, data folders missing{' '}
+      <code>layerfs.json</code> (<code>home.init --adopt</code>) and worker roots are refused with a{' '}
+      <code>fix</code> rather than silently overwritten.
     </p>
     <Figure caption="The Home tracks compute (machines and Sandboxes) separately from storage (SQLite or PostgreSQL Stores and backups), with read-only doctors across both.">
       <MachinesStores />
@@ -200,7 +205,10 @@ await layerfs.file.read("shop/api", "cart", "/src/total.ts", {
     <p>
       A <b>Layer</b> is one published state on <code>main</code>. <code>project.init</code> writes genesis Layer{' '}
       <code>L0</code>, and <code>branch.publish(project, branch, {'{'} at, expected, force {'}'})</code> appends the
-      next Layer from the Branch's head or a chosen Commit.
+      next Layer from the Branch's head or a chosen Commit. If <code>main</code> already holds that Commit (or an
+      identical tree), publish answers <code>unchanged: true</code> with <code>main</code>'s head; if <code>main</code>'s
+      head is still this Branch's own earlier publication and the candidate Commit contains it, publishing again at
+      milestones goes straight through.
     </p>
     <Code code={publish} lang="js" theme="github-light" />
     <Figure caption="cart forked from L1 while search published L2. In 2.0, branch.publish refuses Conflict unless forced; merging main in first keeps both.">
@@ -208,10 +216,10 @@ await layerfs.file.read("shop/api", "cart", "/src/total.ts", {
     </Figure>
     <p class="note warn">
       <b>Publish guards against stale bases.</b> In 2.0, <code>branch.publish</code> refuses <code>Conflict</code> if{' '}
-      <code>main</code> gained Layers since the Branch forked, so published work is never dropped by accident. Merge{' '}
-      <code>main</code> into your Branch first (or into a release Branch with <code>{'{'} into {'}'}</code>), verify it,
-      then publish. Pass <code>{'{'} force: true {'}'}</code> only when you intentionally want to publish over what{' '}
-      <code>main</code> gained.
+      <code>main</code> gained Layers from another Branch since yours forked, so published work is never dropped by
+      accident. Merge <code>main</code> into your Branch first (or into a release Branch with <code>{'{'} into {'}'}</code>),
+      verify it, then publish. Pass <code>{'{'} force: true {'}'}</code> only when you intentionally want to publish
+      over what <code>main</code> gained.
     </p>
   </section>
 

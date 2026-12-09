@@ -17,7 +17,8 @@ const X = (k: number) => 16 + k * (W + 16);
   <title id="sw-title">A Sandbox holds Workspaces</title>
   <desc id="sw-desc">
     Named Sandbox tests is bound to no project and runs one daemon per Store (process on macOS, namespaces on Linux).
-    It holds tests:cart over cart and tests:search over search. Each Workspace stacks the Branch head at the bottom,
+    It holds tests:cart (mounted at /layerfs/workspaces/cart in namespaces, or &lt;home&gt;/sandbox/tests/workspaces/cart on
+    macos-host) over cart and tests:search over search. Each Workspace stacks the Branch head at the bottom,
     its own SQLite overlay of changes in the middle, and the full tree commands see on top. A four-step lifecycle
     mounts a Workspace (in a Sandbox or directly on the host with --host), runs commands whose changes land in the
     overlay, commits them as one Commit, and unmounts to delete the overlay while keeping history.
@@ -36,7 +37,7 @@ const X = (k: number) => 16 + k * (W + 16);
 
   {/* Workspace 1: the full stack */}
   <text x="36" y="70" font-size="12" fill={C.ink} font-weight="600">tests:cart</text>
-  <text x="122" y="70" font-size="10.5" fill={C.muted}>/workspaces/cart · mounts shop/api cart</text>
+  <text x="120" y="70" font-size="10" fill={C.muted}>/layerfs/workspaces/cart · shop/api cart</text>
   <rect x="36" y="80" width="384" height="36" fill="#fff" stroke={C.ink} stroke-dasharray="4 3" />
   <text x="48" y="96" font-size="10.5" fill={C.ink} font-weight="600">what commands see</text>
   <text x="48" y="109" font-size="10" fill={C.muted}>the whole tree, as usual</text>
