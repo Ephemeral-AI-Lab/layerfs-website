@@ -46,12 +46,6 @@ const BATCHES = {
     layerfsCommit: 'c85cef5569001736d6292411f3ecbcb5658c1e12',
     upstreamTemplate: 'result/2026-12-03/<suite>/c85cef5569001736d6292411f3ecbcb5658c1e12/postgresql/report.md',
   },
-  deltabox: {
-    dateDir: '2026-12-07',
-    layerfsCommit: '27dcb85dc6fa45cb3c65396d2e6957bfa6ed4109',
-    deltaboxLiteCommit: '2c8765964782b26385f8b19140e63240090fbad7',
-    upstreamTemplate: 'result/2026-12-07/deltabox/27dcb85dc6fa45cb3c65396d2e6957bfa6ed4109/<kind>/report.md',
-  },
 };
 
 function parseArgs(argv) {
@@ -94,12 +88,6 @@ for (const suite of SUITES) {
     const localRel = `${backend}/${suite}/report.md`;
     manifest.push({ backend, suite, upstreamPath, localRel });
   }
-}
-
-for (const kind of ['speed', 'storage']) {
-  const upstreamPath = BATCHES.deltabox.upstreamTemplate.replace('<kind>', kind);
-  const localRel = `deltabox/${kind}/report.md`;
-  manifest.push({ backend: 'deltabox', suite: kind, upstreamPath, localRel });
 }
 
 const outRoot = resolve(out);

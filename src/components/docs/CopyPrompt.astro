@@ -1,7 +1,7 @@
 ---
 // A prompt to paste into your coding agent, in a terminal-style box with a copy button.
 // `bodyClass` bounds the text's height (it then scrolls inside the box). A `head` slot, when
-// given, takes the place of the icon and label (the docs home puts its setup switch there).
+// given, takes the place of the icon and label.
 const { prompt, label = 'Prompt for your agent', bodyClass = '' } = Astro.props as { prompt: string; label?: string; bodyClass?: string };
 ---
 <div class="copy-prompt not-prose my-6 rounded-card overflow-hidden border border-line bg-term shadow-[0_1px_0_#E2DED6]">

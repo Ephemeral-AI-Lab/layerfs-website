@@ -1,0 +1,119 @@
+---
+// Quickstart: one project, both kinds of work. Edit files straight in the Store, then run a
+// program in a Workspace, then publish. CLI only; command forms follow data/sdk/2.0.0/*.md.
+import { Code } from 'astro:components';
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+
+const toc = [
+  { id: 'before', text: 'Before you start' },
+  { id: 'step-1', text: '1. Import a project' },
+  { id: 'step-2', text: '2. Fork a Branch' },
+  { id: 'step-3', text: '3. Edit files, no mount' },
+  { id: 'step-4', text: '4. Run a program in a Workspace' },
+  { id: 'step-5', text: '5. Publish to main' },
+  { id: 'next', text: 'Where to go next' },
+];
+
+const step1 = `layerfs store create shop
+layerfs project init shop/site ./site --progress
+# → {"commit":"328cf399…"}`;
+
+const step2 = `layerfs branch fork shop/site agent main
+# → {"commit":"328cf399…"}`;
+
+const step3 = `layerfs file grep shop/site agent TODO
+printf '# notes\\n' | layerfs file write shop/site agent /notes.md -m "add notes"
+layerfs file edit shop/site agent /README.md --old-string draft --new-string ready -m "mark ready"
+# each write → {"commit":"…"}`;
+
+const step4 = `layerfs sandbox create tests
+layerfs workspace mount shop/site agent --sandbox tests
+# → {"workspace":"tests:agent","path":"…/sandbox/tests/workspaces/agent"}
+layerfs workspace exec tests:agent 'npm test > test-report.txt'
+layerfs workspace commit tests:agent -m "test report"
+layerfs workspace unmount tests:agent`;
+
+const step5 = `layerfs branch publish shop/site agent`;
+
+---
+<DocsLayout current="/docs/quickstart/" toc={toc}>
+  <DocHero eyebrow="Getting started" title="Quickstart" agents={[['sprout', 44], ['snail', 34], ['bot', 46]]}>
+    <p class="lede">
+      One project, both kinds of work: edit files straight in the Store, run a program in a Workspace, then publish
+      the result to <code>main</code>.
+    </p>
+  </DocHero>
+
+  <section>
+    <h2 id="before">Before you start</h2>
+    <p>
+      You need the <code>layerfs</code> command: see <a href="/docs/installation/">Installation</a>, or paste its prompt
+      into your coding agent. Each command prints one JSON answer.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="step-1">1. Import a project</h2>
+    <p>
+      Create a SQLite Store on this computer and import a folder into it. The whole folder, <code>.git</code> and
+      dependencies included, becomes the first Layer on the project's <code>main</code>.
+    </p>
+    <Code code={step1} lang="bash" theme="github-light" />
+    <p class="fam-links">Commands: <a href="/docs/sdk/store/#store-create"><code>store create</code></a> · <a href="/docs/sdk/project/#project-init"><code>project init</code></a></p>
+  </section>
+
+  <section>
+    <h2 id="step-2">2. Fork a Branch</h2>
+    <p>
+      <code>main</code> is never written directly. Give your agent a Branch of its own; forking copies no files.
+    </p>
+    <Code code={step2} lang="bash" theme="github-light" />
+    <p class="fam-links">Command: <a href="/docs/sdk/branch/#branch-fork"><code>branch fork</code></a></p>
+  </section>
+
+  <section>
+    <h2 id="step-3">3. Edit files, no mount</h2>
+    <p>
+      Reading, searching and editing need no Sandbox. File calls work on the Branch in the Store, and each write lands
+      as one Commit.
+    </p>
+    <Code code={step3} lang="bash" theme="github-light" />
+    <p class="fam-links">Family: <a href="/docs/sdk/file/"><code>file</code></a> · Why two roads? <a href="/docs/files-or-workspace/">Files or Workspace?</a></p>
+  </section>
+
+  <section>
+    <h2 id="step-4">4. Run a program in a Workspace</h2>
+    <p>
+      Tests, builds and <code>git</code> need a real folder. Start a Sandbox, mount the Branch in it as a Workspace,
+      run the command, then commit: everything the command changed becomes one Commit on the Branch.
+    </p>
+    <Code code={step4} lang="bash" theme="github-light" />
+    <p class="note">
+      On macOS and Linux you can skip the Sandbox: <code>layerfs workspace mount shop/site agent --host</code> mounts on
+      this computer, and the Workspace is named <code>host:agent</code>.
+    </p>
+    <p class="fam-links">Families: <a href="/docs/sdk/sandbox/"><code>sandbox</code></a> · <a href="/docs/sdk/workspace/"><code>workspace</code></a></p>
+  </section>
+
+  <section>
+    <h2 id="step-5">5. Publish to main</h2>
+    <p>Move <code>main</code> to the Branch's head. Other agents fork from there next.</p>
+    <Code code={step5} lang="bash" theme="github-light" />
+    <p class="fam-links">Command: <a href="/docs/sdk/branch/#branch-publish"><code>branch publish</code></a> · Two agents at once? <a href="/docs/sdk/branch/#branch-merge"><code>branch merge</code></a></p>
+  </section>
+
+  <section>
+    <h2 id="next">Where to go next</h2>
+    <ul>
+      <li><a href="/docs/introduction/#architecture">Architecture</a>: how the parts fit together.</li>
+      <li><a href="/docs/concepts/merging/">Merging and conflicts</a>: when two agents change the same file.</li>
+      <li><a href="/docs/files-or-workspace/">Files or Workspace?</a>: which road a tool call should take.</li>
+      <li><a href="/docs/sdk/cli/">CLI Reference</a>: every command, option and answer.</li>
+    </ul>
+  </section>
+</DocsLayout>
+
+<style>
+  .fam-links { margin-top: -6px; font-size: 14px; color: var(--color-muted); }
+</style>

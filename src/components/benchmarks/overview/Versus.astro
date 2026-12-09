@@ -1,0 +1,26 @@
+---
+// The 1.0 cards' versus line, small: our side on the left (ink), the ratio between (blue) and
+// the comparison side on the right (grey). `lead` says which side the ratio favours.
+interface Side {
+  label: string;
+  value: string;
+  caption?: string;
+}
+const { a, b, ratio, note, lead = 'a' } = Astro.props as { a: Side; b: Side; ratio: string; note: string; lead?: 'a' | 'b' };
+---
+<div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 border-y border-line-2 py-3">
+  <div class="min-w-0">
+    <p class="m-0 font-mono text-[11px] text-blue">{a.label}</p>
+    <p class:list={['m-0 font-mono text-[22px] leading-tight font-semibold tabular-nums', lead === 'a' ? 'text-ink' : 'text-ink-2']}>{a.value}</p>
+    {a.caption && <p class="m-0 font-mono text-[11px] text-faint">{a.caption}</p>}
+  </div>
+  <div class="self-center px-1 text-center">
+    <p class="m-0 font-mono text-[17px] leading-none font-semibold text-blue tabular-nums">{lead === 'a' ? '◀ ' : ''}{ratio}{lead === 'b' ? ' ▶' : ''}</p>
+    <p class="m-0 mt-1 font-mono text-[10px] tracking-[0.06em] text-faint uppercase">{note}</p>
+  </div>
+  <div class="min-w-0 text-right">
+    <p class="m-0 font-mono text-[11px] text-ink-2">{b.label}</p>
+    <p class:list={['m-0 font-mono text-[22px] leading-tight font-semibold tabular-nums', lead === 'b' ? 'text-ink' : 'text-ghost']}>{b.value}</p>
+    {b.caption && <p class="m-0 font-mono text-[11px] text-faint">{b.caption}</p>}
+  </div>
+</div>

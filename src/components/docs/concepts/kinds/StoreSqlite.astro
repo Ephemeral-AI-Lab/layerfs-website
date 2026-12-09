@@ -1,0 +1,53 @@
+---
+// Store backend: SQLite. Facts follow docs/architecture/control/stores-and-projects
+// (sqlite-and-postgresql.md) and the store and project families (2.0).
+import { Code } from 'astro:components';
+import KindLayout from '../KindLayout.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'create', text: 'Creating one' },
+  { id: 'where', text: 'Where it can live' },
+  { id: 'backups', text: 'Backups' },
+];
+const create = `layerfs store create shop                    # on the host
+layerfs store create ci --machine docker     # inside a machine`;
+const move = `layerfs store move ci vm                     # carry it to another machine`;
+---
+<KindLayout concept="store" id="sqlite" toc={toc}>
+  <p slot="lede" class="lede">
+    The simplest Store: one <code>store.sqlite</code> file on one <a href="/docs/concepts/machine/">machine</a>. Use it
+    for one computer, or one machine.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      Commands for a SQLite Store run in your own process when it is on the host, and are handed to its machine
+      otherwise. It writes with WAL and <code>synchronous=NORMAL</code>.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="create">Creating one</h2>
+    <Code code={create} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="where">Where it can live</h2>
+    <p>
+      On a local filesystem you own, in a private (<code>0700</code>) directory: ext4, xfs or btrfs on Linux; APFS or HFS+
+      on macOS. Sandboxes on its own machine can mount its projects. To use it elsewhere, move it:
+    </p>
+    <Code code={move} lang="bash" theme="github-light" />
+    <p>Need several machines on the same projects at once? Use <a href="/docs/concepts/store/postgresql/">PostgreSQL</a>.</p>
+  </section>
+
+  <section>
+    <h2 id="backups">Backups</h2>
+    <p>
+      A SQLite Store, with every project inside it, can be copied to a Cloudflare R2 or S3-compatible bucket and restored
+      as a new Store. See <a href="/docs/concepts/backup/">Backups</a>.
+    </p>
+  </section>
+</KindLayout>

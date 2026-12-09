@@ -1,67 +1,63 @@
 ---
-// One SDK call block driven by sdk-data.ts: heading, MCP profile badge, summary, CLI/Node
-// signatures, argument/return/refusal/extra tables, and examples.
+// One command on a family page, CLI only, driven by sdk-data.ts: the command, what it does,
+// its usage line, a short options table, what it prints, the example session, and its
+// errors and extra detail folded away. Node, Python and MCP forms are not shown.
 import { Code } from 'astro:components';
 import Example from './Example.astro';
-import CallExample from './CallExample.astro';
-import { opExamples } from './examples';
 import { consoleToExample, formatInlineSdk } from './sdk-calls';
-import { SDK_SOURCE, type SdkCall } from './sdk-data';
+import type { SdkArg, SdkCall } from './sdk-data';
 
 const { call } = Astro.props as { call: SdkCall };
-const hasNext = call.refuses.some((r) => Boolean(r.next));
-const hasProgress = call.args.some((a) => a.name === 'on_progress');
-const isQuiet = call.returns.some((r) => r.form === 'call' && /writes no call-log line/i.test(r.keys));
-const parsedExamples = call.examples.map((ex, idx) => ({
+const usage = call.signatures.cli;
+// "layerfs file read <project> …" → "layerfs file read"
+const command = usage.split(/\s+(?=[<\[(-])/)[0];
+
+// Text that only applies to other front ends is dropped from argument rules.
+const cliRule = (rule: string) =>
+  rule
+    .replace(/\s*\((?:Node|MCP)[^)]*\)/g, '')
+    .replace(/;?\s*in Node and Python,[^;.]*/g, '')
+    .replace(/:\s*in the shell,\s*/g, ': ')
+    .trim();
+
+// Each argument as it is typed: `<project>` for a positional, `--at` for an option.
+const flagFor = (a: SdkArg) => {
+  if (a.name === 'on_progress') return '--progress';
+  const dashed = a.name.replace(/_/g, '-');
+  if (usage.includes(`--${dashed}`)) return `--${dashed}`;
+  if (usage.includes(`[${a.name}]`) || usage.includes(`<${a.name}>`)) return `<${a.name}>`;
+  return a.optional ? `--${dashed}` : `<${a.name}>`;
+};
+const args = call.args
+  .filter((a) => a.kind !== 'function' || a.name === 'on_progress')
+  .filter((a) => !/^(Node|MCP)\b/.test(a.rule))
+  .map((a) => ({
+    flag: flagFor(a),
+    rule: a.name === 'on_progress' ? 'print progress lines while it runs' : cliRule(a.rule),
+    optional: a.optional,
+  }));
+
+// What the command prints: the short answer, and the long one with --detail.
+const short = call.returns.find((r) => r.form === 'short');
+const long = call.returns.find((r) => r.form === 'long');
+
+const examples = call.examples.map((ex, idx) => ({
   raw: ex,
   term: ex.lang === 'console' ? consoleToExample(`${call.name}${call.examples.length > 1 ? ` (${idx + 1})` : ''}`, ex.code) : null,
 }));
-const paired = opExamples[call.name] ?? [];
+const hasMore = call.refuses.length > 0 || call.extraTables.length > 0;
 ---
-<section class="border-t border-line-2 pt-2 first:border-t-0 first:pt-0">
-  <h3 id={call.anchor} class="flex flex-wrap items-center gap-2">
-    <code>{call.name}</code>
-    <span class={`rounded-tag px-1.5 py-px font-mono text-[11px] font-medium ${call.mcp === 'work' ? 'bg-blue-pale text-blue' : 'bg-[#F0EEE8] text-faint'}`}>
-      MCP {call.mcp}
-    </span>
-    {hasProgress && (
-      <span class="rounded-tag bg-[#E3F2EA] px-1.5 py-px font-mono text-[11px] font-medium text-green-text">
-        progress
-      </span>
-    )}
-    {isQuiet && (
-      <span class="rounded-tag border border-line bg-white px-1.5 py-px font-mono text-[11px] text-ghost">
-        no call log
-      </span>
-    )}
-  </h3>
-
+<section class="cmd">
+  <h3 id={call.anchor}><code>{command}</code></h3>
   <p><Fragment set:html={formatInlineSdk(call.summary)} /></p>
+  <p class="usage"><code>{usage}</code></p>
 
-  <div class="forms">
-    <div class="form">
-      <span>CLI</span>
-      <p class="sig">{call.signatures.cli}</p>
-    </div>
-    <div class="form">
-      <span>NODE</span>
-      {call.signatures.node
-        ? <p class="sig">{call.signatures.node}</p>
-        : <p class="sig none">CLI only in {SDK_SOURCE.ref}</p>}
-    </div>
-  </div>
-
-  {call.args.length > 0 && (
+  {args.length > 0 && (
     <div class="table"><table>
-      <thead><tr><th>Argument</th><th>Kind</th><th>Rule</th></tr></thead>
       <tbody>
-        {call.args.map((a) => (
+        {args.map((a) => (
           <tr>
-            <td>
-              <code>{a.name}</code>
-              {a.optional && <span class="ml-1.5 font-mono text-[11px] text-ghost">optional</span>}
-            </td>
-            <td class="whitespace-nowrap"><code>{a.kind}</code></td>
+            <td class="whitespace-nowrap"><code>{a.flag}</code></td>
             <td set:html={formatInlineSdk(a.rule)} />
           </tr>
         ))}
@@ -69,54 +65,55 @@ const paired = opExamples[call.name] ?? [];
     </table></div>
   )}
 
-  <div class="table"><table>
-    <thead><tr><th>Answer</th><th>Keys</th></tr></thead>
-    <tbody>
-      {call.returns.map((r) => (
-        <tr>
-          <td set:html={formatInlineSdk(r.form)} />
-          <td set:html={formatInlineSdk(r.keys)} />
-        </tr>
-      ))}
-    </tbody>
-  </table></div>
-
-  {call.refuses.length > 0 && (
-    <div class="table"><table>
-      <thead><tr><th>Refusal</th><th>When</th>{hasNext && <th>Next</th>}</tr></thead>
-      <tbody>
-        {call.refuses.map((r) => (
-          <tr>
-            <td class="whitespace-normal!" set:html={formatInlineSdk(r.code)} />
-            <td set:html={formatInlineSdk(r.when)} />
-            {hasNext && <td set:html={r.next ? formatInlineSdk(r.next) : '—'} />}
-          </tr>
-        ))}
-      </tbody>
-    </table></div>
+  {(short || long) && (
+    <p class="prints">
+      {short && <span><b>Prints</b> <Fragment set:html={formatInlineSdk(short.keys)} /></span>}
+      {long && <span><b>With <code>--detail</code></b> <Fragment set:html={formatInlineSdk(long.keys)} /></span>}
+    </p>
   )}
 
-  {call.extraTables.map((t) => (
-    <div class="table"><table>
-      <thead>
-        <tr>{t.headers.map((h) => <th>{h}</th>)}</tr>
-      </thead>
-      <tbody>
-        {t.rows.map((row) => (
-          <tr>
-            {row.map((cell, cIdx) => (
-              <td class={cIdx === 0 ? 'whitespace-normal!' : undefined} set:html={formatInlineSdk(cell)} />
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table></div>
-  ))}
-
-  {parsedExamples.map(({ raw, term }) => (
+  {examples.map(({ raw, term }) => (
     term
       ? <Example example={term.example} cli={term.cli} label="layerfs" />
       : <Code code={raw.code} lang={raw.lang} theme="github-light" />
   ))}
-  {paired.map((example) => <CallExample name={call.name} example={example} />)}
+
+  {hasMore && (
+    <details class="more">
+      <summary>{call.refuses.length > 0 ? `Errors (${call.refuses.length})` : 'More detail'}</summary>
+      {call.refuses.length > 0 && (
+        <div class="table"><table>
+          <tbody>
+            {call.refuses.map((r) => (
+              <tr>
+                <td class="whitespace-normal!" set:html={formatInlineSdk(r.code)} />
+                <td set:html={formatInlineSdk(r.next ? `${r.when}. ${r.next}` : r.when)} />
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      )}
+      {call.extraTables.map((t) => (
+        <div class="table"><table>
+          <thead><tr>{t.headers.map((h) => <th>{h}</th>)}</tr></thead>
+          <tbody>
+            {t.rows.map((row) => (
+              <tr>{row.map((cell, i) => <td class={i === 0 ? 'whitespace-normal!' : undefined} set:html={formatInlineSdk(cell)} />)}</tr>
+            ))}
+          </tbody>
+        </table></div>
+      ))}
+    </details>
+  )}
 </section>
+
+<style>
+  .cmd { border-top: 1px solid var(--color-line-2); padding-top: 8px; }
+  .cmd .usage { margin: 6px 0 10px; }
+  .cmd .usage code { display: block; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-ui); background: var(--color-term); font-size: 13px; white-space: pre-wrap; overflow-wrap: break-word; }
+  .cmd .prints { display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; color: var(--color-ink-2); }
+  .cmd .prints b { font-weight: 600; color: var(--color-ink); margin-right: 4px; }
+  .cmd details.more { margin: 8px 0 4px; }
+  .cmd details.more > summary { cursor: pointer; font-family: var(--font-mono); font-size: 13px; color: var(--color-muted); }
+  .cmd details.more > summary:hover { color: var(--color-blue); }
+</style>

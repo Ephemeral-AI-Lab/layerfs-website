@@ -1,24 +1,38 @@
 ---
-// The docs frame: the site header, then the sidebar, the page and "on this page".
-// From 1024px the sidebar sits on the left and from 1280px the contents list on the
-// right; narrower, the sidebar folds into a "Docs menu" above the page.
+// The docs frame: the site header, the docs tabs (Docs, CLI Reference), then
+// the current tab's sidebar, the page and "on this page". From 1024px the sidebar sits on the
+// left and from 1280px the contents list on the right; narrower, the sidebar folds into a
+// "Docs menu" above the page. Previous / next stay within the tab.
 import Header from '../Header.astro';
 import Sidebar from './Sidebar.astro';
 import Toc from './Toc.astro';
-import { written } from './nav';
+import { tabOf, tabs, written } from './nav';
 
 const { current, toc } = Astro.props as { current: string; toc?: { id: string; text: string }[] };
-const at = written.findIndex((p) => p.href === current);
-const prev = at > 0 ? written[at - 1] : null;
-const next = at >= 0 && at < written.length - 1 ? written[at + 1] : null;
+const tab = tabOf(current);
+const pages = written(tab);
+const at = pages.findIndex((p) => p.href === current);
+const prev = at > 0 ? pages[at - 1] : null;
+const next = at >= 0 && at < pages.length - 1 ? pages[at + 1] : null;
 ---
 <Header />
+<div class="border-b border-line">
+  <nav aria-label="Docs sections" class="mx-auto flex max-w-[1440px] justify-center gap-8 overflow-x-auto px-4 sm:px-8">
+    {tabs.map((t) => (
+      <a
+        href={t.href}
+        aria-current={t.id === tab.id ? 'page' : undefined}
+        class={`-mb-px flex-none border-b-2 py-3 text-[14.5px] no-underline ${t.id === tab.id ? 'border-ink font-semibold text-ink' : 'border-transparent text-muted hover:text-ink'}`}
+      >{t.label}</a>
+    ))}
+  </nav>
+</div>
 <div class="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 px-4 py-8 sm:px-8 lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)_200px] xl:gap-12">
   <aside class="hidden lg:block">
     <div class="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain pr-2 pb-6 [scrollbar-color:#C9C4BA_transparent] [scrollbar-width:thin]"><Sidebar current={current} /></div>
   </aside>
   <details class="rounded-card overflow-hidden border border-line bg-white lg:hidden">
-    <summary class="cursor-pointer px-3 py-2.5 font-mono text-[13px] text-ink-2">Docs menu</summary>
+    <summary class="cursor-pointer px-3 py-2.5 font-mono text-[13px] text-ink-2">{tab.label} menu</summary>
     <div class="border-t border-line-2 px-3 py-4"><Sidebar current={current} /></div>
   </details>
 

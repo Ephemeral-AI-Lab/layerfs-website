@@ -1,0 +1,60 @@
+---
+// Machine platforms lima and apple-container: VMs made with machine create, macOS only.
+// Facts from data/support/2.0.0/SUPPORT.json and the machine family (2.0).
+import { Code } from 'astro:components';
+import KindLayout from '../KindLayout.astro';
+
+const { id } = Astro.props as { id: 'lima' | 'apple-container' };
+const what =
+  id === 'lima'
+    ? 'A Lima VM (vz) on macOS, with its own CPUs, memory and disk.'
+    : 'An Apple container VM on Apple silicon Macs, with its own CPUs, memory and disk.';
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'create', text: 'Creating one' },
+  { id: 'options', text: 'Options' },
+  { id: 'lifecycle', text: 'Starting and removing' },
+];
+const create = `layerfs machine create vm ${id} --cpus 4 --memory 8G --disk 40G --progress
+layerfs machine start vm
+layerfs sandbox create tests --machine vm`;
+const life = `layerfs machine stop vm
+layerfs machine remove vm      # refuses InUse while Stores or Sandboxes are on it`;
+---
+<KindLayout concept="machine" id={id} toc={toc}>
+  <p slot="lede" class="lede">{what} You make it with <code>machine create</code>; macOS only.</p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      Sandboxes on a <code>{id}</code> machine run in Linux namespaces inside the VM, so they are kept apart from your
+      Mac and from each other. Use one when you want Linux Sandboxes with fixed resources.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="create">Creating one</h2>
+    <Code code={create} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="options">Options</h2>
+    <div class="table"><table>
+      <thead><tr><th>Option</th><th>Default</th><th>Sets</th></tr></thead>
+      <tbody>
+        <tr><td><code>--cpus</code></td><td>2</td><td>the VM's processors</td></tr>
+        <tr><td><code>--memory</code></td><td>4G</td><td>the VM's memory</td></tr>
+        <tr><td><code>--disk</code></td><td>20G</td><td>the VM's disk</td></tr>
+        <tr><td><code>--image</code></td><td>—</td><td>the image its Sandboxes run</td></tr>
+        <tr><td><code>--os-image</code></td><td>—</td><td>the VM's own OS image</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">These are set at creation. Changing CPUs or memory later is not built yet in 2.0.</p>
+  </section>
+
+  <section>
+    <h2 id="lifecycle">Starting and removing</h2>
+    <p>The VM starts and stops only when you say so; no other command starts a stopped machine.</p>
+    <Code code={life} lang="bash" theme="github-light" />
+  </section>
+</KindLayout>

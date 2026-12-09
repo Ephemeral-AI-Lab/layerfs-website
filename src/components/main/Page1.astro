@@ -2,13 +2,10 @@
 // Page 1: header and hero. From lg up it fills exactly one screen.
 import Header from '../Header.astro';
 import Mark from '../Mark.astro';
-import Lockup from '../Lockup.astro';
 import TeamScene from './hero/TeamScene.astro';
 import SandboxScene from './hero/SandboxScene.astro';
 import BeltScene from './hero/BeltScene.astro';
 import VideoDialog from './hero/VideoDialog.astro';
-import DshCopyLine from './hero/DshCopyLine.astro';
-import { integrations } from '../docs/integrations';
 ---
 <section id="page-1" class="page relative flex flex-col overflow-hidden border-b border-rule lg:h-dvh lg:min-h-[640px]">
 <Header />
@@ -63,18 +60,6 @@ import { integrations } from '../docs/integrations';
         Massive parallelism
       </li>
     </ul>
-    <!-- Integrations: each one as a Lockup, on every screen; under DSH, a line that copies its install prompt. Down to 1024×640 it still clears the conveyor belt. -->
-    <p aria-label="Integrations" class="mt-[clamp(10px,3vh,32px)] mb-0 flex flex-wrap items-start justify-center gap-x-5 gap-y-2.5 font-mono text-[12px] uppercase tracking-[0.06em] text-faint">
-      {integrations.map((i) => (
-        <span class="inline-flex flex-col items-center gap-1.5">
-          <a href={i.href ?? '/docs/integrations/'} class={`inline-flex items-center gap-2 rounded-ui border bg-white/50 px-2.5 py-1.5 no-underline hover:border-blue ${i.href ? 'border-line' : 'border-dashed border-[#C9C3B8]'}`}>
-            <Lockup integration={i} size={18} class="font-sans normal-case tracking-normal" />
-            {!i.href && <span class="text-[10.5px] text-ghost">soon</span>}
-          </a>
-          {i.id === 'dsh' && <DshCopyLine />}
-        </span>
-      ))}
-    </p>
   </div>
 </div>
 <VideoDialog />

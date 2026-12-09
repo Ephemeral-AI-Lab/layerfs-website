@@ -4,7 +4,7 @@
 // docs/architecture/control/doctor/README.md, docs/architecture/glossary.md,
 // and docs/versioned/2.0.0/{calls,doctor,limitations,machines-and-stores}.md).
 import { Code } from 'astro:components';
-import { TAG } from '../nav';
+import { GITHUB, TAG } from '../nav';
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
 
@@ -36,7 +36,7 @@ const refusals: [string, string, string, string, string][] = [
     'InUse',
     'Held by running Sandboxes, mounted Workspaces, open Store leases, or Stores on a machine (folds <code>MountsActive</code>).',
     '<code>sandbox.remove</code> without <code>--force</code> refuses while Workspaces are mounted (listing them in <code>workspaces</code>), <code>project.delete</code> refuses while mounted (<code>detail.code: MountsActive</code>), and <code>store.remove</code>/<code>move</code>/<code>disconnect</code>/<code>backup.restore</code> refuse while a daemon or process holds an open Store lease.',
-    'Commit and unmount Workspaces (<code>layerfs workspace commit &lt;ws&gt; && layerfs workspace unmount &lt;ws&gt;</code>), remove the Sandbox (<code>layerfs sandbox remove &lt;sandbox&gt;</code>, adding <code>--force</code> only to discard uncommitted work), and call <code>layerfs.close()</code> in Node processes.',
+    'Commit and unmount Workspaces (<code>layerfs workspace commit &lt;ws&gt; && layerfs workspace unmount &lt;ws&gt;</code>), remove the Sandbox (<code>layerfs sandbox remove &lt;sandbox&gt;</code>, adding <code>--force</code> only to discard uncommitted work).',
   ],
   [
     'snail',
@@ -117,7 +117,7 @@ const symptoms: [string, string, string, string, string][] = [
     'exec hangs or truncates output',
     '<code>workspace.exec</code> does not return, or <code>stdout</code>/<code>stderr</code> only shows the tail.',
     '<code>workspace.exec</code> runs <code>bash -c</code> with no built-in timeout and waits on processes holding stdout/stderr open. Each stream is buffered up to 1 MiB in memory; larger streams spill to disk and the answer returns only the last 1 MiB plus <code>stdout_file</code> / <code>stderr_file</code> (deleted at unmount).',
-    'Wrap long commands in <code>timeout</code>, redirect background daemons to a log file, stop stuck runs with <code>layerfs workspace cancel &lt;workspace&gt; --exec &lt;id&gt;</code>, or pass <code>--stream</code> (CLI) / <code>stdout</code> &amp; <code>stderr</code> handlers (Node) to drain the full output.',
+    'Wrap long commands in <code>timeout</code>, redirect background daemons to a log file, stop stuck runs with <code>layerfs workspace cancel &lt;workspace&gt; --exec &lt;id&gt;</code>, or pass <code>--stream</code> to drain the full output.',
   ],
   [
     'bat',
@@ -153,7 +153,7 @@ const faq: [string, string, string][] = [
   [
     'frog',
     'How do I install LayerFS 2.0?',
-    'In <code>' + TAG + '</code>, the native <code>layerfs</code> CLI, <code>@layerfs/node</code> (Node 22+ ESM), and <code>@layerfs/mcp</code> live in <code>api/</code> of the LayerFS repository and are built from source rather than published to npm. Configuration uses a single root variable, <code>LAYERFS_ROOT</code> (default <code>~/.layerfs</code>), replacing the 1.1 <code>LAYERFS_*</code> variables. See <a href="/docs/">Docs home</a> and the <a href="/docs/sdk/">SDK reference</a>.',
+    'In <code>' + TAG + '</code>, the native <code>layerfs</code> command lives in <code>api/</code> of the LayerFS repository and is built from source rather than published to npm. Configuration uses a single root variable, <code>LAYERFS_ROOT</code> (default <code>~/.layerfs</code>), replacing the 1.1 <code>LAYERFS_*</code> variables. See the <a href="/docs/quickstart/">Quickstart</a> and the <a href="/docs/sdk/cli/">CLI page</a>.',
   ],
   [
     'bot',
@@ -168,7 +168,7 @@ const faq: [string, string, string][] = [
   [
     'ghost',
     'Can agents on different machines share one Store?',
-    'Yes, with a <b>PostgreSQL Store</b> (<code>store connect</code>). Any attached machine can dial the PostgreSQL Store directly over its URL (a Workspace Commit pipelines down to 3 round trips). A <b>SQLite Store</b> remains a single <code>store.sqlite</code> file on one machine\'s local filesystem and is moved explicitly with <code>store move</code>. See <a href="/architecture/#store-backends">Two Store backends</a>.',
+    'Yes, with a <b>PostgreSQL Store</b> (<code>store connect</code>). Any attached machine can dial the PostgreSQL Store directly over its URL (a Workspace Commit pipelines down to 3 round trips). A <b>SQLite Store</b> remains a single <code>store.sqlite</code> file on one machine\'s local filesystem and is moved explicitly with <code>store move</code>. See <a href="' + GITHUB + '/blob/' + TAG + '/docs/architecture/engine/store/README.md" target="_blank" rel="noopener">Store</a>.',
   ],
   [
     'axolotl',
@@ -178,7 +178,7 @@ const faq: [string, string, string][] = [
   [
     'bat',
     'Is my data safe if the machine loses power?',
-    'Not guaranteed. SQLite opens with WAL and <code>synchronous=NORMAL</code> (the Normal profile; <code>Disposable</code> was removed) and PostgreSQL defaults to <code>synchronous_commit=local</code>. Files written outside SQLite are not fsynced and the safety gate has not run, so an OS crash or power loss can lose recent commits since the last checkpoint. Back up SQLite Stores with <code>backup create</code> or push important work with Git. See <a href="/architecture/#limits">Guarantees and limits</a>.',
+    'Not guaranteed. SQLite opens with WAL and <code>synchronous=NORMAL</code> (the Normal profile; <code>Disposable</code> was removed) and PostgreSQL defaults to <code>synchronous_commit=local</code>. Files written outside SQLite are not fsynced and the safety gate has not run, so an OS crash or power loss can lose recent commits since the last checkpoint. Back up SQLite Stores with <code>backup create</code> or push important work with Git. See <a href="/docs/platform/">Platform and limits</a>.',
   ],
   [
     'cactus',
@@ -220,7 +220,7 @@ const glossary: [string, string][] = [
   ['Home', 'The caller\'s home folder inside its LayerFS root (<code>&lt;root&gt;/home</code>, or the root while it holds <code>layerfs.json</code>), keeping records of machines, Stores, projects, Sandboxes, and buckets along with locks, leases, secrets, and logs.'],
   ['Intent', 'The <code>op</code> field a multi-step operation writes into its entity record before its first effect. A live owner makes concurrent operations refuse <code>Busy</code>; a gone owner\'s uncertain intent makes them refuse <code>Unresolved</code>.'],
   ['Layer', 'A published root on a project\'s <code>main</code> line. <code>project.init</code> writes genesis Layer <code>L0</code>; <code>branch.publish</code> adds the next.'],
-  ['LayerFS root', 'The folder named by <code>client(&#123; root &#125;)</code>, MCP <code>--root</code>, <code>LAYERFS_ROOT</code>, or <code>~/.layerfs</code> by default. Holds <code>home/</code> and per-client folders.'],
+  ['LayerFS root', 'The folder named by <code>LAYERFS_ROOT</code>, or <code>~/.layerfs</code> by default. Holds <code>home/</code> and per-client folders.'],
   ['/.lww', 'A file of gitignore-style patterns. Matching paths changed on both sides of a <code>branch.merge</code> keep the newer write instead of conflicting.'],
   ['Machine', 'A kernel that Sandboxes and SQLite Stores live on: built-in <code>macos-host</code> or <code>linux-host</code> (<code>host</code>) and <code>docker</code>, or created <code>lima</code> and <code>apple-container</code> VMs.'],
   ['main', 'A project\'s line of published Layers. Not a Branch: it cannot be mounted or written directly, only forked from and published to via <code>branch.publish</code>.'],
@@ -252,11 +252,9 @@ const glossary: [string, string][] = [
       Every call is attempted once and never retried for you. A refusal answers one of{' '}
       <b>{refusals.length} public codes</b> as <code>&#123; error, message, fix? &#125;</code> plus any fields the next
       call needs (<code>commit</code> on <code>Conflict</code>, <code>op</code> on <code>Busy</code> or{' '}
-      <code>Unresolved</code>, <code>changes</code> on <code>Dirty</code>). Pass <code>--detail</code> (or{' '}
-      <code>&#123; detail: true &#125;</code> in Node) to include <code>detail.code</code> when a more specific engine
-      code was folded in. The CLI exits <code>125</code> on a refusal and <code>2</code> on invalid flags;{' '}
-      <code>@layerfs/node</code> throws <code>LayerFSError</code>. See{' '}
-      <a href="/architecture/#errors-diagnostics">Errors and diagnostics</a> for how refusals flow through the stack.
+      <code>Unresolved</code>, <code>changes</code> on <code>Dirty</code>). Pass <code>--detail</code> to include <code>detail.code</code> when a more specific engine
+      code was folded in. The CLI exits <code>125</code> on a refusal and <code>2</code> on invalid flags. See{' '}
+      <a href={`${GITHUB}/blob/${TAG}/docs/architecture/api/calls/errors-and-events.md`} target="_blank" rel="noopener">Errors and events</a> for how refusals flow through the stack.
     </p>
     <div class="trouble-list">
       {refusals.map(([agent, code, see, why, fix]) => (

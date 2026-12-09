@@ -1,215 +1,341 @@
 ---
-// Storage 2.0 page: SQLite (normal) as primary column with whole-file unique copy-up
-// reference beside every row across dedupe, deltas, compression, history-growth and
-// compact; PostgreSQL in the sidebar marked page-level (directional comparison only).
+// Storage 2.0 page: an Overview tab plus one tab per fs-storage suite (dedupe, deltas,
+// compression, history-growth, compact). Every chart compares the LayerFS Store with a
+// whole-file copy (what overlayfs, Docker layers or file-level snapshots keep), on linear
+// scales; the report's raw ÷ stored figure stays in the tables. A SQLite | PostgreSQL switch
+// swaps every number. Tabs and the switch are radio inputs styled with :has(); a small
+// script keeps the tab in the URL hash.
 import BenchShell from './BenchShell.astro';
-import SuiteHeader from './SuiteHeader.astro';
-import { SUITES } from './suites';
-import { STORAGE, STORAGE_CASE_DESC, type StorageSuiteId } from './storage';
+import GrowthChart from './GrowthChart.astro';
+import { STORAGE, STORAGE_CASE_DESC, type StorageBackendData, type StorageHeadlineRow, type StorageSuiteId } from './storage';
 
-const sq = STORAGE.sqlite;
-const pg = STORAGE.postgresql;
+const backends: StorageBackendData[] = [STORAGE.sqlite, STORAGE.postgresql];
 
-const suiteMeta: { id: StorageSuiteId; title: string; summary: string }[] = [
-  { id: 'dedupe', title: 'Deduplication (dedupe)', summary: 'Repeated trees within one Commit (M02) and across 10 projects in one Store (M09).' },
-  { id: 'deltas', title: 'Delta encoding (deltas)', summary: 'In-place, temp+mv, and copy+rm edits on text trees (M03–M05), 64 MiB binary edits (M06), and SQLite DB + VACUUM (M08).' },
-  { id: 'compression', title: 'Compression & per-type ratios (compression)', summary: '10,000 tiny files (M01), 64 MiB random/zeros/text (M07), and 7 real file formats (M10).' },
-  { id: 'history-growth', title: 'History growth (history-growth)', summary: '101 Commits on 1 Branch (H01), across 20 Branches (H02), and 20 Branches sharing 1 Commit (H03).' },
-  { id: 'compact', title: 'Reclamation via store compact (compact)', summary: 'Removing 15/20 Branches (R1) or 90/100 Branches (R2) and running store compact.' },
+const SUITES: { id: StorageSuiteId; tab: string; question: string; color: string }[] = [
+  { id: 'dedupe', tab: 'Dedupe', question: 'Is the same content stored once, within a Commit and across projects?', color: '#2E7D5B' },
+  { id: 'deltas', tab: 'Deltas', question: 'Is an edited file stored as the change rather than a new whole copy?', color: '#2F5BB5' },
+  { id: 'compression', tab: 'Compression', question: 'How much does compression save, and on which kinds of file?', color: '#1F7A80' },
+  { id: 'history-growth', tab: 'History growth', question: 'How much does the Store grow as Commits pile up?', color: '#8A5A0B' },
+  { id: 'compact', tab: 'Compact', question: 'How much does store compact give back after Branches are removed?', color: '#B8502C' },
 ];
+const TABS = [{ id: 'overview', tab: 'Overview' }, ...SUITES];
+const caseCount = SUITES.reduce((n, s) => n + STORAGE.sqlite.suites[s.id].headline.length, 0);
 
-const fmtMbFromB = (b: number) => (b / 1e6).toFixed(2);
-const fmtBytes = (b: number) => b.toLocaleString('en-US');
+const mb = (v: number) =>
+  v >= 1000 ? `${(v / 1000).toFixed(2)} GB` : v >= 100 ? `${Math.round(v).toLocaleString('en-US')} MB` : v >= 10 ? `${v.toFixed(1)} MB` : `${v.toFixed(2)} MB`;
+const copyMb = (r: StorageHeadlineRow) => r.wholeFileUniqueBytes / 1e6;
+const share = (r: StorageHeadlineRow) => (r.storedMb / copyMb(r)) * 100;
+const pct = (p: number) => (p < 10 ? p.toFixed(1) : Math.round(p).toString()) + '%';
+const find = (b: StorageBackendData, s: StorageSuiteId, c: string) => b.suites[s].headline.find((r) => r.case === c)!;
+const checkoutMb = (b: StorageBackendData, s: StorageSuiteId, c: string) => {
+  const rows = b.suites[s].perCommit[c];
+  return rows[rows.length - 1].sizeBytes / 1e6;
+};
+
+const css = [
+  '.st [data-panel]{display:none}',
+  ...TABS.map((t) => `.st:has(#st-t-${t.id}:checked) [data-panel="${t.id}"]{display:block}`),
+  '.st:not(:has(#st-b-postgresql:checked)) [data-b="postgresql"]{display:none}',
+  '.st:has(#st-b-postgresql:checked) [data-b="sqlite"]{display:none}',
+].join('\n');
+
+const tabLabel =
+  'block cursor-pointer border-b-2 border-transparent px-1 pt-2 pb-2.5 font-mono text-[13px] whitespace-nowrap text-muted select-none hover:text-ink peer-checked:border-ink peer-checked:font-semibold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-blue';
+const segLabel =
+  'block cursor-pointer rounded-[5px] px-3 py-1 font-mono text-[12.5px] text-muted select-none peer-checked:bg-white peer-checked:text-ink peer-checked:shadow-[0_1px_2px_rgba(30,37,51,0.12)] peer-focus-visible:outline-2 peer-focus-visible:outline-blue';
+const h3 = 'm-0 mb-3 font-mono text-[12px] font-medium tracking-[0.1em] text-faint uppercase';
+const card = 'rounded-card border border-line bg-white p-5';
+const COPY = '#EFB9A6';
+const LFS = '#2F5BB5';
 ---
-<BenchShell title="Storage" crumb="Storage">
+<BenchShell title="fs-storage" crumb="fs-storage">
   <Fragment slot="lede">
-    Store bytes across all five <code>fs-storage</code> suites on LayerFS 2.0 (<code>c85cef5569</code>,
-    <code>x86_64</code> WSL2). Every row includes <b>Whole-file unique</b> (what overlayfs or Docker-layer
-    copy-up would store). SQLite (<code>normal</code>) is primary; PostgreSQL (<code>pg_database_size</code>)
-    sits in the side column as a directional page-level reference only.
+    How much disk does LayerFS use to keep every version? {caseCount} cases across five suites, each compared
+    with a whole-file copy.
   </Fragment>
 
-  <SuiteHeader suite={SUITES['storage']} />
+  <Fragment set:html={`<style>${css}</style>`} />
 
-  <div class="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_410px]">
-    {/* Primary column: SQLite */}
-    <div class="min-w-0 space-y-8">
-      {suiteMeta.map((meta) => {
-        const s = sq.suites[meta.id];
-        return (
-          <section class="rounded-card overflow-hidden border border-line bg-white">
-            <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-tab px-4 py-3">
-              <div>
-                <h2 class="m-0 font-mono text-[14px] font-semibold text-ink">{meta.title}</h2>
-                <p class="m-0 mt-0.5 text-[13px] text-muted">{meta.summary}</p>
-              </div>
-              <a href={s.reportUrl} target="_blank" rel="noopener" class="font-mono text-[11px] text-blue no-underline hover:underline">
-                SQLite report ({s.date}) ↗
-              </a>
-            </header>
-
-            <div class="scrollbars overflow-x-auto">
-              <table class="w-full min-w-[740px] border-collapse text-[12.5px]">
-                <thead>
-                  <tr class="border-b border-line text-left font-mono text-[11px] text-faint">
-                    <th scope="col" class="px-3 py-2 font-medium">Case</th>
-                    <th scope="col" class="px-3 py-2 font-medium">Route</th>
-                    <th scope="col" class="px-3 py-2 text-right font-medium">Commits</th>
-                    <th scope="col" class="px-3 py-2 text-right font-medium">Raw MB</th>
-                    <th scope="col" class="px-3 py-2 text-right font-medium">SQLite Stored MB</th>
-                    <th scope="col" class="px-3 py-2 text-right font-medium">Raw ÷ stored</th>
-                    <th scope="col" class="px-3 py-2 text-right font-medium">Dedup / Comp</th>
-                    <th scope="col" class="px-3 py-2 text-right font-medium">Whole-file unique</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {s.headline.map((row) => {
-                    const wfuMb = fmtMbFromB(row.wholeFileUniqueBytes);
-                    const pct = Math.min((row.storedMb / (row.wholeFileUniqueBytes / 1e6)) * 100, 100);
-                    return (
-                      <tr class="border-b border-line-2 last:border-0">
-                        <th scope="row" class="px-3 py-2 text-left align-top font-mono font-semibold text-ink">
-                          {row.case}
-                          <span class="block max-w-[220px] text-[11px] font-normal text-faint">{STORAGE_CASE_DESC[row.case] ?? ''}</span>
-                        </th>
-                        <td class="px-3 py-2 align-top font-mono text-muted">{row.route}</td>
-                        <td class="px-3 py-2 text-right align-top font-mono text-muted tabular-nums">{row.commits}</td>
-                        <td class="px-3 py-2 text-right align-top font-mono text-muted tabular-nums">{row.rawMb.toFixed(2)}</td>
-                        <td class="px-3 py-2 text-right align-top font-mono font-semibold text-blue tabular-nums">{row.storedMb.toFixed(2)}</td>
-                        <td class="px-3 py-2 text-right align-top font-mono font-semibold text-green-text tabular-nums">{row.rawOverStored}</td>
-                        <td class="px-3 py-2 text-right align-top font-mono text-[11.5px] text-ink-2 tabular-nums">
-                          {row.dedup} / {row.compression}
-                        </td>
-                        <td class="px-3 py-2 text-right align-top font-mono tabular-nums">
-                          <span class="block text-ink-2">{wfuMb} MB</span>
-                          <span class="block text-[10.5px] text-ghost">{row.wholeFileUniqueRaw} B</span>
-                          <span class="mt-1 ml-auto block h-1 w-20 bg-[#F4F2EC]" title={`Stored ${row.storedMb} MB vs whole-file unique ${wfuMb} MB`}>
-                            <span class="block h-full bg-blue" style={{ width: Math.max(pct, 2) + '%' }} />
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {meta.id === 'compression' && (
-              <div class="border-t border-line-2 bg-[#FAF9F6] px-4 py-3">
-                <p class="m-0 font-mono text-[11px] font-medium text-faint uppercase">M10 per-file-type compression ratios (canonical ÷ stored)</p>
-                <div class="mt-2 flex flex-wrap gap-2">
-                  {sq.typeRatios.map((t) => (
-                    <span class="rounded-ui border border-line-2 bg-white px-2.5 py-1 font-mono text-[12px] text-ink-2">
-                      {t.kind} <b class="text-blue">{t.ratio}</b>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {meta.id === 'compact' && (
-              <div class="border-t border-line-2 bg-[#FAF9F6] p-4">
-                <p class="m-0 font-mono text-[11px] font-medium text-faint uppercase">SQLite store compact details</p>
-                <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {sq.compactDetails.map((c) => (
-                    <div class="rounded-ui border border-line-2 bg-white p-3 font-mono text-[11.5px]">
-                      <div class="flex items-center justify-between">
-                        <span class="font-semibold text-ink">{c.case} ({c.branchesBefore} → {c.branchesAfter} Branches)</span>
-                        <span class={c.freedBytes > 0 ? 'font-semibold text-green-text' : 'text-faint'}>
-                          freed {fmtBytes(c.freedBytes)} B
-                        </span>
-                      </div>
-                      <p class="m-0 mt-1 text-muted">
-                        Store size: {fmtBytes(c.sizeBeforeBytes)} → {fmtBytes(c.sizeAfterBytes)} B
-                      </p>
-                      <p class="m-0 mt-0.5 text-muted">
-                        stored_bytes: {fmtBytes(c.storedBeforeBytes)} → {fmtBytes(c.storedAfterBytes)} B · dead {fmtBytes(c.deadBytes)} B · peak temp {fmtBytes(c.peakTempBytes)} B
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div class="border-t border-line-2 px-4 py-2.5 text-[12.5px] text-muted">
-              <ul class="m-0 list-disc space-y-0.5 pl-4">
-                {s.observations.map((obs) => <li>{obs}</li>)}
-              </ul>
-            </div>
-          </section>
-        );
-      })}
+  <div class="st">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <dl class="m-0 grid max-w-[760px] flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-card border border-line bg-white px-4 py-3 text-[13.5px] leading-snug">
+        <dt class="flex items-center gap-1.5 font-mono text-[12px] text-coral-text"><span class="size-2.5 rounded-[2px]" style={`background:${COPY}`}></span>Whole-file copy</dt>
+        <dd class="m-0 text-muted">What overlayfs, Docker layers or file-level snapshots keep: every changed file, stored whole, once per version.</dd>
+        <dt class="flex items-center gap-1.5 font-mono text-[12px] text-blue"><span class="size-2.5 rounded-[2px]" style={`background:${LFS}`}></span>LayerFS</dt>
+        <dd class="m-0 text-muted">The Store's actual size on disk, after dedupe, deltas and compression.</dd>
+      </dl>
+      <div class="flex flex-col items-end gap-2">
+        <div role="radiogroup" aria-label="Backend" class="inline-flex rounded-ui border border-line bg-tab p-0.5">
+          {backends.map((b, i) => (
+            <span class="contents">
+              <input type="radio" name="st-b" id={`st-b-${b.backend}`} class="peer sr-only" checked={i === 0} />
+              <label for={`st-b-${b.backend}`} class={segLabel}>{b.label}</label>
+            </span>
+          ))}
+        </div>
+        <p class="m-0 text-right font-mono text-[11.5px] leading-relaxed text-faint">
+          <code>main @ c85cef5569</code> · x86_64 WSL2<br />one sample per row ·{' '}
+          <a href={STORAGE.treeUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">fs-storage ↗</a>
+        </p>
+      </div>
     </div>
 
-    {/* Sidebar: PostgreSQL directional comparison */}
-    <aside class="space-y-4">
-      <div class="rounded-card border border-dashed border-[#D9A441] bg-[#FDF6E6]/60 p-4">
-        <p class="m-0 font-mono text-[11.5px] font-semibold text-[#7A5410] uppercase">PostgreSQL (sidebar · directional only)</p>
-        <p class="m-0 mt-1.5 text-[13px] leading-relaxed text-[#7A5410]">
-          PostgreSQL Store bytes come from <code>pg_database_size</code> (allocated database pages) rather than a single SQLite file. Read against SQLite for direction only (<code>按页统计，只能看方向</code>).
-        </p>
-        <dl class="m-0 mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 font-mono text-[11px] text-[#7A5410]">
-          <dt>Commit</dt><dd class="m-0"><code>{pg.layerfsCommit.slice(0, 10)}</code> ({pg.date})</dd>
-          <dt>Profile</dt><dd class="m-0">PG 17.12 · synchronous_commit=local</dd>
-        </dl>
-      </div>
+    <p data-b="postgresql" class="m-0 mt-3 rounded-ui border border-dashed border-[#D9A441] bg-[#FDF6E6] px-3.5 py-2 text-[13.5px] leading-relaxed text-[#7A5410]">
+      PostgreSQL sizes are <code>pg_database_size</code>: database pages the server has allocated, not one file. Read them
+      for direction against SQLite, not as exact bytes. PostgreSQL 17.12, <code>synchronous_commit=local</code>.
+    </p>
 
-      {suiteMeta.map((meta) => {
-        const s = pg.suites[meta.id];
+    <div role="tablist" aria-label="Storage suites" class="scrollbars mt-5 flex gap-5 overflow-x-auto border-b border-line">
+      {TABS.map((t, i) => (
+        <span class="contents">
+          <input type="radio" name="st-t" id={`st-t-${t.id}`} value={t.id} class="peer sr-only" checked={i === 0} />
+          <label for={`st-t-${t.id}`} class={tabLabel}>{t.tab}</label>
+        </span>
+      ))}
+    </div>
+
+    {/* Overview */}
+    <section data-panel="overview" class="pt-6">
+      {backends.map((b) => {
+        const nm = find(b, 'dedupe', 'M09-10p');
+        const tx = find(b, 'deltas', 'M03');
+        const hg = find(b, 'history-growth', 'H01');
+        const co = checkoutMb(b, 'history-growth', 'H01');
+        const tiles = [
+          { big: pct(share(nm)), unit: 'of a whole-file copy', what: '10 projects sharing one node_modules', sub: `${mb(nm.storedMb)} instead of ${mb(copyMb(nm))}`, tab: 'dedupe' },
+          { big: pct(share(tx)), unit: 'of a whole-file copy', what: '20 rounds of 1% edits to 100 text files', sub: `${mb(tx.storedMb)} instead of ${mb(copyMb(tx))}`, tab: 'deltas' },
+          { big: mb(hg.storedMb), unit: `for all ${hg.commits} versions`, what: `of a ${mb(co)} source tree`, sub: hg.storedMb < co ? `less than one checkout (${mb(co)})` : `one checkout is ${mb(co)}`, tab: 'history-growth' },
+        ];
         return (
-          <section class="rounded-card border border-line bg-white p-4">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="m-0 font-mono text-[12.5px] font-semibold text-ink">{meta.id} (PG pages)</h3>
-              <a href={s.reportUrl} target="_blank" rel="noopener" class="font-mono text-[11px] text-blue no-underline hover:underline">report ↗</a>
+          <div data-b={b.backend}>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {tiles.map((t) => (
+                <label for={`st-t-${t.tab}`} class="cursor-pointer rounded-card border border-line bg-white px-5 py-4 transition-colors hover:border-blue">
+                  <p class="m-0 font-mono text-[28px] leading-tight font-semibold text-ink tabular-nums">{t.big} <span class="text-[13px] font-normal text-muted">{t.unit}</span></p>
+                  <p class="m-0 mt-1 text-[14px] text-ink-2">{t.what}</p>
+                  <p class="m-0 mt-1 font-mono text-[11.5px] text-faint">{t.sub}</p>
+                </label>
+              ))}
             </div>
-            <div class="scrollbars mt-2 overflow-x-auto">
-              <table class="w-full min-w-[330px] border-collapse font-mono text-[11.5px]">
-                <thead>
-                  <tr class="border-b border-line-2 text-left text-[10.5px] text-faint">
-                    <th scope="col" class="py-1 pr-2 font-medium">Case</th>
-                    <th scope="col" class="py-1 px-1.5 text-right font-medium">Stored MB</th>
-                    <th scope="col" class="py-1 px-1.5 text-right font-medium">Raw ÷ stored</th>
-                    <th scope="col" class="py-1 pl-1.5 text-right font-medium">Whole-file unique</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {s.headline.map((row) => (
-                    <tr class="border-b border-line-2 last:border-0">
-                      <td class="py-1.5 pr-2 align-top font-medium text-ink-2">{row.case}</td>
-                      <td class="py-1.5 px-1.5 text-right align-top text-ink tabular-nums">{row.storedMb.toFixed(2)}</td>
-                      <td class="py-1.5 px-1.5 text-right align-top font-semibold text-blue tabular-nums">{row.rawOverStored}</td>
-                      <td class="py-1.5 pl-1.5 text-right align-top tabular-nums">
-                        <span class="block text-ink-2">{fmtMbFromB(row.wholeFileUniqueBytes)} MB</span>
-                        <span class="block text-[10px] text-ghost">{row.wholeFileUniqueRaw} B</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {meta.id === 'compact' && (
-              <div class="mt-2.5 space-y-1 border-t border-line-2 pt-2 font-mono text-[11px] text-muted">
-                {pg.compactDetails.map((c) => (
-                  <p class="m-0">
-                    <b class="text-ink-2">{c.case}</b>: size {fmtBytes(c.sizeBeforeBytes)} → {fmtBytes(c.sizeAfterBytes)} B · freed {fmtBytes(c.freedBytes)} B (reusable 0: pg in-place)
-                  </p>
+
+            <div class:list={[card, 'mt-4']}>
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 class={h3}>LayerFS as a share of a whole-file copy</h3>
+                <span class="font-mono text-[11px] text-faint">shorter is better · 100% = no saving</span>
+              </div>
+              <div class="space-y-4">
+                {SUITES.map((s) => (
+                  <div>
+                    <label for={`st-t-${s.id}`} class="mb-1 inline-flex cursor-pointer items-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.08em] uppercase hover:underline" style={`color:${s.color}`}>
+                      <span class="size-1.5 rounded-full" style={`background:${s.color}`}></span>{s.tab}
+                    </label>
+                    {b.suites[s.id].headline.map((r) => (
+                      <div class="grid grid-cols-[54px_minmax(0,1fr)_48px] items-center gap-x-3 py-[3px] md:grid-cols-[54px_minmax(0,300px)_minmax(0,1fr)_48px_150px]">
+                        <span class="font-mono text-[12px] font-semibold text-ink-2">{r.case}</span>
+                        <span class="hidden truncate text-[12.5px] text-muted md:block" title={STORAGE_CASE_DESC[r.case]}>{STORAGE_CASE_DESC[r.case]}</span>
+                        <span class="relative h-3 rounded-[2px] bg-[#F4F2EC]">
+                          <span class="absolute inset-y-0 left-0 rounded-[2px]" style={`width:${Math.min(share(r), 100)}%;background:${LFS}`}></span>
+                        </span>
+                        <span class="text-right font-mono text-[12px] font-semibold text-ink tabular-nums">{pct(share(r))}</span>
+                        <span class="hidden text-right font-mono text-[11px] text-faint tabular-nums md:block">{mb(r.storedMb)} / {mb(copyMb(r))}</span>
+                      </div>
+                    ))}
+                  </div>
                 ))}
               </div>
-            )}
-          </section>
+            </div>
+          </div>
         );
       })}
-    </aside>
+    </section>
+
+    {/* One panel per suite */}
+    {SUITES.map((s) => (
+      <section data-panel={s.id} class="pt-6">
+        <p class="m-0 text-[17px] font-medium text-ink">{s.question}</p>
+
+        {backends.map((b) => {
+          const suite = b.suites[s.id];
+          const rows = suite.headline;
+          return (
+            <div data-b={b.backend} class="mt-4 space-y-4">
+              {/* Two bars per case: whole-file copy vs LayerFS */}
+              {(s.id === 'dedupe' || s.id === 'deltas' || s.id === 'compression') && (
+                <div class={card}>
+                  <div class="space-y-5">
+                    {rows.map((r) => {
+                      const top = Math.max(copyMb(r), r.storedMb);
+                      return (
+                        <div class="grid grid-cols-1 gap-x-6 gap-y-2 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+                          <div>
+                            <p class="m-0 font-mono text-[13px] font-semibold text-ink">{r.case} <span class="font-normal text-faint">· {r.commits} {r.commits === 1 ? 'Commit' : 'Commits'}</span></p>
+                            <p class="m-0 mt-0.5 text-[13px] leading-snug text-muted">{STORAGE_CASE_DESC[r.case]}</p>
+                          </div>
+                          <div class="space-y-1 self-center">
+                            {[
+                              { v: copyMb(r), c: COPY, t: 'text-coral-text', k: 'copy' },
+                              { v: r.storedMb, c: LFS, t: 'text-blue font-semibold', k: 'LayerFS' },
+                            ].map((x) => (
+                              <div class="grid grid-cols-[56px_minmax(0,1fr)_80px] items-center gap-2">
+                                <span class="font-mono text-[11px] text-faint">{x.k}</span>
+                                <span class="h-3 rounded-[2px] bg-[#F7F5F0]">
+                                  <span class="block h-full rounded-[2px]" style={`width:${Math.max((x.v / top) * 100, 0.5)}%;background:${x.c}`}></span>
+                                </span>
+                                <span class:list={['text-right font-mono text-[12px] tabular-nums', x.t]}>{mb(x.v)}</span>
+                              </div>
+                            ))}
+                            <p class="m-0 pl-[64px] font-mono text-[11.5px] text-ink-2">LayerFS keeps <b>{pct(share(r))}</b> of a whole-file copy</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Compression by file type (M10) */}
+              {s.id === 'compression' && (
+                <div class={card}>
+                  <h3 class={h3}>M10: how much each kind of file compresses</h3>
+                  {(() => {
+                    const types = b.typeRatios.map((t) => ({ ...t, x: parseFloat(t.ratio) }));
+                    const top = Math.ceil(Math.max(...types.map((t) => t.x)));
+                    return (
+                      <div class="space-y-1.5">
+                        {[...types].sort((a, z) => z.x - a.x).map((t) => (
+                          <div class="grid grid-cols-[80px_minmax(0,1fr)_56px] items-center gap-3">
+                            <span class="font-mono text-[12px] text-ink-2">{t.kind}</span>
+                            <span class="h-3 rounded-[2px] bg-[#F4F2EC]">
+                              <span class="block h-full rounded-[2px]" style={`width:${(t.x / top) * 100}%;background:${t.x <= 1.01 ? '#C9C3B8' : s.color}`}></span>
+                            </span>
+                            <span class="text-right font-mono text-[12px] font-semibold text-ink tabular-nums">{t.ratio}</span>
+                          </div>
+                        ))}
+                        <p class="m-0 pt-2 text-[13px] text-muted">Times smaller after compression (1.00× = no gain). zip archives and random bytes are already compressed, so they stay at 1.00×.</p>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {/* History growth: Store size Commit by Commit, linear */}
+              {s.id === 'history-growth' && rows.every((r) => suite.perCommit[r.case].length === r.commits) && (
+                <div class={card}>
+                  <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                    {rows.map((r) => {
+                      const co = checkoutMb(b, s.id, r.case);
+                      return (
+                        <div>
+                          <p class="m-0 font-mono text-[13px] font-semibold text-ink">{r.case} <span class="font-normal text-faint">· {r.commits} Commits</span></p>
+                          <p class="m-0 mt-0.5 min-h-[2.6em] text-[13px] leading-snug text-muted">{STORAGE_CASE_DESC[r.case]}</p>
+                          <p class="m-0 mt-1 mb-2 text-[13px] text-ink-2">
+                            All {r.commits} versions take <b class="text-blue">{mb(r.storedMb)}</b>{r.storedMb < co ? <>, less than one checkout ({mb(co)})</> : <>; one checkout is {mb(co)}</>}.
+                          </p>
+                          <GrowthChart rows={suite.perCommit[r.case]} copyUpBytes={r.wholeFileUniqueBytes} storedBytes={r.storedMb * 1e6} label={`${r.case} on ${b.label}`} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Compact: sentence and numbers */}
+              {s.id === 'compact' && (
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {b.compactDetails.map((c) => {
+                    const before = c.sizeBeforeBytes / 1e6, after = c.sizeAfterBytes / 1e6;
+                    return (
+                      <div class={card}>
+                        <p class="m-0 font-mono text-[13px] font-semibold text-ink">{c.case}</p>
+                        <p class="m-0 mt-0.5 text-[13px] leading-snug text-muted">{STORAGE_CASE_DESC[c.case]}</p>
+                        <p class="m-0 mt-3 text-[15px] text-ink-2">
+                          Removing {c.branchesBefore - c.branchesAfter} of {c.branchesBefore} Branches and compacting:
+                        </p>
+                        <p class="m-0 mt-1 font-mono text-[24px] font-semibold text-ink tabular-nums">
+                          {mb(before)} → <span class="text-blue">{mb(after)}</span>
+                          <span class="ml-1 text-[13px] font-normal text-green-text">−{Math.round((1 - after / before) * 100)}%</span>
+                        </p>
+                        <dl class="m-0 mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 font-mono text-[11.5px]">
+                          <dt class="text-faint">stored bytes</dt><dd class="m-0 text-ink-2 tabular-nums">{mb(c.storedBeforeBytes / 1e6)} → {mb(c.storedAfterBytes / 1e6)}</dd>
+                          <dt class="text-faint">freed / dead</dt><dd class="m-0 text-ink-2 tabular-nums">{c.freedBytes.toLocaleString('en-US')} B / {c.deadBytes.toLocaleString('en-US')} B</dd>
+                        </dl>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Headline table */}
+              <div class="rounded-card overflow-hidden border border-line bg-white">
+                <div class="scrollbars overflow-x-auto">
+                  <table class="w-full min-w-[760px] border-collapse text-[12.5px]">
+                    <thead>
+                      <tr class="border-b border-line bg-tab text-left font-mono text-[11px] text-faint">
+                        <th scope="col" class="px-4 py-2 font-medium">Case</th>
+                        <th scope="col" class="px-3 py-2 font-medium">Route</th>
+                        <th scope="col" class="px-3 py-2 text-right font-medium">Commits</th>
+                        <th scope="col" class="px-3 py-2 text-right font-medium">Whole-file copy</th>
+                        <th scope="col" class="px-3 py-2 text-right font-medium">LayerFS</th>
+                        <th scope="col" class="px-3 py-2 text-right font-medium">Share</th>
+                        <th scope="col" class="px-3 py-2 text-right font-medium" title="Every Commit's full tree added up, as the report computes it">Raw (report)</th>
+                        <th scope="col" class="px-4 py-2 text-right font-medium" title="Raw ÷ stored, and its split into dedupe × compression, as in the report">Raw ÷ stored</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr class="border-b border-line-2 font-mono tabular-nums last:border-0">
+                          <th scope="row" class="px-4 py-2 text-left font-semibold text-ink">{r.case}</th>
+                          <td class="px-3 py-2 text-muted">{r.route}</td>
+                          <td class="px-3 py-2 text-right text-muted">{r.commits}</td>
+                          <td class="px-3 py-2 text-right text-coral-text">{mb(copyMb(r))}</td>
+                          <td class="px-3 py-2 text-right font-semibold text-blue">{mb(r.storedMb)}</td>
+                          <td class="px-3 py-2 text-right font-semibold text-ink">{pct(share(r))}</td>
+                          <td class="px-3 py-2 text-right text-faint">{mb(r.rawMb)}</td>
+                          <td class="px-4 py-2 text-right text-faint">{r.rawOverStored} <span class="text-ghost">({r.dedup} × {r.compression})</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <details class="group rounded-card border border-line bg-white">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-3 font-mono text-[12.5px] text-ink-2">
+                  <span><span class="inline-block transition-transform group-open:rotate-90">▸</span> Notes from the report ({suite.observations.length + suite.limitations.length})</span>
+                  <a href={suite.reportUrl} target="_blank" rel="noopener" class="text-[11.5px] text-blue no-underline hover:underline">{b.label} report ↗</a>
+                </summary>
+                <div class="border-t border-line-2 px-5 py-3 text-[13px] leading-relaxed text-muted">
+                  <ul class="m-0 list-disc space-y-1 pl-4">
+                    {suite.observations.map((o) => <li>{o}</li>)}
+                  </ul>
+                  {suite.limitations.length > 0 && (
+                    <>
+                      <p class="m-0 mt-3 font-mono text-[11px] text-faint uppercase">Limits</p>
+                      <ul class="m-0 mt-1 list-disc space-y-1 pl-4">
+                        {suite.limitations.map((l) => <li>{l}</li>)}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              </details>
+            </div>
+          );
+        })}
+      </section>
+    ))}
   </div>
 
-  <p class="m-0 mt-6 font-mono text-[12px] text-faint">
-    Sources pinned to <code>adfa4f402</code>:{' '}
-    <a href={STORAGE.treeUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">fs-storage</a> ·{' '}
-    {suiteMeta.map((m, i) => (
-      <>
-        {i > 0 && ' · '}
-        <a href={sq.suites[m.id].reportUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">{m.id} (SQLite)</a>
-      </>
-    ))}
-  </p>
+  <script is:inline>
+    (() => {
+      const pick = () => {
+        const el = document.getElementById('st-t-' + location.hash.slice(1));
+        if (el) el.checked = true;
+      };
+      pick();
+      addEventListener('hashchange', pick);
+      document.querySelectorAll('input[name="st-t"]').forEach((el) =>
+        el.addEventListener('change', () => history.replaceState(null, '', el.value === 'overview' ? location.pathname : '#' + el.value)),
+      );
+    })();
+  </script>
 </BenchShell>

@@ -29,5 +29,3 @@ On 2026-11-13, nine DSH agents (1 main + 8 workers across 4 lanes) built **Strat
 - Project execution runs on the project's machine (`macos-host` / `linux-host` support host mounts; remote machines stay inside their Sandbox). User-selected scratch folders can be shared across sessions and are never treated as disposable.
 - Tracing covers the managed CLI (`$DSH_LAYERFS_CLI`) and SDK (`$DSH_LAYERFS_SDK`); direct calls to another binary are not observed, and `workspace exec` gets no invented checkpoint links.
 - Restore and branch never rewrite history: a restore forks a new branch from the checkpoint and remounts it while the old branch stays.
-
-See the [LayerFS × DSH guide](https://layerfs.ai/docs/integrations/dsh/) for the step-by-step setup and environment reference.

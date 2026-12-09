@@ -1,7 +1,5 @@
 ---
-import Base from '../../layouts/Base.astro';
-import DocsHome from '../../components/docs/DocsHome.astro';
+// /docs/ has no page of its own: it opens the Introduction, keeping any #anchor.
+import Redirect from '../../components/docs/Redirect.astro';
 ---
-<Base title="Docs · LayerFS" description="LayerFS is an open-source filesystem for AI coding agents. Set it up with one prompt for your coding agent, then browse the docs.">
-  <DocsHome />
-</Base>
+<Redirect target="/docs/introduction/" />

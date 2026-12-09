@@ -6,7 +6,7 @@ import { Code } from 'astro:components';
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
 import Figure from './diagrams/Figure.astro';
-import Routes from '../architecture/diagrams/Routes.astro';
+import Routes from './diagrams/Routes.astro';
 import SkillRef from './SkillRef.astro';
 import CallExample from './CallExample.astro';
 import { opExamples } from './examples';
@@ -100,7 +100,7 @@ close();`;
 const ghBlob = (path: string) => `${REPO_URL}/blob/${GITHUB_TAG}/${path}`;
 ---
 <DocsLayout current="/docs/sdk/" toc={toc}>
-  <DocHero eyebrow="SDK reference" title="LayerFS 2.0 SDK" agents={[['bot', 48], ['frog', 40], ['cloud', 44]]}>
+  <DocHero eyebrow="Front ends" title="How calls work" agents={[['bot', 48], ['frog', 40], ['cloud', 44]]}>
     <p class="lede">
       One call table of <b>{TOTAL_CALLS} calls</b> across <b>{FAMILY_COUNT} families</b>, exposed identically by the
       native <code>layerfs</code> CLI, <code>@layerfs/node</code> (Node 22+), and the local <code>@layerfs/mcp</code>{' '}

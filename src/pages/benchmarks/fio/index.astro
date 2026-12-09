@@ -1,7 +1,5 @@
 ---
-import Base from '../../../layouts/Base.astro';
-import FioPage from '../../../components/benchmarks/FioPage.astro';
+// Old URL kept as a redirect; fio is now a tab of /benchmarks/fs-basic/
+import Redirect from '../../../components/benchmarks/Redirect.astro';
 ---
-<Base title="fio · Benchmarks · LayerFS" description="fio sequential and random I/O throughput and IOPS on a LayerFS 2.0 Workspace (SQLite and PostgreSQL), plus the archived 1.0.0 run.">
-  <FioPage />
-</Base>
+<Redirect target="/benchmarks/fs-basic/#fio" />

@@ -1,0 +1,113 @@
+---
+// Files or Workspace? The one decision every agent tool call makes: file calls go straight to
+// the Store; running a program needs a Workspace in a Sandbox. Call lists come from sdk-data.ts.
+import { Code } from 'astro:components';
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+import { getFamily } from './sdk-data';
+
+const file = getFamily('file')!;
+const workspace = getFamily('workspace')!;
+const READS = ['read', 'stat', 'list', 'glob', 'grep', 'history', 'blame'];
+const fileReads = file.calls.filter((c) => READS.includes(c.method));
+const fileWrites = file.calls.filter((c) => !READS.includes(c.method));
+
+const toc = [
+  { id: 'two-roads', text: 'Two roads' },
+  { id: 'compare', text: 'Side by side' },
+  { id: 'rule', text: 'Rule of thumb' },
+  { id: 'same-change', text: 'One change, both ways' },
+];
+
+const viaFiles = `layerfs file edit shop/site agent /src/cart.js \\
+  --old-string "total = 0" --new-string "total = 0n" -m "use bigint totals"
+# → {"commit":"…"}   one call, one Commit, nothing mounted`;
+
+const viaWorkspace = `layerfs workspace mount shop/site agent --sandbox tests
+layerfs workspace exec tests:agent "sed -i 's/total = 0/total = 0n/' src/cart.js && npm test"
+layerfs workspace commit tests:agent -m "use bigint totals, tests pass"
+layerfs workspace unmount tests:agent`;
+---
+<DocsLayout current="/docs/files-or-workspace/" toc={toc}>
+  <DocHero eyebrow="Getting started" title="Files or Workspace?" agents={[['crab', 34], ['penguin', 44], ['cloud', 36]]}>
+    <p class="lede">
+      Reading and editing files goes straight to the Store. Running a program needs a Workspace in a Sandbox.
+      Every tool call an agent makes takes one of these two roads.
+    </p>
+  </DocHero>
+
+  <section>
+    <h2 id="two-roads">Two roads</h2>
+    <div class="roads">
+      <div class="road road-files">
+        <p class="road-name">File calls</p>
+        <p class="road-path"><span>agent</span><i>→</i><span>LayerFS</span><i>→</i><b>Store</b></p>
+        <p class="road-desc">Read a Branch at its head or at any Commit. Each write is one Commit on the Branch.</p>
+        <p class="road-calls">
+          {fileReads.map((c) => <a href={`/docs/sdk/file/#${c.anchor}`}><code>{c.method}</code></a>)}
+          <span class="sep" />
+          {fileWrites.map((c) => <a href={`/docs/sdk/file/#${c.anchor}`}><code>{c.method}</code></a>)}
+        </p>
+      </div>
+      <div class="road road-ws">
+        <p class="road-name">Workspace calls</p>
+        <p class="road-path"><span>agent</span><i>→</i><span>LayerFS</span><i>→</i><b>Sandbox</b><i>→</i><b>Store</b></p>
+        <p class="road-desc">Mount a Branch as a real folder, run commands in it, then commit everything at once.</p>
+        <p class="road-calls">
+          {workspace.calls.map((c) => <a href={`/docs/sdk/workspace/#${c.anchor}`}><code>{c.method}</code></a>)}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="compare">Side by side</h2>
+    <div class="table"><table>
+      <thead><tr><th></th><th>File calls</th><th>Workspace calls</th></tr></thead>
+      <tbody>
+        <tr><td><b>Needs</b></td><td>Nothing: no mount, no Sandbox</td><td>A Sandbox on a machine, or <code>--host</code> on macOS and Linux</td></tr>
+        <tr><td><b>Runs programs</b></td><td>No</td><td>Yes: <code>workspace exec</code> runs <code>bash -c</code> in the Workspace</td></tr>
+        <tr><td><b>Reads</b></td><td>The Branch's head, or any Commit with <code>--at</code></td><td>The mounted folder, with any tool</td></tr>
+        <tr><td><b>Commits</b></td><td>One per write call</td><td>One per <code>workspace commit</code>, holding every change since the last</td></tr>
+        <tr><td><b>Best for</b></td><td>Looking, searching and small edits</td><td>Tests, builds, <code>git</code>, many changes at once</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2 id="rule">Rule of thumb</h2>
+    <ul>
+      <li><b>No process to run?</b> Use file calls. They're the cheapest way to look, search and edit.</li>
+      <li><b>Need a program to run?</b> Mount a Workspace. That covers tests, builds, package managers and <code>git</code>.</li>
+      <li><b>Making many edits that belong together?</b> A Workspace turns them into one Commit, where file calls would make one each.</li>
+    </ul>
+    <p>Both roads end in the same place: Commits on the same Branch, in the same Store.</p>
+  </section>
+
+  <section>
+    <h2 id="same-change">One change, both ways</h2>
+    <p>The same edit as a single file call:</p>
+    <Code code={viaFiles} lang="bash" theme="github-light" />
+    <p>And in a Workspace, where the agent can also run the tests before committing:</p>
+    <Code code={viaWorkspace} lang="bash" theme="github-light" />
+  </section>
+</DocsLayout>
+
+<style>
+  .roads { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 16px 0 6px; }
+  .road { padding: 14px 16px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: #fff; }
+  .road-files { border-top: 3px solid var(--color-green); }
+  .road-ws { border-top: 3px solid var(--color-blue); }
+  .road p { margin: 0; }
+  .road-name { font-weight: 600; font-size: 16px; color: var(--color-ink); }
+  .road-path { margin-top: 6px !important; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-family: var(--font-mono); font-size: 12.5px; color: var(--color-muted); }
+  .road-path i { font-style: normal; color: var(--color-ghost); }
+  .road-path b { font-weight: 500; color: var(--color-ink); }
+  .road-files .road-path b { color: var(--color-green-text); }
+  .road-ws .road-path b:first-of-type { color: var(--color-blue); }
+  .road-desc { margin-top: 8px !important; font-size: 14.5px; line-height: 1.5; color: var(--color-ink-2); }
+  .road-calls { margin-top: 10px !important; display: flex; flex-wrap: wrap; gap: 6px; }
+  .road-calls a { text-decoration: none; }
+  .road-calls code { font-size: 12px; }
+  .road-calls .sep { flex-basis: 100%; height: 0; }
+</style>

@@ -1,7 +1,5 @@
 ---
-import Base from '../../../layouts/Base.astro';
-import WorkspacePage from '../../../components/benchmarks/WorkspacePage.astro';
+// Old URL kept as a redirect; the page now lives at /benchmarks/fs-workspace-lifecycle/
+import Redirect from '../../../components/benchmarks/Redirect.astro';
 ---
-<Base title="Workspace speed · Benchmarks · LayerFS" description="LayerFS 2.0 Workspace lifecycle and one-shot timing on SQLite and PostgreSQL, including 100k tree timeouts.">
-  <WorkspacePage />
-</Base>
+<Redirect target="/benchmarks/fs-workspace-lifecycle/" hashes={{ '#one-shot': '/benchmarks/fs-workspace-one-shot/', '#lifecycle': '/benchmarks/fs-workspace-lifecycle/' }} />

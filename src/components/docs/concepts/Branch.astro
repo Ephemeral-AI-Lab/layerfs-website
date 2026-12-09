@@ -1,0 +1,81 @@
+---
+// Concept: Branch. Facts follow docs/architecture/core/history and compare-and-merge/merge.md (2.0).
+import { Code } from 'astro:components';
+import ConceptLayout from './ConceptLayout.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'fork', text: 'Forking' },
+  { id: 'reads', text: 'What a read sees' },
+  { id: 'merge', text: 'Merging Branches' },
+  { id: 'publish', text: 'Publishing to main' },
+];
+const fork = `# From main's newest Layer, another Branch, or a Commit (8+ hex characters):
+layerfs branch fork shop/api cart main
+layerfs branch fork shop/api cart.1 cart
+layerfs branch fork shop/api cart.old cart --at 3f2a1b0c`;
+const publish = `layerfs branch publish shop/api cart
+# {"commit":"32220c54…"}   refuses Conflict if main gained other Layers
+
+# Keep what main gained: merge it in first, test, then publish
+layerfs branch merge shop/api cart main --into cart-release
+layerfs branch publish shop/api cart-release`;
+---
+<ConceptLayout id="branch" toc={toc}>
+  <p slot="lede" class="lede">
+    A named line of <a href="/docs/concepts/commit/">Commits</a> inside a project, and where an agent works. Give each
+    agent a Branch of its own.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      A Branch is a name and a head Commit. <code>main</code> is not a Branch: it is the project's read-only line of
+      published Layers. Writing to <code>main</code> or mounting it is refused <code>InvalidInput</code>.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="fork">Forking</h2>
+    <p>
+      <code>branch fork</code> starts a Branch at the head of another (<code>main</code> by default), or at a chosen
+      Commit with <code>--at</code>. It writes one Branch record and copies no files, so every fork costs the same. A
+      fresh fork has no Commit of its own until its first change.
+    </p>
+    <Code code={fork} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="reads">What a read sees</h2>
+    <ul>
+      <li><code>main</code>: its newest published Layer.</li>
+      <li>A Branch name: that Branch's head at the moment of the command.</li>
+      <li><code>--at &lt;commit&gt;</code>: that exact Commit, which never changes.</li>
+    </ul>
+    <p>
+      Each command resolves its target once. Two commands in a row may see different heads if someone committed in
+      between; a paged read keeps its Commit in <code>next_cursor</code>, so every page matches.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="merge">Merging Branches</h2>
+    <p>
+      <code>branch merge &lt;project&gt; &lt;branch&gt; &lt;from&gt;</code> merges <code>from</code> into{' '}
+      <code>branch</code>, or into a new Branch with <code>--into</code>, leaving both sides alone. It fast-forwards when
+      it can, and otherwise writes a merge Commit with two parents. A conflict creates nothing. How paths combine and how
+      to resolve it: <a href="/docs/concepts/merging/#branches">Merging and conflicts</a>.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="publish">Publishing to main</h2>
+    <p>
+      <code>branch publish</code> adds the Branch's head to <code>main</code> as the next Layer. It refuses{' '}
+      <code>Conflict</code> if <code>main</code> gained Layers from another Branch since this one forked, so published work
+      is never dropped by accident. Merge <code>main</code> in first, test, then publish; <code>--force</code> publishes
+      over what <code>main</code> gained.
+    </p>
+    <Code code={publish} lang="bash" theme="github-light" />
+  </section>
+</ConceptLayout>

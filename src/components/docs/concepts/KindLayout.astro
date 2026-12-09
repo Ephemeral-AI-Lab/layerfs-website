@@ -1,0 +1,32 @@
+---
+// The frame of one platform or provider page (/docs/concepts/<concept>/<kind>/): header, the
+// page's own sections, then the concept's other kinds. DocsLayout adds the previous / next links.
+import DocsLayout from '../DocsLayout.astro';
+import DocHero from '../DocHero.astro';
+import { conceptHref, getConcept, getKind, kindHref, kindsOf, sectionOf } from './concepts';
+
+const { concept, id, toc = [] } = Astro.props as { concept: string; id: string; toc?: { id: string; text: string }[] };
+const c = getConcept(concept)!;
+const k = getKind(concept, id)!;
+const others = kindsOf(concept).filter((o) => o.id !== id);
+---
+<DocsLayout current={kindHref(k)} toc={[...toc, { id: 'see-also', text: 'See also' }]}>
+  <DocHero eyebrow={sectionOf(concept)} title={k.planned ? `${k.title} (planned)` : k.title} agents={c.agents}>
+    <slot name="lede" />
+  </DocHero>
+
+  <slot />
+
+  <section>
+    <h2 id="see-also">See also</h2>
+    <ul class="see">
+      <li><a href={conceptHref(concept)}>{c.title} overview</a>: what they all share, and how to choose.</li>
+      {others.map((o) => <li><a href={kindHref(o)}>{o.planned ? `${o.title} (planned)` : o.title}</a>: {o.short}</li>)}
+      {c.family !== false && <li><a href={`/docs/sdk/${concept}/`}><code>layerfs {concept}</code></a>: every command, option and answer.</li>}
+    </ul>
+  </section>
+</DocsLayout>
+
+<style>
+  .see li { margin: 4px 0; }
+</style>

@@ -1,11 +1,20 @@
 ---
-import Base from '../../../layouts/Base.astro';
-import SdkOverviewPage from '../../../components/docs/SdkOverviewPage.astro';
-import { FAMILY_COUNT, TOTAL_CALLS } from '../../../components/docs/sdk-data';
+const target = '/docs/sdk/cli/';
+const canonical = new URL(target, Astro.site).href;
 ---
-<Base
-  title="SDK reference · LayerFS docs"
-  description={`LayerFS 2.0 SDK reference: ${TOTAL_CALLS} calls across ${FAMILY_COUNT} families, exposed via the layerfs CLI, @layerfs/node (Node 22+), and @layerfs/mcp.`}
->
-  <SdkOverviewPage />
-</Base>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+    <link rel="canonical" href={canonical} />
+    <title>Redirecting to LayerFS CLI · LayerFS</title>
+    <script is:inline define:vars={{ target }}>
+      location.replace(target + location.search + location.hash);
+    </script>
+  </head>
+  <body>
+    <p id="layerfs">Redirecting to <a href={target}>{target}</a>.</p>
+  </body>
+</html>

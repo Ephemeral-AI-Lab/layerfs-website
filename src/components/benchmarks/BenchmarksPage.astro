@@ -1,326 +1,416 @@
 ---
-// The 2.0 benchmarks index: version/machine/profile summary, four primary 2.0 cards
-// (vs deltabox-lite, Storage, Workspace speed, Store calls), one combined secondary card
-// for fs-basic (fio / mdtest / smallfile), and the 1.0.0 archived suites at the bottom.
+// The benchmarks index: one card per layerfs-benchmark suite folder, drawn like the 1.0 cards:
+// a plain title, "vs X" in the corner, a versus line (our side, the ratio, the other side), a
+// small chart, a one-sentence verdict and a call to action, with the suite id in the footer.
+// Storage compares the Store with a whole-file copy; the speed cards compare SQLite with
+// PostgreSQL. Every number comes from the loaders; failures show as coral chips and hatched bars.
 import BenchShell from './BenchShell.astro';
 import Chip from './Chip.astro';
-import SuiteHeader from './SuiteHeader.astro';
-import { SUITES } from './suites';
-import { DELTABOX } from './deltabox';
-import { STORAGE } from './storage';
-import { WORKSPACE } from './workspace';
-import { STORE_CALLS } from './storeCalls';
+import PairBars, { type PairGroup } from './overview/PairBars.astro';
+import Versus from './overview/Versus.astro';
+import { STORAGE, type StorageSuiteId } from './storage';
+import { WORKSPACE, type WorkspaceSuiteId, type WorkspaceRow } from './workspace';
+import { STORE_CALLS, type StoreCallsSuiteId } from './storeCalls';
 import { FIO_2_0 } from './fio';
 import { MDTEST_2_0 } from './mdtest';
 import { SMALLFILE_2_0 } from './smallfile';
-import { BENCH_PIN, benchTreeUrl } from './report';
-import { latestFsBench, summary as fsSummary } from './fsBench';
-import { latestDshDedup, mb as ddMb } from './dshDedup';
-import { RELEASES, latest as latestPro } from './fsBenchPro';
-import { latestFsx, tallyArm } from './fsx';
-import { latestFsstress } from './fsstress';
-import { latestPjd } from './pjdfstest';
+import { BENCH_PIN, benchTreeUrl, type FailedRow } from './report';
 
-// deltabox headlines
-const dbT1 = DELTABOX.storage.headline.find((r) => r.case === 'T1')!;
-const dbT5 = DELTABOX.storage.headline.find((r) => r.case === 'T5')!;
-const dbP1One = DELTABOX.speed.p1.find((r) => r.arm.includes('LayerFS one-shot'))!;
-const dbP1Db = DELTABOX.speed.p1.find((r) => r.arm.includes('run --commit'))!;
-const dbP1Kept = DELTABOX.speed.p1.find((r) => r.arm.includes('kept mounted'))!;
-const dbP1Sess = DELTABOX.speed.p1.find((r) => r.arm.includes('session'))!;
-const dbP5 = DELTABOX.speed.stepCases.find((c) => c.id === 'P5')!;
-const dbP5Lf = dbP5.rows.find((r) => r.arm.includes('LayerFS'))!;
-const dbP5Sess = dbP5.rows.find((r) => r.arm.includes('session'))!;
-const dbP5Lf2 = dbP5Lf.stepsRaw.match(/git status \(2\) ([\d,.]+)/)![1];
-const dbP5Db2 = dbP5Sess.stepsRaw.match(/git status \(2\) ([\d,.]+)/)![1];
-const dbRss = [
-  ...DELTABOX.speed.p1,
-  ...DELTABOX.speed.p2,
-  ...DELTABOX.speed.stepCases.flatMap((c) => c.rows),
-].filter((r) => r.peakRssMib !== null);
-const dbLfRss = dbRss.filter((r) => r.arm.includes('LayerFS')).map((r) => r.peakRssMib!);
-const dbDbRss = dbRss.filter((r) => r.arm.includes('deltabox')).map((r) => r.peakRssMib!);
+// ---- formatting ----------------------------------------------------------------------------
+const mb = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2)} GB` : v >= 100 ? `${Math.round(v)} MB` : v >= 10 ? `${v.toFixed(1)} MB` : `${v.toFixed(2)} MB`);
+const ms = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2)} s` : v >= 100 ? `${Math.round(v)} ms` : `${v.toFixed(1)} ms`);
+const times = (r: number) => `${r >= 10 ? r.toFixed(1) : r.toFixed(2)}×`;
+const pct = (p: number) => `${p < 10 ? p.toFixed(1) : Math.round(p)}%`;
+const num = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: v >= 100 ? 0 : 1 });
+const SQ = 'SQLite', PG = 'PostgreSQL';
+const ofN = (k: number, n: number, what: string) => (k === n ? `all ${n} ${what}` : `${k} of the ${n} ${what}`);
+const failTitle = (sq: FailedRow[], pg: FailedRow[]) => {
+  const by = new Map<string, string[]>();
+  for (const [rows, who] of [[sq, SQ], [pg, PG]] as const)
+    for (const f of rows) by.set(`${f.case} ${f.size}`, [...(by.get(`${f.case} ${f.size}`) ?? []), who]);
+  return [...by].map(([k, w]) => `${k} (${w.join(', ')})`).join(' · ');
+};
 
-// storage headlines (SQLite primary, PG directional)
-const stSq = STORAGE.sqlite;
-const stPg = STORAGE.postgresql;
-const m02 = stSq.suites.dedupe.headline.find((r) => r.case === 'M02')!;
-const m09_10 = stSq.suites.dedupe.headline.find((r) => r.case === 'M09-10p')!;
-const m03 = stSq.suites.deltas.headline.find((r) => r.case === 'M03')!;
-const m03Pg = stPg.suites.deltas.headline.find((r) => r.case === 'M03')!;
-const h01 = stSq.suites['history-growth'].headline.find((r) => r.case === 'H01')!;
-const h01Pg = stPg.suites['history-growth'].headline.find((r) => r.case === 'H01')!;
-const r2 = stSq.suites.compact.headline.find((r) => r.case === 'R2')!;
-const r2Compact = stSq.compactDetails.find((c) => c.case === 'R2')!;
-const r2BeforeMb = (r2Compact.sizeBeforeBytes / 1e6).toFixed(2);
-const r2AfterMb = (r2Compact.sizeAfterBytes / 1e6).toFixed(2);
+// ---- Storage: the Store against a whole-file copy (SQLite) ---------------------------------
+const STORAGE_SUITES: StorageSuiteId[] = ['dedupe', 'deltas', 'compression', 'history-growth', 'compact'];
+const st = STORAGE.sqlite.suites;
+const stRows = STORAGE_SUITES.flatMap((id) => st[id].headline);
+const stPct = stRows.map((r) => (r.storedMb / (r.wholeFileUniqueBytes / 1e6)) * 100);
+const m09 = st.dedupe.headline.find((r) => r.case === 'M09-10p')!;
+const m09Copy = m09.wholeFileUniqueBytes / 1e6;
+const storageBars = STORAGE_SUITES.map((id) => {
+  const store = st[id].headline.reduce((s, r) => s + r.storedMb, 0);
+  const copy = st[id].headline.reduce((s, r) => s + r.wholeFileUniqueBytes / 1e6, 0);
+  return { id, store, copy, p: (store / copy) * 100 };
+});
 
-// workspace headlines
-const wsSq = WORKSPACE.sqlite;
-const wsPg = WORKSPACE.postgresql;
-const b2_1000 = wsSq.suites['branch-count'].rows.find((r) => r.case === 'B2' && r.size === 'N=1000')!;
-const h1_1000 = wsSq.suites['history-depth'].rows.find((r) => r.case === 'H1' && r.size === 'D=1000')!;
-const w3_8 = wsSq.suites['concurrent-commits'].rows.find((r) => r.size === 'K=8')!;
-const w3_8Pg = wsPg.suites['concurrent-commits'].rows.find((r) => r.size === 'K=8')!;
-const w1c20 = wsSq.suites['repeat-cycles'].cycles.find((c) => c.case === 'W1')!.rows.find((r) => r.cycle === 20)!;
-const e1_100 = wsSq.suites['large-file-edit'].rows.find((r) => r.case === 'E1' && r.size === '100 MiB')!;
-const t6_100k = wsSq.suites['tiny-files-write'].rows.find((r) => r.case === 'T6' && r.size === '100k')!;
-const t7_10k = wsSq.suites['git-status'].rows.find((r) => r.case === 'T7' && r.size === '10k')!;
-const wsFails =
-  wsSq.suites['git-status'].failedRows.length +
-  wsPg.suites['git-status'].failedRows.length +
-  wsPg.suites['tiny-files-read'].failedRows.length;
-
-// store calls headlines
-const scSq = STORE_CALLS.sqlite;
-const scPg = STORE_CALLS.postgresql;
-const b1Min = Math.min(...scSq.suites['branch-calls'].rows.filter((r) => r.case === 'B1').map((r) => r.callMs!));
-const b1Max = Math.max(...scSq.suites['branch-calls'].rows.filter((r) => r.case === 'B1').map((r) => r.callMs!));
-const fr1 = scSq.suites['file-reads'].rows.find((r) => r.case === 'FR1')!;
-const fw1 = scSq.suites['file-writes'].rows.find((r) => r.case === 'FW1')!;
-const fwPair = scSq.suites['file-writes'].pairs.find((p) => p.pair.includes('FW3'))!;
-const h8_1000 = scSq.suites['history-reads'].rows.find((r) => r.case === 'H8' && r.size === 'D=1000')!;
-const scFails = scSq.suites['file-reads'].failedRows.length + scPg.suites['file-reads'].failedRows.length;
-
-// fs-basic headlines (2.0)
-const fioF01 = FIO_2_0.sqlite.rows.find((r) => r.case === 'F01')!;
-const fioF03 = FIO_2_0.sqlite.rows.find((r) => r.case === 'F03')!;
-const fioF04 = FIO_2_0.sqlite.rows.find((r) => r.case === 'F04')!;
-const mdM01 = MDTEST_2_0.sqlite.rows.find((r) => r.case === 'M01')!;
-const sfL01 = SMALLFILE_2_0.sqlite.rows.find((r) => r.case === 'L01')!;
-
-// 1.0 archived headlines
-const fb = latestFsBench();
-const fbs = fsSummary(fb);
-const dd = latestDshDedup();
-const dd1 = dd.strides.find((s) => s.stride === 1)!;
-const ddZstd = dd.btrfs.find((b) => b.system === 'btrfs_zstd')!;
-const pro = latestPro();
-const fx = latestFsx();
-const fxL = tallyArm(fx, 'layerfs');
-const st = latestFsstress();
-const pj = latestPjd();
-
-const caveats = [
-  ['One sample per row', 'Each 2.0 number is a single-sample diagnostic run with uncontrolled caches (INELIGIBLE).'],
-  ['Pre-release main', 'SQLite/PG ran on c85cef5569 (rc.2 + 15) and deltabox on 27dcb85dc6 — before later FUSE, PG and cursor fixes.'],
-  ['Two separate hosts', 'SQLite/PG ran on x86_64 WSL2 (24 CPUs); deltabox ran on aarch64 Docker Desktop (12 CPUs, shared). Never plotted together.'],
-  ['No 2.0 correctness suite', 'The 2.0 campaign measures speed and storage only; 1.0 correctness results (fsx, fsstress, pjdfstest) are archived below.'],
+// ---- Workspace suites: SQLite against PostgreSQL -------------------------------------------
+const LIFECYCLE: WorkspaceSuiteId[] = ['branch-count', 'history-depth', 'concurrent-commits', 'repeat-cycles'];
+const ONE_SHOT: { id: WorkspaceSuiteId; short: string }[] = [
+  { id: 'large-file-edit', short: 'big file' },
+  { id: 'tiny-files-read', short: 'read' },
+  { id: 'tiny-files-write', short: 'write' },
+  { id: 'git-status', short: 'git' },
+  { id: 'directory-ops', short: 'dirs' },
 ];
+const wsFailed = (ids: WorkspaceSuiteId[]) => ({
+  sq: ids.flatMap((id) => WORKSPACE.sqlite.suites[id].failedRows),
+  pg: ids.flatMap((id) => WORKSPACE.postgresql.suites[id].failedRows),
+});
+const total = (r: WorkspaceRow | undefined) =>
+  !r || r.failed ? null : [r.mountMs, r.execMs, r.commitMs, r.unmountMs].reduce<number>((s, v) => s + (v ?? 0), 0);
+
+// Lifecycle: mount as the Branch count grows (branch-count B2).
+const b2 = (b: 'sqlite' | 'postgresql') => WORKSPACE[b].suites['branch-count'].rows.filter((r) => r.case === 'B2');
+const b2Sq = b2('sqlite'), b2Pg = b2('postgresql');
+const nOf = (r: WorkspaceRow) => Number(r.size.replace(/\D/g, ''));
+const b2Last = { sq: b2Sq[b2Sq.length - 1], pg: b2Pg[b2Pg.length - 1] };
+const branchX = nOf(b2Last.sq) / nOf(b2Sq[0]);
+const growth = Math.max(b2Last.sq.mountMs! / b2Sq[0].mountMs!, b2Last.pg.mountMs! / b2Pg[0].mountMs!);
+const lifeFail = wsFailed(LIFECYCLE);
+const LW = 420, LH = 150, LPL = 38, LPR = 74, LPT = 10, LB = 120;
+const lMax = Math.ceil((Math.max(...b2Pg.map((r) => r.mountMs!), ...b2Sq.map((r) => r.mountMs!)) * 1.1) / 50) * 50;
+const lx = (i: number) => LPL + (i * (LW - LPL - LPR)) / (b2Sq.length - 1);
+const ly = (v: number) => LB - (v / lMax) * (LB - LPT);
+const lPath = (rows: WorkspaceRow[]) => rows.map((r, i) => `${i ? 'L' : 'M'}${lx(i)} ${ly(r.mountMs!)}`).join(' ');
+const lTicks = Array.from({ length: lMax / 50 + 1 }, (_, i) => i * 50);
+
+// One-shot: one total (mount + exec + commit + unmount) per row.
+const oneFail = wsFailed(ONE_SHOT.map((s) => s.id));
+const pairWs = (ids: WorkspaceSuiteId[]) =>
+  ids.flatMap((id) => {
+    const pg = new Map(WORKSPACE.postgresql.suites[id].rows.map((r) => [`${r.case}|${r.size}`, r]));
+    return WORKSPACE.sqlite.suites[id].rows.map((r) => ({ id, case: r.case, size: r.size, a: total(r), b: total(pg.get(`${r.case}|${r.size}`)) }));
+  });
+const onePairs = pairWs(ONE_SHOT.map((s) => s.id));
+const lastPerCase = <T extends { case: string }>(rows: T[]) => [...new Map(rows.map((r) => [r.case, r])).values()];
+const oneGroups: PairGroup[] = ONE_SHOT.map((s) => ({
+  label: s.short,
+  items: lastPerCase(onePairs.filter((p) => p.id === s.id)).map((p) => ({
+    id: p.case,
+    a: p.a,
+    b: p.b,
+    title: `${p.case} ${p.size} (${s.id}): ${SQ} ${p.a === null ? 'timeout' : ms(p.a)} · ${PG} ${p.b === null ? 'timeout' : ms(p.b)}`,
+  })),
+}));
+const sumBoth = (pairs: { a: number | null; b: number | null }[]) => {
+  const both = pairs.filter((p) => p.a !== null && p.b !== null) as { a: number; b: number }[];
+  return { n: both.length, a: both.reduce((s, p) => s + p.a, 0), b: both.reduce((s, p) => s + p.b, 0), aWins: both.filter((p) => p.a < p.b).length };
+};
+const oneSum = sumBoth(onePairs);
+
+// Store calls: one call time per row.
+const SC: { id: StoreCallsSuiteId; short: string }[] = [
+  { id: 'branch-calls', short: 'Branch' },
+  { id: 'history-reads', short: 'history' },
+  { id: 'file-writes', short: 'file write' },
+  { id: 'file-reads', short: 'file read' },
+];
+const scPairs = SC.flatMap((s) => {
+  const pg = new Map(STORE_CALLS.postgresql.suites[s.id].rows.map((r) => [`${r.case}|${r.size}`, r]));
+  return STORE_CALLS.sqlite.suites[s.id].rows.map((r) => {
+    const p = pg.get(`${r.case}|${r.size}`);
+    return { id: s.id, case: r.case, call: r.call, size: r.size, a: r.failed ? null : r.callMs, b: !p || p.failed ? null : p.callMs };
+  });
+});
+const scGroups: PairGroup[] = SC.map((s) => ({
+  label: s.short,
+  items: lastPerCase(scPairs.filter((p) => p.id === s.id)).map((p) => ({
+    id: p.case,
+    a: p.a,
+    b: p.b,
+    title: `${p.case} ${p.call} (${p.size}): ${SQ} ${p.a === null ? 'timeout' : ms(p.a)} · ${PG} ${p.b === null ? 'timeout' : ms(p.b)}`,
+  })),
+}));
+const scSum = sumBoth(scPairs);
+const scFail = {
+  sq: SC.flatMap((s) => STORE_CALLS.sqlite.suites[s.id].failedRows),
+  pg: SC.flatMap((s) => STORE_CALLS.postgresql.suites[s.id].failedRows),
+};
+
+// fs-basic: rates, higher is better.
+const rate = (s: string) => parseFloat(s.replace(/,/g, ''));
+const tools = [
+  {
+    tool: 'fio', href: '/benchmarks/fs-basic/#fio', unit: 'MiB/s', what: 'sequential and random read, write',
+    cases: FIO_2_0.sqlite.rows.map((r) => ({ label: r.size.replace(/ \d+M$/, ''), a: rate(r.mibPerSec), b: rate(FIO_2_0.postgresql.rows.find((p) => p.case === r.case)!.mibPerSec) })),
+  },
+  {
+    tool: 'mdtest', href: '/benchmarks/fs-basic/#mdtest', unit: 'ops/s', what: 'create, stat, remove files and dirs',
+    cases: MDTEST_2_0.sqlite.rows.flatMap((r) => r.figures.map((f, i) => ({
+      label: f.label.replace(/ ops\/s$/, '').replace('Directory', 'dir').replace('File', 'file').replace('creation', 'create').replace('removal', 'remove'),
+      a: rate(f.value),
+      b: rate(MDTEST_2_0.postgresql.rows.find((p) => p.case === r.case)!.figures[i].value),
+    }))),
+  },
+  {
+    tool: 'smallfile', href: '/benchmarks/fs-basic/#smallfile', unit: 'files/s', what: '4 KiB file operations',
+    cases: SMALLFILE_2_0.sqlite.rows.map((r) => ({ label: r.operation, a: r.filesPerSecNum, b: SMALLFILE_2_0.postgresql.rows.find((p) => p.case === r.case)!.filesPerSecNum })),
+  },
+];
+const rates = tools.flatMap((t) => t.cases);
+const sqLeads = rates.filter((c) => c.a > c.b).length;
+
+const cardCls = 'flex flex-col gap-3 rounded-card border border-line bg-white p-5 shadow-[0_1px_0_#E2DED6]';
+const linkCls = 'group no-underline transition-colors hover:border-blue';
+const vsCls = 'flex-none pt-1 font-mono text-[11px] text-faint';
+const titleCls = 'm-0 text-[19px] leading-tight font-semibold tracking-tight text-ink';
+const qCls = 'm-0 mt-1 text-[14px] leading-snug text-muted';
+const verdictCls = 'm-0 text-[14.5px] leading-snug text-ink-2';
+const footCls = 'mt-auto flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-[11.5px]';
+const legendCls = 'm-0 mt-1 flex flex-wrap gap-x-3 font-mono text-[10.5px] text-ghost';
 ---
 <BenchShell title="Benchmarks">
   <Fragment slot="lede">
-    LayerFS 2.0 pre-release diagnostics (<code>main @ c85cef5569</code>, <code>normal</code> profile on
-    <code>x86_64</code> WSL2 Docker, 24 CPUs / 19 GiB; <code>deltabox</code> comparison on{' '}
-    <code>27dcb85dc6</code>, <code>aarch64</code> Docker Desktop VM, 12 CPUs shared) from{' '}
-    <a href={benchTreeUrl('result')} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">layerfs-benchmark @ <code>{BENCH_PIN}</code></a>.
+    LayerFS 2.0 against the five suites of{' '}
+    <a href={benchTreeUrl('')} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">layerfs-benchmark</a>:
+    storage, Workspace lifecycle and one-shot speed, direct Store calls, and standard filesystem tools. Pre-release, one
+    sample per row; failures are shown as recorded. <a href="#how-we-measure" class="text-blue no-underline hover:underline">How we measure ↓</a>
   </Fragment>
 
   <div class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-    <h2 class="m-0 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">LayerFS 2.0 (pre-release diagnostics)</h2>
-    <p class="m-0 text-[13.5px] text-muted">Four core suites across storage, Workspace speed, Store calls and deltabox-lite; failures shown as recorded.</p>
+    <h2 class="m-0 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">LayerFS 2.0</h2>
+    <p class="m-0 text-[13.5px] text-muted">How compact is the Store, and how fast is it on SQLite and on PostgreSQL?</p>
   </div>
 
-  <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-    {/* 1. vs deltabox-lite */}
-    <a href="/benchmarks/deltabox/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['deltabox']} compact />
-      <div class="grid grid-cols-3 gap-2 border-y border-line-2 py-3">
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">Storage vs +Git</p>
-          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">2.0–{dbT1.vsDeltaboxGitRatio}</p>
-          <p class="m-0 font-mono text-[11px] text-faint">smaller (T1–T5)</p>
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    {/* Storage */}
+    <a href="/benchmarks/fs-storage/" class:list={[cardCls, linkCls]}>
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class={titleCls}>Storage</h3>
+          <p class={qCls}>How much disk does the Store use to keep every version?</p>
         </div>
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">One-shot (P1)</p>
-          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{dbP1One.medianMs.toFixed(1)} ms</p>
-          <p class="m-0 font-mono text-[11px] text-faint">vs {dbP1Db.medianMs.toFixed(1)} ms</p>
-        </div>
-        <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">Kept-open (P1)</p>
-          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{dbP1Kept.medianMs.toFixed(1)} vs {dbP1Sess.medianMs.toFixed(1)}</p>
-          <p class="m-0 font-mono text-[11px] text-faint">ms per call</p>
-        </div>
+        <span class={vsCls}>vs whole-file copy</span>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11.5px] text-ink-2">
-        <span>Losses: P5 2nd <code>git status</code> {dbP5Lf2} vs {dbP5Db2} ms (~4× slower) · peak RSS {Math.min(...dbLfRss).toFixed(1)}–{Math.max(...dbLfRss).toFixed(1)} vs {Math.min(...dbDbRss).toFixed(1)}–{Math.max(...dbDbRss).toFixed(1)} MiB</span>
-        <Chip result="FAIL" title="deltabox-lite failed T2 and P4 (symlink utimensat bug)" />
-        {dbP5.missingOneShot && <Chip result="MISSING" title="P5 has no LayerFS one-shot arm" />}
-      </div>
-      <p class="m-0 font-mono text-[11.5px] text-faint">aarch64 VM · LayerFS <code>--host</code> vs deltabox Landlock+seccomp · T1 {dbT1.layerfsStoreMb} vs {dbT1.deltaboxGitMb} MB, T5 {dbT5.layerfsStoreMb} vs {dbT5.deltaboxGitMb} MB</p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See storage, speed &amp; where LayerFS loses <span aria-hidden="true">→</span></p>
-    </a>
-
-    {/* 2. Storage */}
-    <a href="/benchmarks/storage/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['storage']} compact />
-      <div class="grid grid-cols-3 gap-2 border-y border-line-2 py-3">
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">10× node_modules</p>
-          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{m09_10.rawOverStored}</p>
-          <p class="m-0 font-mono text-[11px] text-faint">{m09_10.rawMb} → {m09_10.storedMb} MB</p>
-        </div>
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">Text deltas (M03)</p>
-          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{m03.rawOverStored}</p>
-          <p class="m-0 font-mono text-[11px] text-faint">PG {m03Pg.rawOverStored} (pages)</p>
-        </div>
-        <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">101 Commits (H01)</p>
-          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{h01.rawOverStored}</p>
-          <p class="m-0 font-mono text-[11px] text-faint">PG {h01Pg.rawOverStored} (pages)</p>
-        </div>
-      </div>
-      <div class="flex flex-wrap gap-1.5 font-mono text-[11px]">
-        {stSq.typeRatios.slice(0, 5).map((t) => (
-          <span class="rounded-tag border border-line-2 bg-[#FAF9F6] px-1.5 py-px text-ink-2">{t.kind} {t.ratio}</span>
+      <Versus
+        a={{ label: 'LayerFS Store', value: mb(m09.storedMb), caption: `${m09.commits} projects’ node_modules` }}
+        ratio={times(m09Copy / m09.storedMb)}
+        note="smaller"
+        b={{ label: 'whole-file copy', value: mb(m09Copy), caption: 'each file kept whole' }}
+      />
+      <div class="flex flex-col gap-2" role="img" aria-label="Store against whole-file copy, by suite">
+        {storageBars.map((s) => (
+          <div class="grid grid-cols-[100px_minmax(0,1fr)_40px] items-center gap-2" title={`${s.id}: Store ${mb(s.store)} · whole-file copy ${mb(s.copy)}`}>
+            <span class="truncate font-mono text-[11.5px] text-ink-2">{s.id}</span>
+            <span class="flex flex-col gap-[3px]">
+              <span class="block h-[7px] bg-blue" style={`width:${Math.max(1, s.p)}%`}></span>
+              <span class="block h-[7px] w-full bg-[#8A8780]/55"></span>
+            </span>
+            <span class="text-right font-mono text-[11.5px] text-ink tabular-nums">{pct(s.p)}</span>
+          </div>
         ))}
+        <p class={legendCls}>
+          <span><span class="mr-1 inline-block size-2 bg-blue"></span>Store</span>
+          <span><span class="mr-1 inline-block size-2 bg-[#8A8780]/55"></span>whole-file copy</span>
+          <span>cases summed per suite, SQLite</span>
+        </p>
       </div>
-      <p class="m-0 font-mono text-[11.5px] text-faint">
-        SQLite primary + whole-file unique reference · <code>M02</code> {m02.rawOverStored} · <code>compact</code> R2 {r2BeforeMb} → {r2AfterMb} MB ({r2.storedMb} MB net) · PG directional only
-      </p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See all 5 storage suites <span aria-hidden="true">→</span></p>
+      <p class={verdictCls}>Smaller than a whole-file copy in all {stRows.length} cases: {pct(Math.min(...stPct))} of a copy at best, {pct(Math.max(...stPct))} at worst.</p>
+      <div class={footCls}>
+        <span class="text-ghost">fs-storage · {STORAGE_SUITES.length} suites</span>
+        <span class="text-blue">See storage <span aria-hidden="true" class="inline-block transition-transform group-hover:translate-x-0.5">→</span></span>
+      </div>
     </a>
 
-    {/* 3. Workspace speed */}
-    <a href="/benchmarks/workspace/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['workspace']} compact />
-      <div class="grid grid-cols-3 gap-2 border-y border-line-2 py-3">
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">N=1000 / D=1000</p>
-          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{b2_1000.mountMs} / {h1_1000.mountMs} ms</p>
-          <p class="m-0 font-mono text-[11px] text-faint">Mount flat to 1,000</p>
+    {/* Lifecycle */}
+    <a href="/benchmarks/fs-workspace-lifecycle/" class:list={[cardCls, linkCls]}>
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class={titleCls}>Lifecycle</h3>
+          <p class={qCls}>How fast are mount, exec, commit and unmount as Branches and history grow?</p>
         </div>
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">100 MiB edit (E1)</p>
-          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{e1_100.commitMs} ms</p>
-          <p class="m-0 font-mono text-[11px] text-faint">Commit · {e1_100.execMs} ms Exec</p>
-        </div>
-        <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">Concurrent K=8</p>
-          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{w3_8.commitMs} ms</p>
-          <p class="m-0 font-mono text-[11px] text-faint">PG {w3_8Pg.commitMs} ms slowest</p>
-        </div>
+        <span class={vsCls}>SQLite vs PostgreSQL</span>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11.5px] text-ink-2">
-        <Chip result="TIMEOUT" n={wsFails} />
-        <span><code>git status</code> 100k (both backends) &amp; PG <code>T2</code> 100k read timed out at 25 s</span>
+      <Versus
+        a={{ label: SQ, value: ms(b2Last.sq.mountMs!), caption: `mount, ${num(nOf(b2Last.sq))} Branches` }}
+        ratio={times(b2Last.pg.mountMs! / b2Last.sq.mountMs!)}
+        note="faster"
+        b={{ label: PG, value: ms(b2Last.pg.mountMs!), caption: 'same case' }}
+      />
+      <div>
+        <svg viewBox={`0 0 ${LW} ${LH}`} class="block h-auto w-full" role="img" aria-label="Mount time against Branch count, SQLite and PostgreSQL" font-family="IBM Plex Mono, ui-monospace, monospace">
+          {lTicks.map((v) => (
+            <>
+              <line x1={LPL - 4} x2={LW - LPR + 10} y1={ly(v)} y2={ly(v)} stroke="#ECE9E2" />
+              <text x={LPL - 6} y={ly(v) + 3} text-anchor="end" font-size="9" fill="#8A8780">{v} ms</text>
+            </>
+          ))}
+          {b2Sq.map((r, i) => (
+            <text x={lx(i)} y={LB + 16} text-anchor="middle" font-size="9.5" fill="#6B6964">{num(nOf(r))}</text>
+          ))}
+          <text x={LW - LPR + 10} y={LB + 29} text-anchor="end" font-size="9.5" fill="#8A8780">Branches</text>
+          {[{ rows: b2Pg, c: '#8A8780', who: PG }, { rows: b2Sq, c: '#2F5BB5', who: SQ }].map((s) => (
+            <g>
+              <path d={lPath(s.rows)} fill="none" stroke={s.c} stroke-width="2.5" />
+              {s.rows.map((r, i) => (
+                <circle cx={lx(i)} cy={ly(r.mountMs!)} r="3.5" fill="#fff" stroke={s.c} stroke-width="2"><title>{`${s.who}, ${num(nOf(r))} Branches: mount ${ms(r.mountMs!)}`}</title></circle>
+              ))}
+              <text x={lx(s.rows.length - 1) + 10} y={ly(s.rows[s.rows.length - 1].mountMs!) + 4} font-size="11" font-weight="600" fill={s.c}>{ms(s.rows[s.rows.length - 1].mountMs!)}</text>
+            </g>
+          ))}
+        </svg>
+        <p class={legendCls}>
+          <span><span class="mr-1 inline-block size-2 bg-blue"></span>{SQ}</span>
+          <span><span class="mr-1 inline-block size-2 bg-[#8A8780]"></span>{PG}</span>
+          <span>mount time, branch-count B2</span>
+        </p>
       </div>
-      <p class="m-0 font-mono text-[11.5px] text-faint">
-        Steady-state cycle 20 (W1): {w1c20.mountMs} / {w1c20.execMs} / {w1c20.commitMs} / {w1c20.unmountMs} ms · <code>T6</code> 100k delete Commit {t6_100k.commitMs} ms · 10k git status {t7_10k.execMs} ms
-      </p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See lifecycle &amp; one-shot suites <span aria-hidden="true">→</span></p>
+      <p class={verdictCls}>{num(branchX)}× the Branches, at most {growth.toFixed(1)}× the mount time on either backend.</p>
+      <div class={footCls}>
+        <span class="flex flex-wrap items-center gap-1.5 text-ghost">
+          fs-workspace-lifecycle · {LIFECYCLE.length} suites
+          {lifeFail.sq.length + lifeFail.pg.length > 0 && <Chip result="TIMEOUT" n={lifeFail.sq.length + lifeFail.pg.length} title={failTitle(lifeFail.sq, lifeFail.pg)} />}
+        </span>
+        <span class="text-blue">See lifecycle <span aria-hidden="true" class="inline-block transition-transform group-hover:translate-x-0.5">→</span></span>
+      </div>
     </a>
 
-    {/* 4. Store calls */}
-    <a href="/benchmarks/store-calls/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['store-calls']} compact />
-      <div class="grid grid-cols-3 gap-2 border-y border-line-2 py-3">
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">branch fork (B1)</p>
-          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{b1Min}–{b1Max} ms</p>
-          <p class="m-0 font-mono text-[11px] text-faint">N=1 to 1,000</p>
+    {/* One-shot */}
+    <a href="/benchmarks/fs-workspace-one-shot/" class:list={[cardCls, linkCls]}>
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class={titleCls}>One-shot</h3>
+          <p class={qCls}>How fast is one mount → exec → commit → unmount on big files and big trees?</p>
         </div>
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">read / write (10k)</p>
-          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{fr1.callMs} / {fw1.callMs} ms</p>
-          <p class="m-0 font-mono text-[11px] text-faint">FR1 · FW1 (4 KiB)</p>
-        </div>
-        <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">file blame (D=1000)</p>
-          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{h8_1000.callMs} ms</p>
-          <p class="m-0 font-mono text-[11px] text-faint">H8 hot file</p>
-        </div>
+        <span class={vsCls}>SQLite vs PostgreSQL</span>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11.5px] text-ink-2">
-        <Chip result="TIMEOUT" n={scFails} />
-        <span><code>FR5</code>/<code>FR6</code> 100k glob &amp; grep (plus PG <code>FR5</code> 10k) timed out at 15 s</span>
+      <Versus
+        a={{ label: SQ, value: ms(oneSum.a), caption: `sum of ${oneSum.n} runs` }}
+        ratio={times(oneSum.b / oneSum.a)}
+        note="less time"
+        b={{ label: PG, value: ms(oneSum.b), caption: 'that both finished' }}
+      />
+      <div>
+        <PairBars groups={oneGroups} uid="one" />
+        <p class={legendCls}>
+          <span><span class="mr-1 inline-block size-2 bg-blue"></span>{SQ}</span>
+          <span><span class="mr-1 inline-block size-2 bg-[#8A8780]/55"></span>{PG}</span>
+          <span><span class="mr-1 inline-block size-2 border border-coral bg-coral-pale"></span>timeout</span>
+          <span>largest size per case, log scale</span>
+        </p>
       </div>
-      <p class="m-0 font-mono text-[11.5px] text-faint">
-        100 MiB file edit vs small file: {fwPair.firstMs} vs {fwPair.secondMs} ms ({fwPair.forwardRatio}) · SQLite via worker vs PG in-process
-      </p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See all 4 Store-call suites <span aria-hidden="true">→</span></p>
+      <p class={verdictCls}>SQLite is faster in {ofN(oneSum.aWins, oneSum.n, 'runs')} both backends finished.</p>
+      <div class={footCls}>
+        <span class="flex flex-wrap items-center gap-1.5 text-ghost">
+          fs-workspace-one-shot · {ONE_SHOT.length} suites
+          {oneFail.sq.length + oneFail.pg.length > 0 && <Chip result="TIMEOUT" n={oneFail.sq.length + oneFail.pg.length} title={failTitle(oneFail.sq, oneFail.pg)} />}
+        </span>
+        <span class="text-blue">See one-shot <span aria-hidden="true" class="inline-block transition-transform group-hover:translate-x-0.5">→</span></span>
+      </div>
     </a>
+
+    {/* Store calls */}
+    <a href="/benchmarks/fs-store-calls/" class:list={[cardCls, linkCls]}>
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class={titleCls}>Store calls</h3>
+          <p class={qCls}>How fast are Branch, Commit and file calls straight to the Store, with no mount?</p>
+        </div>
+        <span class={vsCls}>SQLite vs PostgreSQL</span>
+      </div>
+      <Versus
+        a={{ label: SQ, value: ms(scSum.a), caption: `sum of ${scSum.n} calls` }}
+        ratio={times(scSum.b / scSum.a)}
+        note="less time"
+        b={{ label: PG, value: ms(scSum.b), caption: 'that both finished' }}
+      />
+      <div>
+        <PairBars groups={scGroups} uid="sc" />
+        <p class={legendCls}>
+          <span><span class="mr-1 inline-block size-2 bg-blue"></span>{SQ}</span>
+          <span><span class="mr-1 inline-block size-2 bg-[#8A8780]/55"></span>{PG}</span>
+          <span><span class="mr-1 inline-block size-2 border border-coral bg-coral-pale"></span>timeout</span>
+          <span>largest size per call, log scale</span>
+        </p>
+      </div>
+      <p class={verdictCls}>SQLite answers faster in {ofN(scSum.aWins, scSum.n, 'calls')} both backends finished.</p>
+      <div class={footCls}>
+        <span class="flex flex-wrap items-center gap-1.5 text-ghost">
+          fs-store-calls · {SC.length} suites
+          {scFail.sq.length + scFail.pg.length > 0 && <Chip result="TIMEOUT" n={scFail.sq.length + scFail.pg.length} title={failTitle(scFail.sq, scFail.pg)} />}
+        </span>
+        <span class="text-blue">See Store calls <span aria-hidden="true" class="inline-block transition-transform group-hover:translate-x-0.5">→</span></span>
+      </div>
+    </a>
+
+    {/* Standard tools */}
+    <div class:list={[cardCls, 'md:col-span-2 xl:col-span-2']}>
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class={titleCls}><a href="/benchmarks/fs-basic/" class="text-ink no-underline hover:text-blue">Standard tools</a></h3>
+          <p class={qCls}>Rates on fio, mdtest and smallfile, tools anyone can run. Higher is better.</p>
+        </div>
+        <span class={vsCls}>SQLite vs PostgreSQL</span>
+      </div>
+      <div class="border-t border-line-2">
+        {tools.map((t) => {
+          const h = t.cases[0];
+          const aLead = h.a >= h.b;
+          return (
+            <a href={t.href} class="group/row grid grid-cols-1 items-center gap-x-6 gap-y-3 border-b border-line-2 py-3.5 no-underline sm:grid-cols-[120px_minmax(0,260px)_minmax(0,1fr)]">
+              <div class="min-w-0">
+                <p class="m-0 font-mono text-[14px] font-semibold text-ink group-hover/row:text-blue">{t.tool} <span aria-hidden="true" class="text-blue">→</span></p>
+                <p class="m-0 text-[12px] leading-snug text-faint">{t.what}</p>
+              </div>
+              <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
+                <div class="min-w-0">
+                  <p class="m-0 font-mono text-[10.5px] text-blue">{SQ}</p>
+                  <p class:list={['m-0 font-mono text-[17px] font-semibold tabular-nums', aLead ? 'text-ink' : 'text-ink-2']}>{num(h.a)}</p>
+                </div>
+                <div class="text-center">
+                  <p class="m-0 font-mono text-[13px] font-semibold text-blue tabular-nums">{aLead ? '◀ ' : ''}{times(Math.max(h.a, h.b) / Math.min(h.a, h.b))}{aLead ? '' : ' ▶'}</p>
+                  <p class="m-0 font-mono text-[9.5px] whitespace-nowrap text-faint">{h.label} · {t.unit}</p>
+                </div>
+                <div class="min-w-0 text-right">
+                  <p class="m-0 font-mono text-[10.5px] text-ink-2">{PG}</p>
+                  <p class:list={['m-0 font-mono text-[17px] font-semibold tabular-nums', aLead ? 'text-ghost' : 'text-ink']}>{num(h.b)}</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-2" role="img" aria-label={`${t.tool}: SQLite and PostgreSQL per case`}>
+                {t.cases.map((c) => {
+                  const m = Math.max(c.a, c.b);
+                  return (
+                    <div class="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${c.label}: ${SQ} ${num(c.a)} · ${PG} ${num(c.b)} ${t.unit}`}>
+                      <div class="flex h-9 items-end gap-[2px]">
+                        <span class="block w-2.5 bg-blue" style={`height:${(c.a / m) * 100}%`}></span>
+                        <span class="block w-2.5 bg-[#8A8780]/55" style={`height:${(c.b / m) * 100}%`}></span>
+                      </div>
+                      <span class="max-w-full text-center font-mono text-[9.5px] leading-tight text-faint">{c.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </a>
+          );
+        })}
+      </div>
+      <p class={verdictCls}>SQLite leads on {sqLeads} of the {rates.length} rates, PostgreSQL on {rates.length - sqLeads}.</p>
+      <div class={footCls}>
+        <span class="text-ghost">fs-basic · {tools.length} tools · each pair scaled to its larger side</span>
+        <a href="/benchmarks/fs-basic/" class="group text-blue no-underline">See standard tools <span aria-hidden="true" class="inline-block transition-transform group-hover:translate-x-0.5">→</span></a>
+      </div>
+    </div>
   </div>
 
-  {/* Secondary card: fs-basic (fio / mdtest / smallfile) */}
-  <section aria-label="fs-basic standard tools" class="mt-4 rounded-card border border-dashed border-line bg-white/85 p-5">
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="rounded-tag border border-dashed border-[#C9C3B8] px-1.5 py-px font-mono text-[11px] text-faint">Secondary · no baseline arm</span>
-        <h3 class="m-0 font-mono text-[16px] font-semibold text-ink">fs-basic (standard tools, 2.0 absolute figures)</h3>
-      </div>
-      <span class="font-mono text-[11.5px] text-faint">SQLite &amp; PostgreSQL @ <code>c85cef5569</code> · 1.0 three-arm runs collapsed inside each page</span>
+  <section id="how-we-measure" class="mt-12 scroll-mt-24">
+    <div class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <h2 class="m-0 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">How we measure</h2>
+      <p class="m-0 text-[13.5px] text-muted">One setup for every card above.</p>
     </div>
-    <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-      <a href="/benchmarks/fio/" class="flex flex-col gap-1.5 rounded-ui border border-line-2 bg-[#FAF9F6] p-3.5 no-underline transition-colors hover:border-blue">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-mono text-[14px] font-semibold text-ink">fio</span>
-          <span class="font-mono text-[11.5px] text-blue">Open →</span>
-        </div>
-        <p class="m-0 font-mono text-[12.5px] text-ink-2 tabular-nums">
-          seq write {fioF01.mibPerSec} · 4k rand {fioF04.iops.replace(' IOPS', '')} read / {fioF03.iops} write
-        </p>
-        <p class="m-0 font-mono text-[11px] text-faint">F01–F04 · sync, iodepth 1</p>
-      </a>
-      <a href="/benchmarks/mdtest/" class="flex flex-col gap-1.5 rounded-ui border border-line-2 bg-[#FAF9F6] p-3.5 no-underline transition-colors hover:border-blue">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-mono text-[14px] font-semibold text-ink">mdtest</span>
-          <span class="font-mono text-[11.5px] text-blue">Open →</span>
-        </div>
-        <p class="m-0 font-mono text-[12.5px] text-ink-2 tabular-nums">
-          create {mdM01.figures[0].value} · remove {mdM01.figures[2].value}
-        </p>
-        <p class="m-0 font-mono text-[11px] text-faint">M01–M02 · 512 items, 1 MPI proc (stat cached)</p>
-      </a>
-      <a href="/benchmarks/smallfile/" class="flex flex-col gap-1.5 rounded-ui border border-line-2 bg-[#FAF9F6] p-3.5 no-underline transition-colors hover:border-blue">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-mono text-[14px] font-semibold text-ink">smallfile</span>
-          <span class="font-mono text-[11.5px] text-blue">Open →</span>
-        </div>
-        <p class="m-0 font-mono text-[12.5px] text-ink-2 tabular-nums">
-          create {sfL01.filesPerSec}
-        </p>
-        <p class="m-0 font-mono text-[11px] text-faint">L01–L05 · 2 threads × 256 × 4 KiB</p>
-      </a>
-    </div>
+    <dl class="m-0 grid grid-cols-1 gap-px overflow-hidden rounded-card border border-line bg-line text-[14px] sm:grid-cols-[max-content_1fr]">
+      {[
+        ['LayerFS', <><code>main @ c85cef5569</code>, release build (pre-release)</>],
+        ['Backends', <>SQLite <code>normal</code> · PostgreSQL 17.12 (<code>synchronous_commit=local</code>)</>],
+        ['Host', <>built-in docker on x86_64 WSL2, 24 CPUs / 19 GiB</>],
+        ['Runs', <>one sample per row, uncontrolled caches; failures and timeouts kept as recorded</>],
+        ['Source', <a href={benchTreeUrl('result')} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">layerfs-benchmark @ <code>{BENCH_PIN}</code></a>],
+      ].map(([k, v]) => (
+        <>
+          <dt class="bg-tab px-4 py-2.5 font-mono text-[12.5px] text-faint">{k}</dt>
+          <dd class="m-0 bg-white px-4 py-2.5 text-ink-2">{v}</dd>
+        </>
+      ))}
+    </dl>
   </section>
-
-  <h2 class="m-0 mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">How every 2.0 run is measured</h2>
-  <div class="grid grid-cols-1 gap-px rounded-card overflow-hidden border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
-    {caveats.map(([h, t]) => (
-      <div class="bg-white p-4">
-        <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">{h}</h3>
-        <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">{t}</p>
-      </div>
-    ))}
-  </div>
-
-  {/* Archived 1.0.0 section */}
-  <div class="mt-12 mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-    <h2 class="m-0 font-mono text-[12.5px] font-medium tracking-[0.1em] text-[#7A5410] uppercase">1.0.0 results (archived)</h2>
-    <p class="m-0 text-[13.5px] text-muted">
-      Measured on LayerFS 1.0.0 (<code>Disposable</code> profile, <code>synchronous=OFF</code>, arm64 Mac) or 0.1.x. Not comparable with 2.0 (<code>Normal</code> profile).
-    </p>
-  </div>
-
-  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-    {[
-      { href: '/benchmarks/fs-bench/', name: 'fs-bench', tag: '1.0.0 · archived', stat: `LayerFS ${(fbs.layerfs / 1e9).toFixed(2)} s vs Computer ${(fbs.computer / 1e9).toFixed(2)} s (${fbs.wins}/${fbs.total} faster)` },
-      { href: '/benchmarks/dsh-dedup/', name: 'dsh-dedup', tag: '1.0.0 · archived', stat: `${ddMb(dd1.allocated)} vs Btrfs+zstd ${ddMb(ddZstd.combined)} (157 snapshots)` },
-      { href: '/benchmarks/fs-bench-pro/', name: 'fs-bench-pro', tag: '0.1.4–0.1.6 · archived', stat: `latest v${pro.version} · ${pro.rows.length} cases · ${RELEASES.filter((r) => r.measured).length} releases` },
-      { href: '/benchmarks/pjdfstest/', name: 'pjdfstest', tag: '1.0.0 · archived', stat: `0 unexpected failures across ${pj.summary.files} files (8,798 assertions)` },
-      { href: '/benchmarks/fsx/', name: 'fsx', tag: '1.0.0 · archived', stat: `${fxL.pass} / ${fxL.runs} PASS · ${(fxL.ops / 1e6).toFixed(2)} M ops checked` },
-      { href: '/benchmarks/fsstress/', name: 'fsstress', tag: '1.0.0 · archived', stat: `${st.capture.entries.toLocaleString('en-US')} entries captured · ${st.capture.differences} diffs` },
-    ].map((item) => (
-      <a href={item.href} class="flex flex-col gap-1.5 rounded-card border border-dashed border-[#D9A441]/70 bg-[#FDF6E6]/35 p-4 no-underline transition-colors hover:border-blue">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-mono text-[14.5px] font-semibold text-ink">{item.name}</span>
-          <span class="rounded-tag border border-dashed border-[#D9A441] bg-white px-1.5 py-px font-mono text-[10.5px] text-[#7A5410]">{item.tag}</span>
-        </div>
-        <p class="m-0 font-mono text-[12px] text-ink-2">{item.stat}</p>
-        <p class="m-0 mt-auto font-mono text-[11.5px] text-blue">Open archive <span aria-hidden="true">→</span></p>
-      </a>
-    ))}
-  </div>
 </BenchShell>

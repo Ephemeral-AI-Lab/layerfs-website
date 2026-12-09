@@ -1,0 +1,66 @@
+---
+// Concept: Stores overview; each backend has its own page (kinds/Store*.astro). Facts follow docs/architecture/control/
+// stores-and-projects (incl. sqlite-and-postgresql.md), engine/store and the store family
+// (2.0). The Cloudflare backend is planned and not described until it ships.
+import ConceptLayout from './ConceptLayout.astro';
+import Figure from '../diagrams/Figure.astro';
+import StoreOpeners from '../diagrams/StoreOpeners.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'backends', text: 'Backends' },
+  { id: 'writes', text: 'One writer at a time' },
+];
+const rows: [string, string, string, string][] = [
+  ['Make one', '<code>store create</code>', '<code>store connect</code> to a database you run', '—'],
+  ['Where it lives', 'one file on one machine', 'a schema in your database; on no machine', '—'],
+  ['Who can use it', 'that machine; commands from elsewhere are handed to it', 'every attached machine, directly (<code>store attach</code>)', '—'],
+  ['Moving it', '<code>store move</code> to another machine', 'nothing to move', '—'],
+  ['Backups', '<a href="/docs/concepts/backup/"><code>backup</code></a> commands', "PostgreSQL's own tools", '—'],
+  ['Durability', 'WAL, <code>synchronous=NORMAL</code>', '<code>synchronous_commit=local</code> by default', '—'],
+];
+---
+<ConceptLayout id="store" toc={toc}>
+  <p slot="lede" class="lede">
+    Where committed history lives: every file's content, every tree, Commit, Layer and Branch. One Store holds many
+    projects and shares content between them.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      A Store is storage only. It runs nothing and mounts nothing; <a href="/docs/concepts/sandbox/">Sandboxes</a> do that
+      and read from it. A <a href="/docs/concepts/project/">project</a> is always named after its Store,{' '}
+      <code>&lt;store&gt;/&lt;project&gt;</code>. Files under 128 KiB are stored whole; larger files are split into
+      content-defined chunks (8–32 KiB) and packed, shared across projects and Branches.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="backends">Backends</h2>
+    <p>Every command works the same on each backend. Use SQLite for one computer or one machine; PostgreSQL when Sandboxes on several machines share projects.</p>
+    <div class="table"><table>
+      <thead><tr><th></th><th><a href="/docs/concepts/store/sqlite/">SQLite</a></th><th><a href="/docs/concepts/store/postgresql/">PostgreSQL</a></th><th><a href="/docs/concepts/store/cloudflare/">Cloudflare</a></th></tr></thead>
+      <tbody>
+        {rows.map(([k, a, b, c]) => (
+          <tr><td><b>{k}</b></td><td set:html={a} /><td set:html={b} /><td class="text-ghost" set:html={c} /></tr>
+        ))}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2 id="writes">One writer at a time</h2>
+    <p>
+      On every backend, heavy work (chunking, merging, packing) runs side by side. Only the short publish step takes the
+      Store's single write lane, and reads never wait for it. <code>store compact</code> drops history no Branch reaches.
+    </p>
+    <Figure caption="Every opener runs its heavy work side by side; only the short publish step takes the one write lane. Reads never wait.">
+      <StoreOpeners />
+    </Figure>
+    <p class="note">
+      No power-loss guarantee is claimed on either backend: an OS crash can lose the most recent Commits. Keep copies
+      with <a href="/docs/concepts/backup/">backups</a>.
+    </p>
+  </section>
+</ConceptLayout>

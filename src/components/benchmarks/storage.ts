@@ -26,6 +26,16 @@ export interface StorageHeadlineRow {
   wholeFileUniqueRaw: string;
 }
 
+export interface StorageCommitRow {
+  n: number;
+  via: string;
+  sizeBytes: number;
+  newCanonicalBytes: number;
+  newStoredBytes: number;
+  newMetadataBytes: number;
+  storeSizeAfterBytes: number;
+}
+
 export interface CompactEntry {
   case: string;
   sizeBeforeBytes: number;
@@ -55,6 +65,9 @@ export interface StorageSuiteData {
   store: string;
   wallTime?: string;
   headline: StorageHeadlineRow[];
+  /** Per-Commit rows for each headline case, from the report's "Per Commit" section; long
+   * cases may be an excerpt, so check rows.length against the headline's Commits. */
+  perCommit: Record<string, StorageCommitRow[]>;
   observations: string[];
   limitations: string[];
 }
@@ -125,6 +138,27 @@ function loadStorageBackend(backend: Backend): StorageBackendData {
       wholeFileUniqueBytes: parseNum(r['Whole-file unique B'], `${id} ${r.Case} Whole-file unique B`),
       wholeFileUniqueRaw: stripMd(r['Whole-file unique B']),
     }));
+    const perCommit = Object.fromEntries(
+      headline.map((h) => {
+        const sec = findSection(rep, h.case, 'Per Commit');
+        if (!sec.tables.length) throw new Error(`storage.ts: ${id} (${backend}) ${h.case} missing Per Commit table`);
+        const rows = sec.tables[0].rows.map((r) => {
+          const at = `${id} ${h.case} #${r['#']}`;
+          return {
+            n: parseNum(r['#'], `${at} #`),
+            via: stripMd(r.via),
+            sizeBytes: parseNum(r['size B'], `${at} size B`),
+            newCanonicalBytes: parseNum(r['new canonical B'], `${at} new canonical B`),
+            newStoredBytes: parseNum(r['new stored B'], `${at} new stored B`),
+            newMetadataBytes: parseNum(r['new metadata B'], `${at} new metadata B`),
+            storeSizeAfterBytes: parseNum(r['Store size after B'], `${at} Store size after B`),
+          };
+        });
+        // Long cases may list an excerpt (first and last Commits); it must still end on the last one.
+        if (rows[rows.length - 1]?.n !== h.commits) throw new Error(`storage.ts: ${id} (${backend}) ${h.case}: Per Commit rows end at #${rows[rows.length - 1]?.n}, headline says ${h.commits} Commits`);
+        return [h.case, rows];
+      }),
+    );
     suites[id] = {
       id,
       date: rep.date,
@@ -134,6 +168,7 @@ function loadStorageBackend(backend: Backend): StorageBackendData {
       store: stripMd(rep.run.Store),
       wallTime: rep.run['Wall time'] ? stripMd(rep.run['Wall time']) : undefined,
       headline,
+      perCommit,
       observations: findSection(rep, 'Observations').bullets.map(stripMd),
       limitations: findSection(rep, 'Limitations').bullets.map(stripMd),
     };

@@ -13,7 +13,6 @@ export interface BenchSource {
   batches: {
     sqlite: { dateDir: string; layerfsCommit: string; upstreamTemplate: string };
     postgresql: { dateDir: string; layerfsCommit: string; upstreamTemplate: string };
-    deltabox: { dateDir: string; layerfsCommit: string; deltaboxLiteCommit: string; upstreamTemplate: string };
   };
   suites: string[];
   files: { local: string; upstream: string; backend: string; suite: string }[];

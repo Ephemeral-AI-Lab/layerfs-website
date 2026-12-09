@@ -1,0 +1,29 @@
+---
+// One page per platform or provider: /docs/concepts/<concept>/<kind>/ (concepts.ts KINDS).
+import Base from '../../../../layouts/Base.astro';
+import { KINDS, getConcept } from '../../../../components/docs/concepts/concepts';
+import MachineHost from '../../../../components/docs/concepts/kinds/MachineHost.astro';
+import MachineDocker from '../../../../components/docs/concepts/kinds/MachineDocker.astro';
+import MachineVm from '../../../../components/docs/concepts/kinds/MachineVm.astro';
+import StoreSqlite from '../../../../components/docs/concepts/kinds/StoreSqlite.astro';
+import StorePostgresql from '../../../../components/docs/concepts/kinds/StorePostgresql.astro';
+import StoreCloudflare from '../../../../components/docs/concepts/kinds/StoreCloudflare.astro';
+import BackupProvider from '../../../../components/docs/concepts/kinds/BackupProvider.astro';
+
+export function getStaticPaths() {
+  return KINDS.map((k) => ({ params: { concept: k.concept, kind: k.id }, props: { k } }));
+}
+
+const { k } = Astro.props as { k: (typeof KINDS)[number] };
+const c = getConcept(k.concept)!;
+const key = `${k.concept}/${k.id}`;
+---
+<Base title={`${k.title} · ${c.title} · LayerFS docs`} description={`${k.title}: ${k.short}`}>
+  {key === 'machine/host' && <MachineHost />}
+  {key === 'machine/docker' && <MachineDocker />}
+  {(key === 'machine/lima' || key === 'machine/apple-container') && <MachineVm id={k.id as 'lima' | 'apple-container'} />}
+  {key === 'store/sqlite' && <StoreSqlite />}
+  {key === 'store/postgresql' && <StorePostgresql />}
+  {key === 'store/cloudflare' && <StoreCloudflare />}
+  {k.concept === 'backup' && <BackupProvider id={k.id as 'r2' | 's3'} />}
+</Base>

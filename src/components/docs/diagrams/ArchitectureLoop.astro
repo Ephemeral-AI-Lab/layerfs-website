@@ -1,0 +1,699 @@
+---
+// Architecture, animated (SVG + SMIL, with the home hero's loop helpers and pixel agents). The
+// Store sits in the middle with project shop/api's history drawn like `git log --graph`; four
+// agents surround it, each at its own computer: a terminal where it types real 2.0 commands
+// (with scrollback), and the Sandboxes and Workspaces those commands build. Each Workspace links
+// to its Branch, where its Commits land and the Branch's tag moves to the new tip.
+//
+// Timing comes from a small scheduler: each command types at CPS characters a second, prints
+// its answer OUT seconds later (a Commit's answer when it lands), and the next follows after
+// GAP. Agents work in parallel; the conflict, the merge and the new Layer get a hold. Seven steps:
+//   1 fork cart and search from L3 · 2 create Sandboxes, mount Workspaces · 3 commit side by side
+//   4 B's Commit (based on L3) conflicts with A's c1 · 5 B fixes it: c2 lands with two parents
+//   6 branch merge cart + search → release (r1) · 7 branch publish release → main L4.
+// Colour means Branch (main blue, cart teal, search violet, release amber); red means a conflict.
+// The conflict output is the Concepts page demo's. The script runs its own clock for 1×/2×,
+// step buttons pause on a step, Full screen fills the window; reduced motion shows the last step.
+import { C } from './palette';
+import { shown, timeline, travel, bob } from '../../main/page3/smil';
+
+// ---- Schedule, in seconds ------------------------------------------------------------------
+const CPS = 46, OUT = 0.35, GAP = 0.45, FLY = 0.75, LEAD = 0.15;
+type Kind = 'cmd' | 'ok' | 'err' | 'note';
+type Row = { kind: Kind; text: string; at: number; t1?: number };
+const rows: Record<string, Row[]> = { A: [], B: [], C: [], D: [] };
+const ev: Record<string, number> = {};
+const run = (who: string, at: number, text: string, out?: string, kind: Kind = 'ok', delay = OUT) => {
+  const t1 = at + LEAD + text.length / CPS;
+  rows[who].push({ kind: 'cmd', text, at, t1 });
+  const end = out ? t1 + delay : t1;
+  if (out) rows[who].push({ kind, text: out, at: end });
+  return { t1, end, next: end + GAP };
+};
+const MOUNT = (ws: string, br: string) => `{"workspace":"${ws}","path":"/layerfs/workspaces/${br}"}`;
+const seq = (who: string, at: number, list: [string, string | null, string][]) => {
+  let x = at;
+  for (const [text, out, key] of list) {
+    const r = run(who, x, text, out ?? undefined);
+    ev[key] = r.end;
+    x = r.next;
+  }
+  return x;
+};
+
+const stepAt: number[] = [];
+let t = 0.6;
+// 1 Fork
+stepAt.push(0);
+{
+  const a = run('A', t, 'layerfs branch fork shop/api cart main');
+  const c = run('C', t + 0.6, 'layerfs branch fork shop/api search main');
+  ev.cart = a.t1; ev.search = c.t1;
+  t = Math.max(a.next, c.next) + 0.2;
+}
+// 2 Sandboxes and mounts, all four agents at once
+stepAt.push(t);
+t = Math.max(
+  seq('A', t, [
+    ['layerfs sandbox create dev', null, 'sb:dev'],
+    ['layerfs workspace mount shop/api cart --sandbox dev', MOUNT('dev:cart', 'cart'), 'ws:dev:cart'],
+    ['layerfs sandbox create tests', null, 'sb:tests'],
+    ['layerfs workspace mount shop/api cart --sandbox tests', MOUNT('tests:cart', 'cart'), 'ws:tests:cart'],
+    ['layerfs workspace mount shop/api search --sandbox tests', MOUNT('tests:search', 'search'), 'ws:tests:search'],
+  ]),
+  seq('B', t + 0.35, [
+    ['layerfs sandbox create work', null, 'sb:work'],
+    ['layerfs workspace mount shop/api cart --sandbox work', MOUNT('work:cart', 'cart'), 'ws:work:cart'],
+  ]),
+  seq('C', t + 0.15, [
+    ['layerfs sandbox create bench', null, 'sb:bench'],
+    ['layerfs workspace mount shop/api search --sandbox bench', MOUNT('bench:search', 'search'), 'ws:bench:search'],
+    ['layerfs sandbox create api', null, 'sb:api'],
+    ['layerfs workspace mount shop/api search --sandbox api', MOUNT('api:search', 'search'), 'ws:api:search'],
+  ]),
+  seq('D', t + 0.5, [
+    ['layerfs sandbox create ui', null, 'sb:ui'],
+    ['layerfs workspace mount shop/api search --sandbox ui', MOUNT('ui:search', 'search'), 'ws:ui:search'],
+  ]),
+) + 0.1;
+// 3 Commits side by side
+stepAt.push(t);
+ev.edit = t;
+{
+  const commit = (who: string, at: number, ws: string, msg: string, id: string) =>
+    run(who, at, `layerfs workspace commit ${ws} -m "${msg}"`, `{"commit":"${id}…"}`, 'ok', FLY);
+  const a = commit('A', t + 0.3, 'dev:cart', 'Cart UI', 'c1');
+  const c = commit('C', t + 1.0, 'api:search', 'Search API', 's1');
+  const d = commit('D', t + 1.7, 'ui:search', 'Search box', 's2');
+  ev.c1 = a.t1; ev.s1 = c.t1; ev.s2 = d.t1;
+  t = Math.max(a.next, c.next, d.next) + 0.1;
+}
+// 4 Conflict: B's Commit was based on L3
+stepAt.push(t);
+{
+  const b = run('B', t, 'layerfs workspace commit work:cart -m "Cart totals"', '{"error":"Conflict","commit":"c1…","conflicts":["/src/cart.js"]}', 'err', FLY);
+  ev.ghost = b.t1; ev.conflict = b.end;
+  t = b.end + 2.6;
+}
+// 5 Resolve: c2 lands with two parents
+stepAt.push(t);
+{
+  const r = run('B', t, 'layerfs workspace exec work:cart "cat src/cart.js"', '<<<<<<< workspace … ======= … >>>>>>> cart@c1…', 'note');
+  ev.fixing = r.end;
+  const c = run('B', r.next + 0.7, 'layerfs workspace commit work:cart -m "Cart totals"', '{"commit":"c2…","merged":true}', 'ok', FLY);
+  ev.c2 = c.t1;
+  t = c.end + 1.0;
+}
+// 6 Merge
+stepAt.push(t);
+{
+  const m = run('A', t, 'layerfs branch merge shop/api cart search --into release');
+  ev.r1 = m.t1 + 0.25;
+  t = ev.r1 + 1.6;
+}
+// 7 Publish
+stepAt.push(t);
+{
+  const p = run('A', t, 'layerfs branch publish shop/api release');
+  ev.l4 = p.t1 + 0.25;
+}
+const END_S = ev.l4 + 2.6;
+const D = +(END_S + 0.9).toFixed(2);
+const f = (s: number) => s / D;
+const on = (a: number, b: number = END_S, off = 0, onV = 1) => shown(D, [[f(a), f(b)]], off, onV);
+const tl = (pts: [number, number | string][], attr = 'opacity') => timeline(D, pts.map(([s, v]) => [f(s), v] as [number, number | string]), attr);
+const fly = (path: string, a: number, b: number, back = false) => travel(D, path, f(a), f(b), back);
+
+const STEPS = [
+  { label: 'Fork', caption: 'Agents A and C fork Branches cart and search from main’s latest Layer, L3.' },
+  { label: 'Mount', caption: 'On its own computer, each agent creates Sandboxes and mounts Branches as Workspaces. A and C use two Sandboxes each; A’s tests holds both Branches.' },
+  { label: 'Commit', caption: 'Agents commit side by side. Each Commit lands on its Branch, and the Branch’s tag moves to it.' },
+  { label: 'Conflict', caption: 'B’s Commit was based on L3, before A’s c1, and both changed src/cart.js. It stops with a Conflict and the marker block is written into B’s Workspace.' },
+  { label: 'Resolve', caption: 'B fixes the file on top of c1 and commits again. c2 lands with two parents: A’s c1 and B’s work.' },
+  { label: 'Merge', caption: 'A merges cart and search into a new Branch, release, as r1.' },
+  { label: 'Publish', caption: 'A publishes release onto main as Layer L4, for every agent to build on.' },
+].map((s, i) => ({ ...s, at: +f(stepAt[i]).toFixed(4) }));
+
+// ---- Colours -------------------------------------------------------------------------------
+const mono = 'IBM Plex Mono, ui-monospace, monospace';
+const BR = {
+  main: { line: C.blue, dark: '#244A96' },
+  cart: { line: '#2A9D8F', dark: '#1F7A6F' },
+  search: { line: '#7B61B8', dark: '#5D4899' },
+  release: { line: '#D99A2B', dark: '#8F6A1E' },
+};
+const RED = { line: '#D64545', dark: '#B42318', pale: '#FDECEC' };
+type Br = 'cart' | 'search';
+
+// ---- Layout --------------------------------------------------------------------------------
+const CW = 470, CH = 204;
+const S = { x: 20, y: 240, w: 960, h: 308 };
+const CART = 308, REL = 351, MAIN = 394, SEARCH = 480;
+const LANE: Record<Br, number> = { cart: CART, search: SEARCH };
+const L = [44, 72, 100]; // main's Layers L1..L3
+const FORK = 100, LANE_X = 126, R1 = 820, L4 = 900;
+
+type Ws = { name: string; br: Br };
+type Sb = { name: string; w: number; ws: Ws[] };
+type Agent = { id: string; img: string; comp: string; disc: string; x: number; y: number; top: boolean; sbs: Sb[] };
+const agents: Agent[] = [
+  { id: 'A', img: 'frog', comp: 'laptop', disc: '#E6EEFA', x: 20, y: 16, top: true, sbs: [
+    { name: 'tests', w: 284, ws: [{ name: 'tests:cart', br: 'cart' }, { name: 'tests:search', br: 'search' }] },
+    { name: 'dev', w: 148, ws: [{ name: 'dev:cart', br: 'cart' }] },
+  ] },
+  { id: 'B', img: 'ghost', comp: 'workstation', disc: '#FBEDE6', x: 510, y: 16, top: true, sbs: [
+    { name: 'work', w: 442, ws: [{ name: 'work:cart', br: 'cart' }] },
+  ] },
+  { id: 'C', img: 'crab', comp: 'cloud VM', disc: '#FBF1DC', x: 20, y: 568, top: false, sbs: [
+    { name: 'bench', w: 148, ws: [{ name: 'bench:search', br: 'search' }] },
+    { name: 'api', w: 284, ws: [{ name: 'api:search', br: 'search' }] },
+  ] },
+  { id: 'D', img: 'bot', comp: 'CI runner', disc: '#EFEAF8', x: 510, y: 568, top: false, sbs: [
+    { name: 'ui', w: 442, ws: [{ name: 'ui:search', br: 'search' }] },
+  ] },
+];
+const geo = (a: Agent) => ({ termY: a.top ? a.y + 46 : a.y + 114, sbY: a.top ? a.y + 134 : a.y + 46 });
+const sbX = (a: Agent, j: number) => a.x + 14 + a.sbs.slice(0, j).reduce((n, s) => n + s.w + 10, 0);
+const chipsOf = (a: Agent) =>
+  a.sbs.flatMap((sb, j) => sb.ws.map((w, k) => {
+    const x = sbX(a, j) + 8 + k * 136, y = geo(a).sbY + 26;
+    return { ...w, sb: sb.name, x, y, cx: x + 64, edge: a.top ? y + 24 : y };
+  }));
+const chip = (name: string) => agents.flatMap(chipsOf).find((c) => c.name === name)!;
+const link = (name: string, toY?: number) => { const c = chip(name); return `M${c.cx} ${c.edge} V${toY ?? LANE[c.br]}`; };
+
+// History nodes.
+const X = { c1: chip('dev:cart').cx, c2: chip('work:cart').cx, s1: chip('api:search').cx, s2: chip('ui:search').cx };
+const GHOST_Y = CART - 36;
+const land = { c1: ev.c1 + FLY, s1: ev.s1 + FLY, s2: ev.s2 + FLY, c2: ev.c2 + FLY };
+
+// ---- Terminal text -------------------------------------------------------------------------
+const CH_W = 7.2; // IBM Plex Mono at 12px
+const tokens = (cmd: string) => {
+  const parts = cmd.match(/"[^"]*"|\S+|\s+/g) ?? [];
+  let word = 0;
+  return parts.map((p) => {
+    if (/^\s+$/.test(p)) return { p, fill: C.ink, w: 400 };
+    const i = word++;
+    if (i === 0) return { p, fill: C.ink, w: 700 };
+    if (i <= 2) return { p, fill: C.blue, w: 400 };
+    if (p.startsWith('-')) return { p, fill: C.ghost, w: 400 };
+    if (p.startsWith('"')) return { p, fill: BR.cart.dark, w: 400 };
+    return { p, fill: C.ink, w: 400 };
+  });
+};
+const json = (s: string) => (s.match(/"[^"]*":|[^"]+|"[^"]*"/g) ?? [s]).map((p) => ({ p, key: p.endsWith('":') }));
+const rowAnim = (list: Row[], r: number) => {
+  const a = list.map((x) => x.at);
+  const later = [1, 2, 3].map((s) => a[r + s]).filter((n): n is number => n !== undefined && n < END_S);
+  const move: [number, string][] = [[a[r], '0 0']];
+  later.slice(0, 2).forEach((n, i) => move.push([n, `0 ${-i * 17}`], [n + 0.12, `0 ${-(i + 1) * 17}`]));
+  const gone = later.length === 3 ? later[2] : END_S;
+  const op: [number, number][] = [[a[r] - 0.02, 0], [a[r], 1]];
+  if (later.length && later[0] < gone) op.push([later[0], 1], [later[0] + 0.12, 0.5]);
+  op.push([gone, op[op.length - 1][1]], [gone + 0.12, 0]);
+  return { move, op };
+};
+---
+<figure class="diagram arch-loop" data-arch data-dur={D} data-end={f(END_S).toFixed(4)} data-steps={JSON.stringify(STEPS.map((s) => s.at))} data-captions={JSON.stringify(STEPS.map((s) => s.caption))}>
+  <div class="diagram-scroll">
+    <svg viewBox="0 0 1000 788" role="img" aria-labelledby="arch-title arch-desc" font-family={mono}>
+      <title id="arch-title">LayerFS architecture: four agents, each at its own computer, build project shop/api in one Store</title>
+      <desc id="arch-desc">
+        The Store sits in the middle with project shop/api: main with Layers L1 to L3, Branch cart above and Branch search
+        below. Four agents surround it, each at its own computer with a terminal. Agent A (laptop) forks cart, creates
+        Sandbox dev and mounts dev:cart, then creates Sandbox tests and mounts tests:cart and tests:search. Agent B
+        (workstation) creates Sandbox work and mounts work:cart. Agent C (cloud VM) forks search, creates Sandboxes bench
+        and api and mounts bench:search and api:search. Agent D (CI runner) creates Sandbox ui and mounts ui:search. A
+        commits c1 Cart UI to cart; C and D commit s1 Search API and s2 Search box to search. B's Commit Cart totals was
+        based on L3 and also changed src/cart.js, so it stops with Conflict on /src/cart.js. B reads the marker block, fixes
+        it and commits again: c2 lands on cart with two parents, c1 and B's work. A runs layerfs branch merge shop/api cart
+        search --into release, making r1, then layerfs branch publish shop/api release, which adds Layer L4 to main.
+      </desc>
+      <defs>
+        {agents.flatMap((a) => rows[a.id].map((row, r) => row.kind === 'cmd' && (
+          <clipPath id={`arch-${a.id}${r}`}>
+            <rect x={a.x + 22} y={geo(a).termY + 57} height="18" width="0">
+              <animate {...tl([[row.at, 3 + 2 * CH_W], [row.at + LEAD, 3 + 2 * CH_W], [row.t1!, 3 + (row.text.length + 2) * CH_W]], 'width')} />
+            </rect>
+          </clipPath>
+        )))}
+      </defs>
+
+      {/* ---- The Store and its history ---- */}
+      <rect x={S.x} y={S.y} width={S.w} height={S.h} rx="12" fill="#FBF7EF" stroke="#E2D3B5" stroke-width="1.5" />
+      <text x={S.x + S.w - 18} y={S.y + S.h - 16} text-anchor="end" font-size="14" font-weight="600" fill={C.ink}>project shop/api<tspan font-weight="400" fill={C.muted}> · Store, PostgreSQL</tspan></text>
+
+      {/* main: L1..L3, then L4 on publish */}
+      <path d={`M${L[0]} ${MAIN} H${FORK}`} stroke={BR.main.line} stroke-width="3" />
+      {L.map((x, i) => (
+        <>
+          <rect x={x - 8} y={MAIN - 8} width="16" height="16" rx="2" fill={BR.main.line} />
+          <text x={x} y={MAIN + 26} text-anchor="middle" font-size="11" fill={BR.main.dark}>L{i + 1}</text>
+        </>
+      ))}
+      <g opacity="0">
+        <animate {...on(ev.l4)} />
+        <path d={`M${FORK + 8} ${MAIN} H${L4 - 10}`} stroke={BR.main.line} stroke-width="3" />
+      </g>
+      <g opacity="0">
+        <animate {...on(ev.l4)} />
+        <animateTransform {...tl([[ev.l4, '0 -16'], [ev.l4 + 0.3, '0 0']], 'transform')} type="translate" />
+        <rect x={L4 - 9} y={MAIN - 9} width="18" height="18" rx="2" fill={BR.main.line} stroke="#fff" stroke-width="2" />
+        <text x={L4} y={MAIN + 26} text-anchor="middle" font-size="11" font-weight="600" fill={BR.main.dark}>L4</text>
+      </g>
+
+      {/* Branches (dimmed once published) */}
+      <g>
+        <animate {...tl([[ev.l4 + 0.4, 1], [ev.l4 + 0.9, 0.42], [END_S, 0.42], [END_S + 0.1, 1]])} />
+
+        {/* forks from L3 */}
+        {(['cart', 'search'] as Br[]).map((b) => (
+          <path d={`M${FORK} ${MAIN + (b === 'cart' ? -8 : 8)} C${FORK} ${LANE[b]}, ${FORK} ${LANE[b]}, ${LANE_X} ${LANE[b]}`} fill="none" stroke={BR[b].line} stroke-width="3" opacity="0">
+            <animate {...on(b === 'cart' ? ev.cart : ev.search)} />
+          </path>
+        ))}
+        {/* lane segments grow to each tip */}
+        {[
+          { b: 'cart' as Br, x0: LANE_X, x1: X.c1, at: land.c1 },
+          { b: 'cart' as Br, x0: X.c1, x1: X.c2, at: land.c2 },
+          { b: 'search' as Br, x0: LANE_X, x1: X.s1, at: land.s1 },
+          { b: 'search' as Br, x0: X.s1, x1: X.s2, at: land.s2 },
+        ].map((s) => (
+          <path d={`M${s.x0} ${LANE[s.b]} H${s.x1}`} stroke={BR[s.b].line} stroke-width="3" opacity="0">
+            <animate {...on(s.at - 0.25)} />
+          </path>
+        ))}
+
+        {/* B's Commit, based on L3: a ghost above cart */}
+        <g opacity="0">
+          <animate {...on(ev.ghost)} />
+          <path d={`M${LANE_X} ${CART} C${LANE_X + 50} ${GHOST_Y}, ${LANE_X + 50} ${GHOST_Y}, ${LANE_X + 100} ${GHOST_Y} H${X.c2 - 12}`} fill="none" stroke={C.ghost} stroke-width="1.5" stroke-dasharray="4 4" />
+          <circle cx={X.c2} cy={GHOST_Y} r="8" fill="#fff" stroke={C.ghost} stroke-width="2" stroke-dasharray="3 3" />
+        </g>
+        <g opacity="0">
+          <animate {...on(ev.conflict, land.c2)} />
+          <circle cx={X.c2} cy={GHOST_Y} r="11" fill={RED.pale} stroke={RED.line} stroke-width="2.5" />
+          <path d={`M${X.c2 - 5} ${GHOST_Y - 5} l10 10 m0 -10 l-10 10`} stroke={RED.dark} stroke-width="2.5" />
+          <text x={X.c2 + 18} y={GHOST_Y + 4} font-size="12.5" font-weight="600" fill={RED.dark}>Conflict · /src/cart.js</text>
+        </g>
+        <g opacity="0">
+          <animate {...on(land.c2)} />
+          <path d={`M${X.c2} ${GHOST_Y + 9} V${CART - 9}`} stroke={C.ghost} stroke-width="1.5" stroke-dasharray="4 4" />
+        </g>
+
+        {/* Commit nodes with ids and messages */}
+        {[
+          { x: X.c1, b: 'cart' as Br, at: land.c1, id: 'c1', msg: 'Cart UI' },
+          { x: X.c2, b: 'cart' as Br, at: land.c2, id: 'c2', msg: 'Cart totals · merged' },
+          { x: X.s1, b: 'search' as Br, at: land.s1, id: 's1', msg: 'Search API' },
+          { x: X.s2, b: 'search' as Br, at: land.s2, id: 's2', msg: 'Search box' },
+        ].map((n) => (
+          <g opacity="0">
+            <animate {...on(n.at)} />
+            <circle cx={n.x} cy={LANE[n.b]} r="8" fill="#fff" stroke={BR[n.b].dark} stroke-width="3" />
+            <text x={n.x} y={n.b === 'cart' ? CART + 27 : SEARCH - 17} text-anchor="middle" font-size="12" fill={BR[n.b].dark}><tspan font-weight="700">{n.id}</tspan> {n.msg}</text>
+          </g>
+        ))}
+
+        {/* merge into release */}
+        <g opacity="0">
+          <animate {...on(ev.r1 - 0.2)} />
+          {(['cart', 'search'] as Br[]).map((b) => (
+            <path d={`M${X.c2 + 8} ${LANE[b]} C${R1 - 90} ${LANE[b]}, ${R1 - 90} ${REL}, ${R1 - 9} ${REL}`} fill="none" stroke={BR[b].line} stroke-width="3" />
+          ))}
+        </g>
+        <g opacity="0">
+          <animate {...on(ev.r1)} />
+          <circle cx={R1} cy={REL} r="8.5" fill="#fff" stroke={BR.release.dark} stroke-width="3" />
+          <text x={R1 + 10} y={REL + 24} font-size="12" fill={BR.release.dark}><tspan font-weight="700">r1</tspan> merge</text>
+        </g>
+      </g>
+      {/* publish onto main */}
+      <g opacity="0">
+        <animate {...on(ev.l4 - 0.15)} />
+        <path d={`M${R1 + 9} ${REL} C${L4} ${REL}, ${L4} ${REL}, ${L4} ${MAIN - 11}`} fill="none" stroke={BR.release.line} stroke-width="3" />
+      </g>
+
+      {/* Branch tags at each tip, moving as Commits land */}
+      {(() => {
+        const tag = (name: string, color: string, x: number, y: number, moves: [number, number][], at: number, dim = true) => {
+          const w = name.length * 7.2 + 14;
+          const pts: [number, string][] = [[at, '0 0']];
+          moves.forEach(([s, dx]) => pts.push([s - 0.25, pts[pts.length - 1][1]], [s, `${dx} 0`]));
+          return (
+            <g opacity="0">
+              <animate {...on(at)} />
+              <animateTransform {...tl(pts, 'transform')} type="translate" />
+              <g>
+                {dim && <animate {...tl([[ev.l4 + 0.4, 1], [ev.l4 + 0.9, 0.5], [END_S, 0.5], [END_S + 0.1, 1]])} />}
+                <rect x={x} y={y - 10} width={w} height="20" rx="10" fill={color} />
+                <text x={x + w / 2} y={y + 4} text-anchor="middle" font-size="12" font-weight="600" fill="#fff">{name}</text>
+              </g>
+            </g>
+          );
+        };
+        return (
+          <>
+            {tag('cart', BR.cart.line, LANE_X + 6, CART, [[land.c1, X.c1 + 14 - (LANE_X + 6)], [land.c2, X.c2 + 14 - (LANE_X + 6)]], ev.cart)}
+            {tag('search', BR.search.line, LANE_X + 6, SEARCH, [[land.s1, X.s1 + 14 - (LANE_X + 6)], [land.s2, X.s2 + 14 - (LANE_X + 6)]], ev.search)}
+            {tag('release', BR.release.line, R1 - 32, REL - 30, [], ev.r1)}
+            {tag('main', BR.main.line, FORK + 14, MAIN, [[ev.l4 + 0.3, L4 + 14 - (FORK + 14)]], 0.01, false)}
+          </>
+        );
+      })()}
+
+      {/* Mount links: each Workspace to its Branch */}
+      {agents.flatMap(chipsOf).map((c) => (
+        <path d={link(c.name, c.name === 'work:cart' ? GHOST_Y + 10 : undefined)} stroke={BR[c.br].line} stroke-width="1.25" stroke-dasharray="3 5" opacity="0">
+          <animate {...on(ev[`ws:${c.name}`], END_S, 0, 0.45)} />
+        </path>
+      ))}
+
+      {/* ---- The four computers ---- */}
+      {agents.map((a, i) => {
+        const g = geo(a);
+        const tx = a.x + 14, ty = g.termY, line = ty + 70;
+        return (
+          <>
+            <rect x={a.x} y={a.y} width={CW} height={CH} rx="10" fill="#fff" stroke="#CFC8BC" stroke-width="1.25" />
+            <circle cx={a.x + 30} cy={a.y + 21} r="17" fill={a.disc} />
+            <g>
+              <animateTransform {...bob(i)} />
+              <image href={`/agents/${a.img}.png`} x={a.x + 15} y={a.y + 5} width="30" height="30" style="image-rendering: pixelated" />
+            </g>
+            <text x={a.x + 56} y={a.y + 26} font-size="15" font-weight="600" fill={C.ink}>Agent {a.id}<tspan font-weight="400" fill={C.muted}> · Computer {a.id}, {a.comp}</tspan></text>
+
+            {/* terminal: light window, three lines of scrollback */}
+            <rect x={tx} y={ty} width={CW - 28} height="80" rx="6" fill={C.term} stroke={C.line} />
+            <path d={`M${tx + 0.5} ${ty + 20} V${ty + 6} a5.5 5.5 0 0 1 5.5 -5.5 H${tx + CW - 34} a5.5 5.5 0 0 1 5.5 5.5 V${ty + 20} Z`} fill={C.termHead} />
+            <path d={`M${tx} ${ty + 20} H${tx + CW - 28}`} stroke={C.line} />
+            {[0, 1, 2].map((k) => <circle cx={tx + 11 + k * 10} cy={ty + 10} r="3" fill="#D9D4CA" />)}
+            <text x={tx + (CW - 28) / 2} y={ty + 14} text-anchor="middle" font-size="10.5" fill={C.ghost}>agent-{a.id.toLowerCase()}@{a.comp.replace(' ', '-').toLowerCase()}: ~/shop</text>
+            {a.id === 'B' && (
+              <g opacity="0">
+                <animate {...on(ev.conflict, stepAt[4])} />
+                <rect x={tx + CW - 28 - 68} y={ty + 3} width="62" height="14" rx="3" fill={RED.pale} />
+                <text x={tx + CW - 28 - 37} y={ty + 13.5} text-anchor="middle" font-size="10" font-weight="600" fill={RED.dark}>exit 125</text>
+              </g>
+            )}
+            {rows[a.id].map((row, r) => {
+              const { move, op } = rowAnim(rows[a.id], r);
+              return (
+                <g opacity="0">
+                  <animate {...tl(op)} />
+                  <animateTransform {...tl(move, 'transform')} type="translate" />
+                  {row.kind === 'cmd' ? (
+                    <>
+                      <text x={tx + 10} y={line} font-size="12" clip-path={`url(#arch-${a.id}${r})`}>
+                        <tspan fill={C.ghost}>$ </tspan>
+                        {tokens(row.text).map((k) => <tspan fill={k.fill} font-weight={k.w}>{k.p}</tspan>)}
+                      </text>
+                      <rect y={line - 11} width="7" height="14" fill={C.ink} opacity="0">
+                        <animate {...on(row.at, row.t1! + 0.2, 0, 0.75)} />
+                        <animate {...tl([[row.at + LEAD, tx + 10 + 2 * CH_W], [row.t1!, tx + 10 + (row.text.length + 2) * CH_W]], 'x')} />
+                      </rect>
+                    </>
+                  ) : row.kind === 'err' ? (
+                    <text x={tx + 10} y={line} font-size="11" font-weight="600" fill={RED.dark}>{row.text}</text>
+                  ) : row.kind === 'note' ? (
+                    <text x={tx + 10} y={line} font-size="11" fill={C.muted}>{row.text}</text>
+                  ) : (
+                    <text x={tx + 10} y={line} font-size="11">
+                      {json(row.text).map((k) => <tspan fill={k.key ? C.ghost : BR.cart.dark}>{k.p}</tspan>)}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Sandboxes and Workspaces */}
+            {a.sbs.map((sb, j) => (
+              <g opacity="0">
+                <animate {...on(ev[`sb:${sb.name}`])} />
+                <rect x={sbX(a, j)} y={g.sbY} width={sb.w} height="60" rx="6" fill="#F6ECD9" stroke="#E0CDA8" />
+                <text x={sbX(a, j) + 10} y={g.sbY + 17} font-size="12" fill="#8A6A3A">Sandbox <tspan font-weight="600">{sb.name}</tspan></text>
+              </g>
+            ))}
+            {chipsOf(a).map((c) => (
+              <g opacity="0">
+                <animate {...on(ev[`ws:${c.name}`])} />
+                <rect x={c.x} y={c.y} width="128" height="24" rx="4" fill="#fff" stroke={BR[c.br].line} stroke-width="1.5" />
+                <path d={`M${c.x + 8} ${c.y + 8} h5 l2 2 h6 v8 h-13 z`} fill={BR[c.br].line} />
+                <text x={c.x + 26} y={c.y + 17} font-size="12.5" font-weight="600" fill={BR[c.br].dark}>{c.name}</text>
+              </g>
+            ))}
+          </>
+        );
+      })}
+
+      {/* Uncommitted edits: a dot on the Workspace until its Commit lands */}
+      {([
+        ['dev:cart', ev.edit, land.c1], ['api:search', ev.edit, land.s1], ['ui:search', ev.edit, land.s2],
+        ['work:cart', ev.edit, ev.conflict], ['work:cart', ev.fixing, land.c2],
+      ] as [string, number, number][]).map(([name, a, b]) => {
+        const c = chip(name);
+        return (
+          <circle cx={c.x + 118} cy={c.y + 12} r="4" fill={BR.release.line} opacity="0">
+            <animate {...on(a, b)} />
+          </circle>
+        );
+      })}
+
+      {/* B's Workspace during the conflict and the fix */}
+      {(() => {
+        const c = chip('work:cart');
+        return (
+          <>
+            <g opacity="0">
+              <animate {...on(ev.conflict, ev.fixing)} />
+              <rect x={c.x} y={c.y} width="128" height="24" rx="4" fill={RED.pale} stroke={RED.line} stroke-width="2" />
+              <path d={`M${c.x + 8} ${c.y + 8} h5 l2 2 h6 v8 h-13 z`} fill={RED.line} />
+              <text x={c.x + 26} y={c.y + 17} font-size="12.5" font-weight="600" fill={RED.dark}>work:cart</text>
+              <text x={c.x + 142} y={c.y + 17} font-size="12.5" font-weight="600" fill={RED.dark}>⚠ markers in src/cart.js</text>
+            </g>
+            <g opacity="0">
+              <animate {...on(ev.fixing, land.c2)} />
+              <text x={c.x + 142} y={c.y + 17} font-size="12.5" fill={BR.release.dark}>✎ fixing src/cart.js</text>
+            </g>
+          </>
+        );
+      })()}
+
+      {/* Commits in flight, with their link lit */}
+      {[
+        { ws: 'dev:cart', a: ev.c1 },
+        { ws: 'api:search', a: ev.s1 },
+        { ws: 'ui:search', a: ev.s2 },
+        { ws: 'work:cart', a: ev.c2 },
+      ].map((p) => {
+        const c = chip(p.ws);
+        return (
+          <>
+            <path d={link(p.ws)} stroke={BR[c.br].line} stroke-width="2.5" opacity="0">
+              <animate {...on(p.a, p.a + FLY)} />
+            </path>
+            <circle r="6.5" fill={BR[c.br].line} stroke="#fff" stroke-width="2" opacity="0">
+              <animate {...on(p.a, p.a + FLY)} />
+              <animateMotion {...fly(link(p.ws), p.a, p.a + FLY)} />
+            </circle>
+          </>
+        );
+      })}
+      <path d={link('work:cart', GHOST_Y - 9)} stroke={RED.line} stroke-width="2.5" opacity="0">
+        <animate {...on(ev.ghost, ev.conflict + 0.5)} />
+      </path>
+      <circle r="6.5" fill={RED.line} stroke="#fff" stroke-width="2" opacity="0">
+        <animate {...on(ev.ghost, ev.conflict)} />
+        <animateMotion {...fly(link('work:cart', GHOST_Y - 9), ev.ghost, ev.conflict)} />
+      </circle>
+      <circle r="6.5" fill={RED.line} stroke="#fff" stroke-width="2" opacity="0">
+        <animate {...on(ev.conflict, ev.conflict + 0.5)} />
+        <animateMotion {...fly(link('work:cart', GHOST_Y - 9), ev.conflict, ev.conflict + 0.5, true)} />
+      </circle>
+    </svg>
+  </div>
+  <p class="arch-caption"><b>1/{STEPS.length}</b> <span>{STEPS[0].caption}</span></p>
+  <div class="arch-controls" role="group" aria-label="Animation steps">
+    {STEPS.map((s, i) => (
+      <button type="button" data-step={i}><span>{i + 1}</span> {s.label}</button>
+    ))}
+    <span class="arch-gap"></span>
+    <button type="button" data-play aria-label="Pause animation">❚❚ Pause</button>
+    <button type="button" data-speed aria-label="Play at double speed">1×</button>
+    <button type="button" data-full>⤢ Full screen</button>
+  </div>
+</figure>
+
+<style>
+  .arch-caption {
+    margin: 0;
+    padding: 10px 14px 0;
+    border-top: 1px solid var(--color-line-2);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-ink);
+    min-height: 3em;
+  }
+  .arch-caption b {
+    color: var(--color-blue);
+    margin-right: 6px;
+  }
+  .arch-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 12px 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+  }
+  .arch-gap {
+    flex: 1;
+  }
+  .arch-controls button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+  .arch-controls button span {
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--color-line-2);
+    font-size: 10.5px;
+    color: var(--color-ink-2);
+  }
+  .arch-controls button[aria-current='step'] {
+    border-color: var(--color-blue);
+    color: var(--color-ink);
+  }
+  .arch-controls button[aria-current='step'] span {
+    background: var(--color-blue);
+    color: #fff;
+  }
+  .arch-controls button[aria-pressed='true'] {
+    border-color: var(--color-blue);
+    color: var(--color-blue);
+  }
+  .arch-controls button:focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 1px;
+  }
+  .arch-loop.is-expanded {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+  }
+  .arch-loop.is-expanded .diagram-scroll {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .arch-loop.is-expanded svg {
+    width: auto !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    max-width: 100%;
+  }
+  .arch-loop.is-expanded .arch-caption {
+    font-size: 16px;
+    text-align: center;
+  }
+  .arch-loop.is-expanded .arch-controls {
+    justify-content: center;
+  }
+</style>
+
+<script>
+  // The figure runs on its own clock (so it can play at 1× or 2×): the SVG's animations stay
+  // paused and each frame sets their time. Step buttons jump to a step's last moment and pause;
+  // the current step and its caption follow the clock. Off screen, the clock stops. Full screen
+  // is an overlay (embedded browsers often refuse the Fullscreen API); Esc closes it. Reduced
+  // motion shows the last step, paused.
+  document.querySelectorAll<HTMLElement>('[data-arch]').forEach((fig) => {
+    const svg = fig.querySelector('svg')!;
+    const dur = Number(fig.dataset.dur);
+    const endF = Number(fig.dataset.end);
+    const starts: number[] = JSON.parse(fig.dataset.steps!);
+    const captions: string[] = JSON.parse(fig.dataset.captions!);
+    const ends = starts.map((s, i) => (i + 1 < starts.length ? starts[i + 1] : endF));
+    const steps = [...fig.querySelectorAll<HTMLButtonElement>('[data-step]')];
+    const play = fig.querySelector<HTMLButtonElement>('[data-play]')!;
+    const speedBtn = fig.querySelector<HTMLButtonElement>('[data-speed]')!;
+    const full = fig.querySelector<HTMLButtonElement>('[data-full]')!;
+    const capNum = fig.querySelector('.arch-caption b')!;
+    const capText = fig.querySelector('.arch-caption span')!;
+    let time = 0, playing = true, speed = 1, visible = true, last = performance.now(), shownStep = -1;
+
+    svg.pauseAnimations();
+    const setPlaying = (p: boolean) => {
+      playing = p;
+      play.textContent = p ? '❚❚ Pause' : '▶ Play';
+      play.setAttribute('aria-label', p ? 'Pause animation' : 'Play animation');
+    };
+    const light = () => {
+      const f = time / dur;
+      let cur = 0;
+      starts.forEach((s, i) => { if (f >= s) cur = i; });
+      if (cur === shownStep) return;
+      shownStep = cur;
+      steps.forEach((b, i) => (i === cur ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+      capNum.textContent = `${cur + 1}/${starts.length}`;
+      capText.textContent = captions[cur];
+    };
+    const show = (i: number) => {
+      time = ends[i] * dur - 0.5;
+      setPlaying(false);
+      svg.setCurrentTime(time);
+      light();
+    };
+    const frame = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (playing && visible) {
+        time = (time + dt * speed) % dur;
+        svg.setCurrentTime(time);
+        light();
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting || fig.classList.contains('is-expanded'); }).observe(fig);
+
+    steps.forEach((b, i) => b.addEventListener('click', () => show(i)));
+    play.addEventListener('click', () => setPlaying(!playing));
+    speedBtn.addEventListener('click', () => {
+      speed = speed === 1 ? 2 : 1;
+      speedBtn.textContent = `${speed}×`;
+      speedBtn.setAttribute('aria-pressed', String(speed === 2));
+      speedBtn.setAttribute('aria-label', speed === 2 ? 'Play at normal speed' : 'Play at double speed');
+    });
+    const expand = (open: boolean) => {
+      fig.classList.toggle('is-expanded', open);
+      document.documentElement.style.overflow = open ? 'hidden' : '';
+      full.textContent = open ? '✕ Close' : '⤢ Full screen';
+      full.setAttribute('aria-pressed', String(open));
+      if (open) visible = true;
+    };
+    full.addEventListener('click', () => expand(!fig.classList.contains('is-expanded')));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fig.classList.contains('is-expanded')) expand(false); });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) show(starts.length - 1);
+  });
+</script>

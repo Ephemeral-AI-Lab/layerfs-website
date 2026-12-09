@@ -13,12 +13,6 @@
       "dateDir": "2026-12-03",
       "layerfsCommit": "c85cef5569001736d6292411f3ecbcb5658c1e12",
       "upstreamTemplate": "result/2026-12-03/<suite>/c85cef5569001736d6292411f3ecbcb5658c1e12/postgresql/report.md"
-    },
-    "deltabox": {
-      "dateDir": "2026-12-07",
-      "layerfsCommit": "27dcb85dc6fa45cb3c65396d2e6957bfa6ed4109",
-      "deltaboxLiteCommit": "2c8765964782b26385f8b19140e63240090fbad7",
-      "upstreamTemplate": "result/2026-12-07/deltabox/27dcb85dc6fa45cb3c65396d2e6957bfa6ed4109/<kind>/report.md"
     }
   },
   "suites": [
@@ -296,18 +290,6 @@
       "upstream": "result/2026-12-03/tiny-files-write/c85cef5569001736d6292411f3ecbcb5658c1e12/postgresql/report.md",
       "backend": "postgresql",
       "suite": "tiny-files-write"
-    },
-    {
-      "local": "deltabox/speed/report.md",
-      "upstream": "result/2026-12-07/deltabox/27dcb85dc6fa45cb3c65396d2e6957bfa6ed4109/speed/report.md",
-      "backend": "deltabox",
-      "suite": "speed"
-    },
-    {
-      "local": "deltabox/storage/report.md",
-      "upstream": "result/2026-12-07/deltabox/27dcb85dc6fa45cb3c65396d2e6957bfa6ed4109/storage/report.md",
-      "backend": "deltabox",
-      "suite": "storage"
     }
   ]
 }

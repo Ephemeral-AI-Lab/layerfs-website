@@ -1,0 +1,28 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { CONCEPTS } from '../../../components/docs/concepts/concepts';
+import Home from '../../../components/docs/concepts/Home.astro';
+import Machine from '../../../components/docs/concepts/Machine.astro';
+import Store from '../../../components/docs/concepts/Store.astro';
+import Project from '../../../components/docs/concepts/Project.astro';
+import Branch from '../../../components/docs/concepts/Branch.astro';
+import Commit from '../../../components/docs/concepts/Commit.astro';
+import File from '../../../components/docs/concepts/File.astro';
+import Sandbox from '../../../components/docs/concepts/Sandbox.astro';
+import Workspace from '../../../components/docs/concepts/Workspace.astro';
+import Backup from '../../../components/docs/concepts/Backup.astro';
+import Merging from '../../../components/docs/concepts/Merging.astro';
+
+const pages = { home: Home, machine: Machine, store: Store, project: Project, branch: Branch, commit: Commit, file: File, sandbox: Sandbox, workspace: Workspace, backup: Backup, merging: Merging };
+
+export function getStaticPaths() {
+  return CONCEPTS.map((c) => ({ params: { concept: c.id } }));
+}
+
+const { concept } = Astro.params as { concept: keyof typeof pages };
+const c = CONCEPTS.find((x) => x.id === concept)!;
+const Page = pages[concept];
+---
+<Base title={`${c.title} · LayerFS docs`} description={c.short}>
+  <Page />
+</Base>

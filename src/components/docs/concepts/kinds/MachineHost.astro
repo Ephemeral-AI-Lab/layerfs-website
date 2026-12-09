@@ -1,0 +1,61 @@
+---
+// Machine platform: host. Facts from data/support/2.0.0/SUPPORT.json and the machine and
+// workspace families (2.0).
+import { Code } from 'astro:components';
+import KindLayout from '../KindLayout.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'by-os', text: 'On each OS' },
+  { id: 'host-mode', text: 'Host mode' },
+  { id: 'settings', text: 'Settings' },
+];
+const code = `layerfs machine get macos-host --with live
+layerfs workspace mount shop/site agent --host        # a Workspace named host:agent
+layerfs sandbox create tests --machine macos-host     # or a Sandbox on the host`;
+const settings = `layerfs machine update macos-host --daemon /opt/layerfs/layerfs-daemon`;
+---
+<KindLayout concept="machine" id="host" toc={toc}>
+  <p slot="lede" class="lede">
+    This computer's own OS, with no VM in between: <code>macos-host</code> on macOS, <code>linux-host</code> on Linux.
+    It is built in; there is nothing to create.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      The host machine is where your <code>layerfs</code> command runs. SQLite Stores on it are opened in your own
+      process, and its Sandboxes run beside your other programs.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="by-os">On each OS</h2>
+    <div class="table"><table>
+      <thead><tr><th>OS</th><th>Machine</th><th>Sandboxes</th><th>Workspaces</th></tr></thead>
+      <tbody>
+        <tr><td>macOS</td><td><code>macos-host</code></td><td>your user's processes</td><td>loopback NFS</td></tr>
+        <tr><td>Linux</td><td><code>linux-host</code></td><td>namespaces and a cgroup</td><td>FUSE, through setuid <code>fusermount3</code></td></tr>
+        <tr><td>Windows</td><td>—</td><td>none</td><td>SQLite Store commands go through WSL2</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2 id="host-mode">Host mode</h2>
+    <p>
+      <code>workspace mount … --host</code> mounts a Branch on this computer with no Sandbox at all, as your user and
+      never as root. It needs no Docker and no VM, which makes it the quickest way to start.
+    </p>
+    <Code code={code} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="settings">Settings</h2>
+    <p>
+      A built-in machine takes no CPU or memory limits. <code>machine update --daemon</code> sets the daemon its Sandboxes
+      run; on Windows, <code>--wsl</code> picks the WSL distribution.
+    </p>
+    <Code code={settings} lang="bash" theme="github-light" />
+  </section>
+</KindLayout>

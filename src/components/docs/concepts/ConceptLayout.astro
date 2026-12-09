@@ -1,0 +1,69 @@
+---
+// The frame of one concept page: header, the page's own sections, then a card that links to
+// the same noun's commands in the CLI Reference (none for Merging and conflicts). DocsLayout adds the previous / next links.
+import DocsLayout from '../DocsLayout.astro';
+import DocHero from '../DocHero.astro';
+import { getFamily } from '../sdk-data';
+import { conceptHref, getConcept, kindHref, kindsOf, sectionOf } from './concepts';
+import { FAMILY_GUIDE } from '../family-guide';
+
+const { id, toc = [] } = Astro.props as { id: string; toc?: { id: string; text: string }[] };
+const concept = getConcept(id)!;
+const family = getFamily(id);
+const guide = FAMILY_GUIDE[id];
+// Sections that moved to pages of their own: old #anchors forward there.
+const moved: Record<string, string> = {
+  ...Object.fromEntries(kindsOf(id).map((k) => [k.id, kindHref(k)])),
+  ...({
+    commit: { 'meet-files': '/docs/concepts/merging/#commit-files', 'meet-lww': '/docs/concepts/merging/#commit-lww' },
+    branch: { 'merge-files': '/docs/concepts/merging/#branch-files', 'merge-lww': '/docs/concepts/merging/#branch-lww' },
+  } as Record<string, Record<string, string>>)[id],
+};
+---
+<DocsLayout current={conceptHref(id)} toc={family ? [...toc, { id: 'commands', text: 'Commands' }] : toc}>
+  <DocHero eyebrow={sectionOf(id)} title={concept.title} agents={concept.agents}>
+    <slot name="lede" />
+  </DocHero>
+
+  <slot />
+
+  {family && (
+  <section>
+    <h2 id="commands">Commands</h2>
+    {guide && <p>Reach for <code>layerfs {id}</code> when {guide.useWhen}</p>}
+    {(
+      <a class="cmd-card" href={`/docs/sdk/${id}/`}>
+        <span class="cc-head"><code>layerfs {id}</code> <span class="cc-count">{family.callCount} commands</span></span>
+        <span class="cc-list">{family.calls.map((c) => c.method.replace(/_/g, '-')).join(' · ')}</span>
+        <span class="cc-go">Every option, answer and error →</span>
+      </a>
+    )}
+    {guide?.instead && (
+      <p class="instead">{guide.instead.text} <a href={conceptHref(guide.instead.label)}>{getConcept(guide.instead.label)?.title} →</a></p>
+    )}
+  </section>
+  )}
+</DocsLayout>
+
+<script is:inline define:vars={{ moved }}>
+  const forward = () => {
+    const to = moved[location.hash.slice(1)];
+    if (to) location.replace(to);
+  };
+  forward();
+  addEventListener('hashchange', forward);
+</script>
+
+<style>
+  .cmd-card {
+    display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; margin-top: 10px;
+    border: 1px solid var(--color-line); border-radius: var(--radius-card); background: #fff; text-decoration: none;
+    color: var(--color-ink-2); transition: border-color 0.15s;
+  }
+  .cmd-card:hover { border-color: var(--color-blue); }
+  .cc-head { display: flex; align-items: baseline; gap: 10px; }
+  .cc-count { font-family: var(--font-mono); font-size: 12px; color: var(--color-ghost); }
+  .cc-list { font-family: var(--font-mono); font-size: 12.5px; color: var(--color-muted); }
+  .cc-go { font-size: 14px; color: var(--color-blue); }
+  .instead { font-size: 14.5px; color: var(--color-muted); }
+</style>
