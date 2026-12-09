@@ -22,16 +22,19 @@ export const integrations: Integration[] = [
     partner: { name: 'DeepSeek Harness', url: 'https://github.com/deepseek-ai/deepseek-harness' },
     status: 'preview',
     blurb: 'Agents in a DeepSeek Harness session fork, test, merge and publish from bash, and Work and History tabs draw what each did.',
-    works: 'LayerFS JS SDK 1.0.0 · dsh web',
+    works: 'LayerFS JS SDK 1.1.0 · dsh web',
     href: '/docs/integrations/dsh/',
     logo: { src: '/integrations/dsh.svg', scale: 0.92 },
   },
   {
     id: 'pi',
     name: 'Pi',
-    status: 'planned',
+    partner: { name: 'Pi', url: 'https://github.com/earendil-works/pi' },
+    status: 'preview',
     logo: { src: '/integrations/pi.svg', scale: 1.3 },
-    blurb: 'Planned. Its page arrives with the integration.',
+    blurb: 'Pi on persistent LayerFS projects: worker agents on their own Branches, plus a dashboard.',
+    works: 'LayerFS JS SDK 1.1.0 · Linux',
+    href: '/plugins/pi-layerfs/',
   },
 ];
 
