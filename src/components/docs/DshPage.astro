@@ -55,11 +55,11 @@ dsh plugin --profile web add link:$PWD`;
 const layerfsBuild = `git -C /path/to/layerfs fetch origin main
 git -C /path/to/layerfs worktree add --detach /path/to/layerfs-v2-tip origin/main
 cd /path/to/layerfs-v2-tip
-python3 tools/worktree.py register --worktree "$PWD" --owner dsh-layerfs-runtime \\
-  --build-image <build-image> --runtime-image <runtime-image> --sandbox-image <sandbox-image>
-# build host CLI, daemon and Node addon in release mode (prints sealed folder $B)
-python3 tools/worktree.py build --resources "$R" --platform macos --profile release \\
-  --features layerfs-cli/tls,layerfs-node/tls
+R=$(python3 tools/worktree.py register --worktree "$PWD" --owner dsh-layerfs-runtime \\
+  --build-image "<build-image>" --runtime-image "<runtime-image>" --sandbox-image "<sandbox-image>")
+# build host CLI, daemon and Node addon in release mode (capture sealed folder $B)
+B=$(python3 tools/worktree.py build --resources "$R" --platform macos --profile release \\
+  --features layerfs-cli/tls,layerfs-node/tls)
 # build Linux bundle for Docker and Lima machines into its own folder
 for s in daemon worker helper seal; do
   python3 tools/linux_bundle.py $s --resources "$R" --profile release --dest "$HOME/layerfs-bundles/tip" || break
@@ -284,3 +284,11 @@ const envRows = [
     </ul>
   </section>
 </DocsLayout>
+
+<script>
+  const manual = document.getElementById('manual') as HTMLDetailsElement | null;
+  if (manual) {
+    if (location.hash === '#manual') manual.open = true;
+    addEventListener('hashchange', () => { if (location.hash === '#manual') manual.open = true; });
+  }
+</script>

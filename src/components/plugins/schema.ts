@@ -134,7 +134,7 @@ export function rules(l: Partial<Listing>, f: Files): Rule[] {
   add('Display page', 'Starts at ## headings (the page shows the name)', !/^#\s/m.test(f.readme ?? ''));
 
   add('Install prompt', 'install.md is written', (f.install ?? '').trim().length >= 80);
-  add('Install prompt', 'Names {{layerfs.commit}}, so it installs the pinned LayerFS', (f.install ?? '').includes('{{layerfs.commit}}') || (vs.some((v) => !v.layerfs?.commit && v.layerfs?.version?.startsWith('v2')) && (f.install ?? '').includes('{{layerfs.version}}')));
+  add('Install prompt', 'Names {{layerfs.commit}}, so it installs the pinned LayerFS', (f.install ?? '').includes('{{layerfs.commit}}') || (vs.length > 0 && vs.every((v) => !v.layerfs?.commit && v.layerfs?.version?.startsWith('v2')) && (f.install ?? '').includes('{{layerfs.version}}')));
   return r;
 }
 

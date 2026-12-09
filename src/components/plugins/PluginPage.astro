@@ -13,6 +13,7 @@ const { plugin: p } = Astro.props as { plugin: Plugin };
 const { Readme } = p;
 const latest = p.versions[0];
 const isV2 = latest.layerfs.version.startsWith('v2');
+const hasUnpinnedLayerfs = p.versions.some((v) => !v.layerfs.commit);
 const link = 'text-blue underline decoration-[#2F5BB555] underline-offset-3 hover:decoration-current';
 const label = 'font-mono text-[11.5px] tracking-[0.04em] text-ghost uppercase';
 const listingPath = `plugins/${p.id}/`;
@@ -85,7 +86,11 @@ const listingPath = `plugins/${p.id}/`;
 
       <section id="versions" class="mt-12 max-w-[80ch]">
         <h2 class="m-0 text-[20px] font-semibold tracking-tight">Versions</h2>
-        <p class="mt-2 mb-0 text-[15px] leading-relaxed text-muted">Each version pins the plugin’s commit and the LayerFS release and commit it was tested with.</p>
+        <p class="mt-2 mb-0 text-[15px] leading-relaxed text-muted">
+          {hasUnpinnedLayerfs
+            ? 'Each version pins the plugin’s commit and names its LayerFS target (with the tested LayerFS commit when pinned, or tracking main otherwise).'
+            : 'Each version pins the plugin’s commit and the LayerFS release and commit it was tested with.'}
+        </p>
         <div class="mt-4 overflow-x-auto rounded-card border border-line bg-white">
           <table class="w-full border-collapse text-[14px]">
             <thead>
