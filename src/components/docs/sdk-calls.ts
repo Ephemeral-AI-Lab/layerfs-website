@@ -102,13 +102,13 @@ export const backendCalls: HostCall[] = [
   ['backend.daemon.sandbox', 'get_log', 'sandbox, { lines }?', '<code>{ sandbox, container, text, bytes }</code>: the daemon\'s last lines (1 to 2000, at most 64 KiB)'],
 ];
 
-// The layerfs-js-sdk agent skill on main: the guide coding agents read to use the SDK.
+// The layerfs-js-sdk agent skill at v1.1.0: the guide coding agents read to use the SDK.
 // Each part of the Agent SDK page links the skill file that covers it: [label, url].
-const SKILL_DIR = `${GITHUB}/tree/main/.agents/skills/layerfs-js-sdk`;
-const file = (path: string, anchor = '') => `${GITHUB}/blob/main/.agents/skills/layerfs-js-sdk/${path}${anchor}`;
+const SKILL_DIR = `${GITHUB}/tree/v1.1.0/.agents/skills/layerfs-js-sdk`;
+const file = (path: string, anchor = '') => `${GITHUB}/blob/v1.1.0/.agents/skills/layerfs-js-sdk/${path}${anchor}`;
 export const skill = { dir: SKILL_DIR, main: file('SKILL.md') };
 // The layerfs-sdk-observe skill: reading traces, backend calls and daemon logs.
-export const observeSkill = `${GITHUB}/tree/main/.agents/skills/layerfs-sdk-observe`;
+export const observeSkill = `${GITHUB}/tree/v1.1.0/.agents/skills/layerfs-sdk-observe`;
 export const skillRefs: Record<'agents' | 'client' | Family | 'errors', [string, string][]> = {
   agents: [['SKILL.md · How an agent works', file('SKILL.md', '#how-an-agent-works-in-layerfs')]],
   client: [
