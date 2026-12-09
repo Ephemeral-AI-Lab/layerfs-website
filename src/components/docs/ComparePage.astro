@@ -23,8 +23,8 @@ const qa: [string, string][] = [
   ['How is LayerFS different from git worktrees?', 'A git worktree checks out tracked files only, so every worktree installs and builds again, and it records history only when you commit. A LayerFS Workspace holds the whole tree, including .git, node_modules, build output and ignored files, mounts without copying, and every step that changes files becomes a Commit. Git keeps working inside a Workspace.'],
   ['How is LayerFS different from copying the project for each agent?', 'A copy costs a full read and write of every file and its space grows with every agent. A LayerFS mount copies nothing: it binds the committed tree and creates only a small overlay database, content loads as it is read, and repeated content is stored once.'],
   ['How is LayerFS different from overlayfs?', 'overlayfs gives a writable layer over a read-only one but keeps no history, has no branches and cannot merge two agents’ work. LayerFS records each step as a Commit on a Branch, merges Branches three ways, and refuses a change to a file both sides changed as a Conflict.'],
-  ['How is LayerFS different from Btrfs or ZFS snapshots?', 'Snapshots are cheap to take but a file rewritten in full is new data each time, and they cannot merge concurrent work. On the history of a real project, 157 snapshots, LayerFS kept every one as a mountable Commit in 100.1 MB; Btrfs with zstd needed 1,994.6 MB, 19.9 times the space.'],
-  ['When is LayerFS not the right choice?', 'When the Store cannot sit on a local ext4, xfs or btrfs filesystem on Linux, when agents on different machines must share one Store, when you need a guarantee that the latest history survives a power loss, or when you only need a compact archive of a finished history, which Git packs smaller.'],
+  ['How is LayerFS different from Btrfs or ZFS snapshots?', 'Snapshots are cheap to take but a file rewritten in full is new data each time, and they cannot merge concurrent work. In LayerFS 1.0.0 benchmarks on the history of a real project (157 snapshots), LayerFS kept every one as a mountable Commit in 100.1 MB; Btrfs with zstd needed 1,994.6 MB, 19.9 times the space.'],
+  ['When is LayerFS not the right choice?', 'When you need Sandboxes on Windows (Windows has no Sandbox backend), when a SQLite Store would have to sit on a network or unsupported filesystem rather than local ext4, xfs or btrfs on Linux or apfs or hfs on macOS and you do not use PostgreSQL, when you need a guarantee that the latest history survives a power loss, or when you only need a compact archive of a finished history, which Git packs smaller (measured in 1.0.0 benchmarks).'],
 ];
 const jsonld = {
   '@context': 'https://schema.org',
@@ -66,7 +66,7 @@ const jsonld = {
     <p>
       A LayerFS <a href="/docs/concepts/#sandbox">Workspace</a> is the whole tree: tracked files, ignored files,
       dependencies and <code>.git</code> itself. Mounting one binds the committed tree without copying it, so
-      dependencies come with every mount. Every <code>fs</code> write and every <code>workspace.commit</code> becomes a
+      dependencies come with every mount. Every <code>file</code> write and every <code>workspace.commit</code> becomes a
       <a href="/docs/concepts/#commit">Commit</a> on the agent's Branch, a failing step included. Git is not replaced:
       <code>.git</code> is a folder like any other, and Git commands work inside a Workspace as usual.
     </p>
@@ -107,32 +107,39 @@ const jsonld = {
       rewritten in full is new data in every snapshot. Snapshots also cannot merge concurrent work.
     </p>
     <p>
-      On the <a href="/benchmarks/dsh-dedup/">whole history of a real project</a>, 157 snapshots of the DeepSeek harness
-      (4.94 GB of trees), LayerFS kept every one as a mountable Commit in <b>100.1 MB</b>. Btrfs with zstd needed
-      <b>1,994.6 MB</b> for the same trees, 19.9 times the space, and 2,068.9 MB after deduplicating with bees.
+      On the <a href="/benchmarks/dsh-dedup/">whole history of a real project</a> (measured on LayerFS 1.0.0), 157
+      snapshots of the DeepSeek harness (4.94 GB of trees), LayerFS kept every one as a mountable Commit in{' '}
+      <b>100.1 MB</b>. Btrfs with zstd needed <b>1,994.6 MB</b> for the same trees, 19.9 times the space, and 2,068.9 MB
+      after deduplicating with bees.
     </p>
   </section>
 
   <section>
     <h2 id="computer">How does LayerFS compare with Cloudflare Computer?</h2>
     <p>
-      On <a href="/benchmarks/fs-bench/">Cloudflare Computer's own filesystem benchmark</a>, twelve shell scenarios run
-      unchanged on the same image, LayerFS took <b>5.20 s</b> in total against 8.88 s, faster in 10 of the 12
-      scenarios. That is one sample per side; the sum is a convenience total, not an agent's turn.
+      On <a href="/benchmarks/fs-bench/">Cloudflare Computer's own filesystem benchmark</a> (measured on LayerFS 1.0.0),
+      twelve shell scenarios run unchanged on the same image, LayerFS took <b>5.20 s</b> in total against 8.88 s,
+      faster in 10 of the 12 scenarios. That is one sample per side; the sum is a convenience total, not an agent's
+      turn.
     </p>
   </section>
 
   <section>
     <h2 id="not-for">When is LayerFS not the right choice?</h2>
     <ul>
-      <li><b>Not Linux, or no local disk.</b> Everything that opens a Store must share one Linux kernel, with the Store on
-        a local ext4, xfs or btrfs filesystem. See <a href="/docs/platform/#platforms">Supported platforms</a>.</li>
-      <li><b>Agents on different machines sharing one Store.</b> Not today: agents on one host, each in its own Sandbox,
-        share a Store.</li>
-      <li><b>Guaranteed durability.</b> The Store runs without waiting for the disk, so a power loss can lose recent
-        history. See <a href="/docs/platform/#durability">Durability</a>.</li>
-      <li><b>A compact archive of a finished history.</b> Git packs it smaller: for the same 157 snapshots, 55.1 MB
-        against LayerFS's 100.1 MB. LayerFS keeps history live, every version mountable and every step mergeable.</li>
+      <li><b>Windows Sandboxes, or a SQLite Store off local disk.</b> LayerFS runs on Linux and macOS, but Windows has no
+        Sandbox backend yet. A SQLite Store must sit on a local ext4, xfs or btrfs filesystem on Linux, or apfs or hfs on
+        macOS — network mounts are refused <code>Unsupported</code> (use PostgreSQL to share remotely). See{' '}
+        <a href="/docs/platform/#platforms">Supported platforms</a>.</li>
+      <li><b>Sharing a SQLite Store across machines without a database server.</b> Cross-machine sharing requires a
+        PostgreSQL Store (<code>store.connect</code>); a SQLite Store belongs to one machine (or moves explicitly via{' '}
+        <code>store.move</code>) and cannot be opened concurrently from different kernels.</li>
+      <li><b>Guaranteed power-loss durability.</b> SQLite Stores open with WAL and <code>synchronous=NORMAL</code> (and
+        PostgreSQL defaults <code>synchronous_commit</code> to <code>local</code>), but no power-loss guarantee is
+        claimed and non-SQLite writes are not synchronized. See <a href="/docs/platform/#durability">Durability</a>.</li>
+      <li><b>A compact archive of a finished history.</b> Git packs it smaller: in the 1.0.0 benchmark over 157
+        snapshots, 55.1 MB against LayerFS's 100.1 MB. LayerFS keeps history live, every version mountable and every
+        step mergeable.</li>
     </ul>
   </section>
 </DocsLayout>

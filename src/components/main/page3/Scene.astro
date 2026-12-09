@@ -51,9 +51,9 @@ const pop = (r: (typeof bashRuns)[number]) => ({
 });
 
 // 2. Decentralized Agents: each agent works inside its own computer; all of them read and
-//    commit straight to one serverless Store drawn as a cloud above them. Commits go up,
-//    reads come down. (Today every opener shares one Linux kernel and local filesystem;
-//    see core/docs/issues/352/DIRECT_STORE.md.)
+//    commit straight to one Store drawn as a cloud above them. Commits go up, reads come
+//    down. (Local SQLite serves one host and its VM workers; PostgreSQL shares across
+//    computers.)
 const D2 = 8;
 const CLOUD = { cx: 150, bottom: 34 };
 const boxes = ['frog', 'bot', 'penguin', 'cactus'].map((agent, i) => {
