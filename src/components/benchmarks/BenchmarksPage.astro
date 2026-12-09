@@ -1,349 +1,326 @@
 ---
-// The benchmarks index: one card per suite. fs-bench (LayerFS against Cloudflare Computer),
-// dsh-dedup (157 snapshots against Btrfs), the #365 suites (fsx, fsstress, pjdfstest,
-// smallfile, mdtest, fio) and fs-bench-pro are drawn from their release CSVs. Cards are
-// grouped by category (suites.ts CATEGORIES) and carry the suite's tags in their header.
-// Each card opens the suite's own page, shaped for what that suite measures.
+// The 2.0 benchmarks index: version/machine/profile summary, four primary 2.0 cards
+// (vs deltabox-lite, Storage, Workspace speed, Store calls), one combined secondary card
+// for fs-basic (fio / mdtest / smallfile), and the 1.0.0 archived suites at the bottom.
 import BenchShell from './BenchShell.astro';
 import Chip from './Chip.astro';
-import { RELEASES, families, latest, tally } from './fsBenchPro';
 import SuiteHeader from './SuiteHeader.astro';
-import { CATEGORIES, SUITES } from './suites';
+import { SUITES } from './suites';
+import { DELTABOX } from './deltabox';
+import { STORAGE } from './storage';
+import { WORKSPACE } from './workspace';
+import { STORE_CALLS } from './storeCalls';
+import { FIO_2_0 } from './fio';
+import { MDTEST_2_0 } from './mdtest';
+import { SMALLFILE_2_0 } from './smallfile';
+import { BENCH_PIN, benchTreeUrl } from './report';
 import { latestFsBench, summary as fsSummary } from './fsBench';
 import { latestDshDedup, mb as ddMb } from './dshDedup';
-import { latestFsx, opSupport, tallyArm, variants as fsxVariants } from './fsx';
-import { GAPS as stressGaps, latestFsstress } from './fsstress';
-import { CLASSES as pjdClasses, latestPjd } from './pjdfstest';
-import { latestSmallfile } from './smallfile';
-import { latestMdtest, matrix as mdMatrix, writeRange as mdWriteRange } from './mdtest';
-import { latestFio } from './fio';
-import { limit } from './scope';
+import { RELEASES, latest as latestPro } from './fsBenchPro';
+import { latestFsx, tallyArm } from './fsx';
+import { latestFsstress } from './fsstress';
+import { latestPjd } from './pjdfstest';
 
-const last = latest();
-// fs-bench is a head-to-head against Cloudflare Computer, so its card shows both sides.
+// deltabox headlines
+const dbT1 = DELTABOX.storage.headline.find((r) => r.case === 'T1')!;
+const dbT5 = DELTABOX.storage.headline.find((r) => r.case === 'T5')!;
+const dbP1One = DELTABOX.speed.p1.find((r) => r.arm.includes('LayerFS one-shot'))!;
+const dbP1Db = DELTABOX.speed.p1.find((r) => r.arm.includes('run --commit'))!;
+const dbP1Kept = DELTABOX.speed.p1.find((r) => r.arm.includes('kept mounted'))!;
+const dbP1Sess = DELTABOX.speed.p1.find((r) => r.arm.includes('session'))!;
+const dbP5 = DELTABOX.speed.stepCases.find((c) => c.id === 'P5')!;
+const dbP5Lf = dbP5.rows.find((r) => r.arm.includes('LayerFS'))!;
+const dbP5Sess = dbP5.rows.find((r) => r.arm.includes('session'))!;
+const dbP5Lf2 = dbP5Lf.stepsRaw.match(/git status \(2\) ([\d,.]+)/)![1];
+const dbP5Db2 = dbP5Sess.stepsRaw.match(/git status \(2\) ([\d,.]+)/)![1];
+const dbRss = [
+  ...DELTABOX.speed.p1,
+  ...DELTABOX.speed.p2,
+  ...DELTABOX.speed.stepCases.flatMap((c) => c.rows),
+].filter((r) => r.peakRssMib !== null);
+const dbLfRss = dbRss.filter((r) => r.arm.includes('LayerFS')).map((r) => r.peakRssMib!);
+const dbDbRss = dbRss.filter((r) => r.arm.includes('deltabox')).map((r) => r.peakRssMib!);
+
+// storage headlines (SQLite primary, PG directional)
+const stSq = STORAGE.sqlite;
+const stPg = STORAGE.postgresql;
+const m02 = stSq.suites.dedupe.headline.find((r) => r.case === 'M02')!;
+const m09_10 = stSq.suites.dedupe.headline.find((r) => r.case === 'M09-10p')!;
+const m03 = stSq.suites.deltas.headline.find((r) => r.case === 'M03')!;
+const m03Pg = stPg.suites.deltas.headline.find((r) => r.case === 'M03')!;
+const h01 = stSq.suites['history-growth'].headline.find((r) => r.case === 'H01')!;
+const h01Pg = stPg.suites['history-growth'].headline.find((r) => r.case === 'H01')!;
+const r2 = stSq.suites.compact.headline.find((r) => r.case === 'R2')!;
+const r2Compact = stSq.compactDetails.find((c) => c.case === 'R2')!;
+const r2BeforeMb = (r2Compact.sizeBeforeBytes / 1e6).toFixed(2);
+const r2AfterMb = (r2Compact.sizeAfterBytes / 1e6).toFixed(2);
+
+// workspace headlines
+const wsSq = WORKSPACE.sqlite;
+const wsPg = WORKSPACE.postgresql;
+const b2_1000 = wsSq.suites['branch-count'].rows.find((r) => r.case === 'B2' && r.size === 'N=1000')!;
+const h1_1000 = wsSq.suites['history-depth'].rows.find((r) => r.case === 'H1' && r.size === 'D=1000')!;
+const w3_8 = wsSq.suites['concurrent-commits'].rows.find((r) => r.size === 'K=8')!;
+const w3_8Pg = wsPg.suites['concurrent-commits'].rows.find((r) => r.size === 'K=8')!;
+const w1c20 = wsSq.suites['repeat-cycles'].cycles.find((c) => c.case === 'W1')!.rows.find((r) => r.cycle === 20)!;
+const e1_100 = wsSq.suites['large-file-edit'].rows.find((r) => r.case === 'E1' && r.size === '100 MiB')!;
+const t6_100k = wsSq.suites['tiny-files-write'].rows.find((r) => r.case === 'T6' && r.size === '100k')!;
+const t7_10k = wsSq.suites['git-status'].rows.find((r) => r.case === 'T7' && r.size === '10k')!;
+const wsFails =
+  wsSq.suites['git-status'].failedRows.length +
+  wsPg.suites['git-status'].failedRows.length +
+  wsPg.suites['tiny-files-read'].failedRows.length;
+
+// store calls headlines
+const scSq = STORE_CALLS.sqlite;
+const scPg = STORE_CALLS.postgresql;
+const b1Min = Math.min(...scSq.suites['branch-calls'].rows.filter((r) => r.case === 'B1').map((r) => r.callMs!));
+const b1Max = Math.max(...scSq.suites['branch-calls'].rows.filter((r) => r.case === 'B1').map((r) => r.callMs!));
+const fr1 = scSq.suites['file-reads'].rows.find((r) => r.case === 'FR1')!;
+const fw1 = scSq.suites['file-writes'].rows.find((r) => r.case === 'FW1')!;
+const fwPair = scSq.suites['file-writes'].pairs.find((p) => p.pair.includes('FW3'))!;
+const h8_1000 = scSq.suites['history-reads'].rows.find((r) => r.case === 'H8' && r.size === 'D=1000')!;
+const scFails = scSq.suites['file-reads'].failedRows.length + scPg.suites['file-reads'].failedRows.length;
+
+// fs-basic headlines (2.0)
+const fioF01 = FIO_2_0.sqlite.rows.find((r) => r.case === 'F01')!;
+const fioF03 = FIO_2_0.sqlite.rows.find((r) => r.case === 'F03')!;
+const fioF04 = FIO_2_0.sqlite.rows.find((r) => r.case === 'F04')!;
+const mdM01 = MDTEST_2_0.sqlite.rows.find((r) => r.case === 'M01')!;
+const sfL01 = SMALLFILE_2_0.sqlite.rows.find((r) => r.case === 'L01')!;
+
+// 1.0 archived headlines
 const fb = latestFsBench();
 const fbs = fsSummary(fb);
-// dsh-dedup: all 157 snapshots (stride 1) against Btrfs snapshots of the same trees.
 const dd = latestDshDedup();
 const dd1 = dd.strides.find((s) => s.stride === 1)!;
 const ddZstd = dd.btrfs.find((b) => b.system === 'btrfs_zstd')!;
-const ddBees = dd.btrfs.find((b) => b.system === 'btrfs_zstd_bees')!;
-const ddRows = [
-  { label: `LayerFS`, bytes: dd1.allocated, us: true },
-  { label: 'Btrfs + zstd', bytes: ddZstd.combined, us: false },
-  { label: 'Btrfs + bees', bytes: ddBees.combined, us: false },
-];
-const ddTop = Math.max(...ddRows.map((x) => x.bytes));
-// fsx: a correctness verdict per arm, and one PASS cell per variant and seed.
+const pro = latestPro();
 const fx = latestFsx();
 const fxL = tallyArm(fx, 'layerfs');
-const fxD = tallyArm(fx, 'sandbox-disk');
-const fxV = fsxVariants(fx);
-const fxGap = opSupport(fx).filter((o) => !o.layerfs && o.disk).length;
-// fsstress: the capture proof; pjdfstest: every LayerFS-only failure a deliberate format
-// limit; smallfile: completeness, the Commit and LayerFS ÷ FUSE baseline per op.
 const st = latestFsstress();
 const pj = latestPjd();
-const pjSame = pj.summary.totals['sandbox-disk'].passed - pj.summary.layerfs_only;
-const sf = latestSmallfile();
-// LayerFS ÷ FUSE baseline per op, bars on a log scale up to the largest lead.
-const sfTopVs = Math.max(2, ...sf.ops.map((o) => o.vsPt));
-// mdtest: completeness, the Commit, and LayerFS ÷ FUSE baseline on the write phases.
-const md = latestMdtest();
-const mdM = mdMatrix(md);
-const mdCases = new Set(md.rows.filter((x) => x.arm === 'layerfs' && !x.case.startsWith('commit-')).map((x) => x.case)).size;
-const mdOne = mdWriteRange(mdM, 1), mdFour = mdWriteRange(mdM, 4);
-const mdRange = (x?: [number, number]) => (x ? `${x[0].toFixed(2)}–${x[1].toFixed(2)}×` : '–');
-const mdPtFailed = new Set(mdM.filter((r) => r.ptFailed).map((r) => r.label)).size;
-// fio: completeness, the direct-read result and LayerFS ÷ FUSE baseline per job.
-const fi = latestFio();
-const fiRuns = fi.jobs.filter((j) => !j.job.endsWith('(write)'));
-const fiJob = (name: string) => fi.jobs.find((j) => j.job === name)!;
-const fiDirect = fiJob('rand-read-direct');
-const fiFair = fi.jobs.filter((j) => !Number.isNaN(j.vsPt) && !j.cacheServed && j.comparable);
-const measured = RELEASES.filter((r) => r.measured);
-// Each release as a small stacked bar of its results; unmeasured ones are outlined.
-const COLOR: Record<string, string> = { PASS: '#3E9B74', EXCEPTION: '#D9A441', WARN: '#E7B95A', MISS: '#E07A5A', FAIL: '#C2452A', REUSED: '#C9C3B8', 'N/A': '#DDD8CE' };
-const rules = [
-  ['One sample', 'Each case runs once, seed 1. No best-of, no repeats of an unchanged treatment.'],
-  ['Cold where it counts', 'Setup is cloned, never measured; a warm cache never credits a measured phase.'],
-  ['Speed beside storage', 'A smaller Store bought with a much slower run is reported, not hidden.'],
-  ['As recorded', 'FAIL stays FAIL, N/A never becomes zero, and every number links to its release record.'],
+
+const caveats = [
+  ['One sample per row', 'Each 2.0 number is a single-sample diagnostic run with uncontrolled caches (INELIGIBLE).'],
+  ['Pre-release main', 'SQLite/PG ran on c85cef5569 (rc.2 + 15) and deltabox on 27dcb85dc6 — before later FUSE, PG and cursor fixes.'],
+  ['Two separate hosts', 'SQLite/PG ran on x86_64 WSL2 (24 CPUs); deltabox ran on aarch64 Docker Desktop (12 CPUs, shared). Never plotted together.'],
+  ['No 2.0 correctness suite', 'The 2.0 campaign measures speed and storage only; 1.0 correctness results (fsx, fsstress, pjdfstest) are archived below.'],
 ];
-// The three category headings the cards are grouped under.
-const cat = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<(typeof CATEGORIES)[number]['id'], (typeof CATEGORIES)[number]>;
 ---
 <BenchShell title="Benchmarks">
   <Fragment slot="lede">
-    Each suite measures one side of LayerFS on a released build. Results are single-sample release
-    runs with the method and receipts beside them, not a guarantee for your workload.
+    LayerFS 2.0 pre-release diagnostics (<code>main @ c85cef5569</code>, <code>normal</code> profile on
+    <code>x86_64</code> WSL2 Docker, 24 CPUs / 19 GiB; <code>deltabox</code> comparison on{' '}
+    <code>27dcb85dc6</code>, <code>aarch64</code> Docker Desktop VM, 12 CPUs shared) from{' '}
+    <a href={benchTreeUrl('result')} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">layerfs-benchmark @ <code>{BENCH_PIN}</code></a>.
   </Fragment>
 
   <div class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-    <h2 class="m-0 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">{cat.agent.name}</h2>
-    <p class="m-0 text-[13.5px] text-muted">{cat.agent.question}</p>
+    <h2 class="m-0 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">LayerFS 2.0 (pre-release diagnostics)</h2>
+    <p class="m-0 text-[13.5px] text-muted">Four core suites across storage, Workspace speed, Store calls and deltabox-lite; failures shown as recorded.</p>
   </div>
 
-  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-
-    <a href="/benchmarks/fs-bench/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['fs-bench']} compact />
-      <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-3 border-y border-line-2 py-3">
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+    {/* 1. vs deltabox-lite */}
+    <a href="/benchmarks/deltabox/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <SuiteHeader suite={SUITES['deltabox']} compact />
+      <div class="grid grid-cols-3 gap-2 border-y border-line-2 py-3">
         <div>
-          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{fb.version}</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{(fbs.layerfs / 1e9).toFixed(2)} s</p>
+          <p class="m-0 font-mono text-[11px] text-blue">Storage vs +Git</p>
+          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">2.0–{dbT1.vsDeltaboxGitRatio}</p>
+          <p class="m-0 font-mono text-[11px] text-faint">smaller (T1–T5)</p>
         </div>
-        <p class="m-0 pb-1 font-mono text-[15px] font-semibold text-blue">{fbs.ratio.toFixed(2)}×</p>
+        <div>
+          <p class="m-0 font-mono text-[11px] text-blue">One-shot (P1)</p>
+          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{dbP1One.medianMs.toFixed(1)} ms</p>
+          <p class="m-0 font-mono text-[11px] text-faint">vs {dbP1Db.medianMs.toFixed(1)} ms</p>
+        </div>
         <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">Computer</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ghost tabular-nums">{(fbs.computer / 1e9).toFixed(2)} s</p>
+          <p class="m-0 font-mono text-[11px] text-ink-2">Kept-open (P1)</p>
+          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{dbP1Kept.medianMs.toFixed(1)} vs {dbP1Sess.medianMs.toFixed(1)}</p>
+          <p class="m-0 font-mono text-[11px] text-faint">ms per call</p>
         </div>
       </div>
-      <div aria-label="Each scenario, LayerFS left and Computer right" class="flex flex-col gap-[3px]">
-        {fb.scenarios.map((sc) => {
-          const max = Math.max(sc.layerfs, sc.computer);
-          return (
-            <div class="grid grid-cols-2 gap-1" title={`${sc.scenario}: LayerFS ${(sc.layerfs / 1e6).toFixed(1)} ms, Computer ${(sc.computer / 1e6).toFixed(1)} ms`}>
-              <span class="flex h-1.5 justify-end bg-[#F4F2EC]"><span class="h-full bg-blue" style={{ width: (sc.layerfs / max) * 100 + '%' }} /></span>
-              <span class="flex h-1.5 bg-[#F4F2EC]"><span class="h-full bg-[#8A8780]" style={{ width: (sc.computer / max) * 100 + '%' }} /></span>
-            </div>
-          );
-        })}
+      <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11.5px] text-ink-2">
+        <span>Losses: P5 2nd <code>git status</code> {dbP5Lf2} vs {dbP5Db2} ms (~4× slower) · peak RSS {Math.min(...dbLfRss).toFixed(1)}–{Math.max(...dbLfRss).toFixed(1)} vs {Math.min(...dbDbRss).toFixed(1)}–{Math.max(...dbDbRss).toFixed(1)} MiB</span>
+        <Chip result="FAIL" title="deltabox-lite failed T2 and P4 (symlink utimensat bug)" />
+        {dbP5.missingOneShot && <Chip result="MISSING" title="P5 has no LayerFS one-shot arm" />}
       </div>
-      <p class="m-0 font-mono text-[12.5px] text-ink-2">LayerFS faster in {fbs.wins} of {fbs.total} scenarios · one sample each</p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the comparison <span aria-hidden="true">→</span></p>
+      <p class="m-0 font-mono text-[11.5px] text-faint">aarch64 VM · LayerFS <code>--host</code> vs deltabox Landlock+seccomp · T1 {dbT1.layerfsStoreMb} vs {dbT1.deltaboxGitMb} MB, T5 {dbT5.layerfsStoreMb} vs {dbT5.deltaboxGitMb} MB</p>
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See storage, speed &amp; where LayerFS loses <span aria-hidden="true">→</span></p>
     </a>
 
-    <a href="/benchmarks/dsh-dedup/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['dsh-dedup']} compact />
-      <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-3 border-y border-line-2 py-3">
+    {/* 2. Storage */}
+    <a href="/benchmarks/storage/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <SuiteHeader suite={SUITES['storage']} compact />
+      <div class="grid grid-cols-3 gap-2 border-y border-line-2 py-3">
         <div>
-          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{dd.version}</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{ddMb(dd1.allocated)}</p>
+          <p class="m-0 font-mono text-[11px] text-blue">10× node_modules</p>
+          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{m09_10.rawOverStored}</p>
+          <p class="m-0 font-mono text-[11px] text-faint">{m09_10.rawMb} → {m09_10.storedMb} MB</p>
         </div>
-        <p class="m-0 pb-1 font-mono text-[15px] font-semibold text-blue">{(ddZstd.combined / dd1.allocated).toFixed(1)}×</p>
+        <div>
+          <p class="m-0 font-mono text-[11px] text-blue">Text deltas (M03)</p>
+          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{m03.rawOverStored}</p>
+          <p class="m-0 font-mono text-[11px] text-faint">PG {m03Pg.rawOverStored} (pages)</p>
+        </div>
         <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">Btrfs + zstd</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ghost tabular-nums">{ddMb(ddZstd.combined)}</p>
+          <p class="m-0 font-mono text-[11px] text-ink-2">101 Commits (H01)</p>
+          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{h01.rawOverStored}</p>
+          <p class="m-0 font-mono text-[11px] text-faint">PG {h01Pg.rawOverStored} (pages)</p>
         </div>
       </div>
-      <div aria-label="All 157 snapshots, retained bytes on one scale" class="flex flex-col gap-1.5">
-        {ddRows.map((x) => (
-          <div class="grid grid-cols-[112px_1fr] items-center gap-2" title={`${x.label}: ${ddMb(x.bytes)}`}>
-            <span class={`font-mono text-[11px] ${x.us ? 'text-blue' : 'text-faint'}`}>{x.label}</span>
-            <span class="flex h-1.5 bg-[#F4F2EC]"><span class={`h-full ${x.us ? 'bg-blue' : 'bg-[#8A8780]'}`} style={{ width: Math.max((x.bytes / ddTop) * 100, 1) + '%' }} /></span>
-          </div>
+      <div class="flex flex-wrap gap-1.5 font-mono text-[11px]">
+        {stSq.typeRatios.slice(0, 5).map((t) => (
+          <span class="rounded-tag border border-line-2 bg-[#FAF9F6] px-1.5 py-px text-ink-2">{t.kind} {t.ratio}</span>
         ))}
       </div>
-      <p class="m-0 font-mono text-[12.5px] text-ink-2">157 snapshots · {(dd1.logical / 1e9).toFixed(2)} GB of trees · every Commit mountable, {dd1.history} read back</p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the storage <span aria-hidden="true">→</span></p>
-    </a>
-
-    <a href="/benchmarks/fs-bench-pro/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['fs-bench-pro']} compact />
-      <div class="flex flex-wrap gap-1">
-        {families().slice(0, 7).map((f) => <span class="rounded-tag border border-line-2 px-1.5 font-mono text-[11px] text-faint">{f.replaceAll('_', ' ')}</span>)}
-        <span class="px-1 font-mono text-[11px] text-ghost">+{families().length - 7} more</span>
-      </div>
-      <div aria-label="Results per release" class="flex items-end gap-2">
-        {RELEASES.map((r) => {
-          const total = r.rows.length;
-          return (
-            <div class="flex min-w-0 flex-1 flex-col gap-1">
-              {r.measured ? (
-                <div class="flex h-3 w-full overflow-hidden" title={`v${r.version}: ${tally(r.rows).map(([k, n]) => n + ' ' + k).join(', ')}`}>
-                  {tally(r.rows).map(([k, n]) => <span style={{ width: (n / total) * 100 + '%', background: COLOR[k] }} />)}
-                </div>
-              ) : (
-                <div class="h-3 w-full rounded-tag border border-dashed border-[#C9C3B8]" title={`v${r.version}: ${r.campaign.toLowerCase()}`} />
-              )}
-              <span class="font-mono text-[10.5px] text-ghost">{r.version}</span>
-            </div>
-          );
-        })}
-      </div>
-      <p class="m-0 font-mono text-[12.5px] text-ink-2">
-        latest run v{last.version} · {last.rows.length} cases · {last.proofs.pass}/{last.proofs.total} proofs pass
+      <p class="m-0 font-mono text-[11.5px] text-faint">
+        SQLite primary + whole-file unique reference · <code>M02</code> {m02.rawOverStored} · <code>compact</code> R2 {r2BeforeMb} → {r2AfterMb} MB ({r2.storedMb} MB net) · PG directional only
       </p>
-      <div class="flex flex-wrap gap-1.5">
-        {tally(last.rows).map(([k, n]) => <Chip result={k} n={n} />)}
-        <Chip result="PENDING" title="1.0.0 benchmark preparation is issue #332" />
-      </div>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">{measured.length} releases measured <span aria-hidden="true">→</span></p>
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See all 5 storage suites <span aria-hidden="true">→</span></p>
     </a>
 
+    {/* 3. Workspace speed */}
+    <a href="/benchmarks/workspace/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <SuiteHeader suite={SUITES['workspace']} compact />
+      <div class="grid grid-cols-3 gap-2 border-y border-line-2 py-3">
+        <div>
+          <p class="m-0 font-mono text-[11px] text-blue">N=1000 / D=1000</p>
+          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{b2_1000.mountMs} / {h1_1000.mountMs} ms</p>
+          <p class="m-0 font-mono text-[11px] text-faint">Mount flat to 1,000</p>
+        </div>
+        <div>
+          <p class="m-0 font-mono text-[11px] text-blue">100 MiB edit (E1)</p>
+          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{e1_100.commitMs} ms</p>
+          <p class="m-0 font-mono text-[11px] text-faint">Commit · {e1_100.execMs} ms Exec</p>
+        </div>
+        <div class="text-right">
+          <p class="m-0 font-mono text-[11px] text-ink-2">Concurrent K=8</p>
+          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{w3_8.commitMs} ms</p>
+          <p class="m-0 font-mono text-[11px] text-faint">PG {w3_8Pg.commitMs} ms slowest</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11.5px] text-ink-2">
+        <Chip result="TIMEOUT" n={wsFails} />
+        <span><code>git status</code> 100k (both backends) &amp; PG <code>T2</code> 100k read timed out at 25 s</span>
+      </div>
+      <p class="m-0 font-mono text-[11.5px] text-faint">
+        Steady-state cycle 20 (W1): {w1c20.mountMs} / {w1c20.execMs} / {w1c20.commitMs} / {w1c20.unmountMs} ms · <code>T6</code> 100k delete Commit {t6_100k.commitMs} ms · 10k git status {t7_10k.execMs} ms
+      </p>
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See lifecycle &amp; one-shot suites <span aria-hidden="true">→</span></p>
+    </a>
+
+    {/* 4. Store calls */}
+    <a href="/benchmarks/store-calls/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
+      <SuiteHeader suite={SUITES['store-calls']} compact />
+      <div class="grid grid-cols-3 gap-2 border-y border-line-2 py-3">
+        <div>
+          <p class="m-0 font-mono text-[11px] text-blue">branch fork (B1)</p>
+          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{b1Min}–{b1Max} ms</p>
+          <p class="m-0 font-mono text-[11px] text-faint">N=1 to 1,000</p>
+        </div>
+        <div>
+          <p class="m-0 font-mono text-[11px] text-blue">read / write (10k)</p>
+          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{fr1.callMs} / {fw1.callMs} ms</p>
+          <p class="m-0 font-mono text-[11px] text-faint">FR1 · FW1 (4 KiB)</p>
+        </div>
+        <div class="text-right">
+          <p class="m-0 font-mono text-[11px] text-ink-2">file blame (D=1000)</p>
+          <p class="m-0 font-mono text-[20px] font-semibold text-ink tabular-nums">{h8_1000.callMs} ms</p>
+          <p class="m-0 font-mono text-[11px] text-faint">H8 hot file</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11.5px] text-ink-2">
+        <Chip result="TIMEOUT" n={scFails} />
+        <span><code>FR5</code>/<code>FR6</code> 100k glob &amp; grep (plus PG <code>FR5</code> 10k) timed out at 15 s</span>
+      </div>
+      <p class="m-0 font-mono text-[11.5px] text-faint">
+        100 MiB file edit vs small file: {fwPair.firstMs} vs {fwPair.secondMs} ms ({fwPair.forwardRatio}) · SQLite via worker vs PG in-process
+      </p>
+      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See all 4 Store-call suites <span aria-hidden="true">→</span></p>
+    </a>
   </div>
 
-  <div class="mt-10 mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-    <h2 class="m-0 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">{cat.correctness.name}</h2>
-    <p class="m-0 text-[13.5px] text-muted">{cat.correctness.question}</p>
-  </div>
-
-  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-
-    <a href="/benchmarks/pjdfstest/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['pjdfstest']} compact />
-      <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{pj.version} vs kernel overlayfs</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">0 unexpected</p>
-        </div>
-        <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">reference passes kept</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{Math.round((pjSame / pj.summary.totals['sandbox-disk'].passed) * 100)}%</p>
-        </div>
+  {/* Secondary card: fs-basic (fio / mdtest / smallfile) */}
+  <section aria-label="fs-basic standard tools" class="mt-4 rounded-card border border-dashed border-line bg-white/85 p-5">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="rounded-tag border border-dashed border-[#C9C3B8] px-1.5 py-px font-mono text-[11px] text-faint">Secondary · no baseline arm</span>
+        <h3 class="m-0 font-mono text-[16px] font-semibold text-ink">fs-basic (standard tools, 2.0 absolute figures)</h3>
       </div>
-      <ul class="m-0 flex list-none flex-col gap-1 p-0">
-        {pjdClasses.map((c) => <li class="flex justify-between gap-2 font-mono text-[11.5px]"><span class="text-ink-2">{c.name}</span><span class="text-faint">{limit(c.limit).name}</span></li>)}
-      </ul>
-      <p class="m-0 font-mono text-[12px] text-faint">every LayerFS-only failure is a deliberate format limit · {pj.summary.files} files · as uid 501</p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the limits <span aria-hidden="true">→</span></p>
-    </a>
+      <span class="font-mono text-[11.5px] text-faint">SQLite &amp; PostgreSQL @ <code>c85cef5569</code> · 1.0 three-arm runs collapsed inside each page</span>
+    </div>
+    <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+      <a href="/benchmarks/fio/" class="flex flex-col gap-1.5 rounded-ui border border-line-2 bg-[#FAF9F6] p-3.5 no-underline transition-colors hover:border-blue">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-[14px] font-semibold text-ink">fio</span>
+          <span class="font-mono text-[11.5px] text-blue">Open →</span>
+        </div>
+        <p class="m-0 font-mono text-[12.5px] text-ink-2 tabular-nums">
+          seq write {fioF01.mibPerSec} · 4k rand {fioF04.iops.replace(' IOPS', '')} read / {fioF03.iops} write
+        </p>
+        <p class="m-0 font-mono text-[11px] text-faint">F01–F04 · sync, iodepth 1</p>
+      </a>
+      <a href="/benchmarks/mdtest/" class="flex flex-col gap-1.5 rounded-ui border border-line-2 bg-[#FAF9F6] p-3.5 no-underline transition-colors hover:border-blue">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-[14px] font-semibold text-ink">mdtest</span>
+          <span class="font-mono text-[11.5px] text-blue">Open →</span>
+        </div>
+        <p class="m-0 font-mono text-[12.5px] text-ink-2 tabular-nums">
+          create {mdM01.figures[0].value} · remove {mdM01.figures[2].value}
+        </p>
+        <p class="m-0 font-mono text-[11px] text-faint">M01–M02 · 512 items, 1 MPI proc (stat cached)</p>
+      </a>
+      <a href="/benchmarks/smallfile/" class="flex flex-col gap-1.5 rounded-ui border border-line-2 bg-[#FAF9F6] p-3.5 no-underline transition-colors hover:border-blue">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-[14px] font-semibold text-ink">smallfile</span>
+          <span class="font-mono text-[11.5px] text-blue">Open →</span>
+        </div>
+        <p class="m-0 font-mono text-[12.5px] text-ink-2 tabular-nums">
+          create {sfL01.filesPerSec}
+        </p>
+        <p class="m-0 font-mono text-[11px] text-faint">L01–L05 · 2 threads × 256 × 4 KiB</p>
+      </a>
+    </div>
+  </section>
 
-    <a href="/benchmarks/fsx/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['fsx']} compact />
-      <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{fx.version}</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{fxL.pass} / {fxL.runs} PASS</p>
-        </div>
-        <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">ops checked</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{(fxL.ops / 1e6).toFixed(2)} M</p>
-        </div>
-      </div>
-      <div aria-label="Every variant and seed: LayerFS top row, kernel overlayfs bottom row" class="flex flex-col gap-1">
-        {(['layerfs', 'sandbox-disk'] as const).map((arm) => (
-          <div class="grid grid-cols-[86px_1fr] items-center gap-2">
-            <span class={`font-mono text-[11px] ${arm === 'layerfs' ? 'text-blue' : 'text-faint'}`}>{arm === 'layerfs' ? 'LayerFS' : 'Kernel fs'}</span>
-            <span class="flex gap-[3px]">
-              {fxV.flatMap((v) => (arm === 'layerfs' ? v.layerfs : v.disk)).map((x) => (
-                <span title={`${x.variant} seed ${x.seed}: ${x.result}`} class={`h-2.5 flex-1 ${x.result === 'PASS' ? (arm === 'layerfs' ? 'bg-[#3E9B74]' : 'bg-[#A9CDB9]') : 'bg-[#C2452A]'}`} />
-              ))}
-            </span>
-          </div>
-        ))}
-      </div>
-      <p class="m-0 font-mono text-[12.5px] text-ink-2">0 miscompares · 256 KiB–64 MiB files · mmap and O_DIRECT · reference {fxD.pass}/{fxD.runs}</p>
-      {fxGap > 0 && <p class="m-0 font-mono text-[12px] text-faint">fallocate is outside LayerFS's FUSE surface by design ({fxGap} ops off)</p>}
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every run <span aria-hidden="true">→</span></p>
-    </a>
-
-    <a href="/benchmarks/fsstress/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['fsstress']} compact />
-      <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">Commit → remount → compare</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{st.capture.entries.toLocaleString('en-US')} / {st.capture.entries.toLocaleString('en-US')}</p>
-        </div>
-        <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">entries identical</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-green-text">{st.capture.differences === 0 ? '0 diffs' : st.capture.differences + ' diffs'}</p>
-        </div>
-      </div>
-      <p class="m-0 font-mono text-[12.5px] text-ink-2">{(st.capture.bytes / 1e9).toFixed(2)} GB captured by one Commit in {(st.capture.commitMs / 1000).toFixed(1)} s · every run exit 0</p>
-      <p class="m-0 font-mono text-[12px] text-faint">{stressGaps.length} call kinds outside the format by design: xattrs, fallocate, RENAME_EXCHANGE, …</p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See the proof <span aria-hidden="true">→</span></p>
-    </a>
-
-  </div>
-
-  <div class="mt-10 mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-    <h2 class="m-0 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">{cat.performance.name}</h2>
-    <p class="m-0 text-[13.5px] text-muted">{cat.performance.question}</p>
-  </div>
-
-  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-
-    <a href="/benchmarks/smallfile/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['smallfile']} compact />
-      <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{sf.version}</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{sf.ops.filter((o) => o.resultL === 'PASS').length} / {sf.ops.length} PASS</p>
-        </div>
-        <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">Commit, {(sf.commitRow.files / 1000).toFixed(0)}k files</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{(sf.commitRow.ms / 1000).toFixed(1)} s</p>
-        </div>
-      </div>
-      <div aria-label="LayerFS ÷ FUSE baseline files/s per operation" class="flex flex-col gap-1">
-        {sf.ops.map((o) => (
-          <div class="grid grid-cols-[96px_1fr_44px] items-center gap-2" title={`${o.op}: LayerFS ${Math.round(o.layerfs)} files/s, FUSE baseline ${Math.round(o.pt)} files/s`}>
-            <span class="font-mono text-[10.5px] text-faint">{o.op}</span>
-            <span class="flex h-1.5 bg-[#F4F2EC]"><span class={`h-full ${o.vsPt >= 1 ? 'bg-blue' : 'bg-[#B5A88F]'}`} style={{ width: Math.min(Math.log2(Math.max(o.vsPt, 1)) / Math.log2(sfTopVs), 1) * 100 + '%' }} /></span>
-            <span class="text-right font-mono text-[10.5px] text-ink-2 tabular-nums">{o.vsPt.toFixed(2)}×</span>
-          </div>
-        ))}
-      </div>
-      <p class="m-0 font-mono text-[12px] text-faint">LayerFS ÷ FUSE baseline (libfuse passthrough_ll) · faster in {sf.ops.filter((o) => o.vsPt > 1).length} of {sf.ops.length}</p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every operation <span aria-hidden="true">→</span></p>
-    </a>
-
-    <a href="/benchmarks/mdtest/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['mdtest']} compact />
-      <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{md.version}</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{mdCases} / {mdCases} exit 0</p>
-        </div>
-        <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">Commit, {(md.commitRow.files / 1000).toFixed(0)}k files</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{(md.commitRow.ms / 1000).toFixed(1)} s</p>
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-1.5">
-        <div class="flex flex-col bg-[#F4F2EC] px-2 py-1.5">
-          <span class="font-mono text-[10.5px] text-faint">1 process</span>
-          <span class="font-mono text-[14px] font-semibold text-ink tabular-nums">{mdRange(mdOne)}</span>
-        </div>
-        <div class="flex flex-col bg-[#E3F2EA] px-2 py-1.5">
-          <span class="font-mono text-[10.5px] text-faint">4 processes</span>
-          <span class="font-mono text-[14px] font-semibold text-green-text tabular-nums">{mdRange(mdFour)}</span>
-        </div>
-      </div>
-      <p class="m-0 font-mono text-[12px] text-faint">LayerFS ÷ FUSE baseline (libfuse passthrough_ll) on create, rename and remove{mdPtFailed ? ` · the baseline did not finish ${mdPtFailed} cases` : ''}</p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every phase <span aria-hidden="true">→</span></p>
-    </a>
-
-    <a href="/benchmarks/fio/" class="group flex flex-col gap-3 rounded-card border border-line bg-white p-5 no-underline shadow-[0_1px_0_#E2DED6] transition-colors hover:border-blue">
-      <SuiteHeader suite={SUITES['fio']} compact />
-      <div class="grid grid-cols-[1fr_auto] items-end gap-3 border-y border-line-2 py-3">
-        <div>
-          <p class="m-0 font-mono text-[11px] text-blue">LayerFS v{fi.version}</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-ink tabular-nums">{fiRuns.filter((j) => j.layerfs.result === 'PASS').length} / {fiRuns.length} PASS</p>
-        </div>
-        <div class="text-right">
-          <p class="m-0 font-mono text-[11px] text-ink-2">O_DIRECT random read</p>
-          <p class="m-0 font-mono text-[22px] font-semibold text-green-text tabular-nums">{fiDirect.vsPt.toFixed(2)}× FUSE</p>
-        </div>
-      </div>
-      <div aria-label="LayerFS ÷ FUSE baseline bandwidth per job" class="flex flex-col gap-1">
-        {fiFair.map((j) => (
-          <div class="grid grid-cols-[132px_1fr_44px] items-center gap-2" title={`${j.job}: LayerFS ${j.layerfs.bw} MB/s, FUSE baseline ${j.pt!.bw} MB/s`}>
-            <span class="truncate font-mono text-[10.5px] text-faint">{j.job}</span>
-            <span class="flex h-1.5">
-              <span class="relative flex-1 bg-[#F4F2EC]">{j.vsPt < 1 && <span class="absolute inset-y-0 right-0 bg-[#B5A88F]" style={{ width: Math.min(-Math.log2(j.vsPt) / 2, 1) * 100 + '%' }} />}</span>
-              <span class="w-px bg-ink/40" />
-              <span class="relative flex-1 bg-[#F4F2EC]">{j.vsPt >= 1 && <span class="absolute inset-y-0 left-0 bg-blue" style={{ width: Math.min(Math.log2(j.vsPt) / 2, 1) * 100 + '%' }} />}</span>
-            </span>
-            <span class="text-right font-mono text-[10.5px] text-ink-2 tabular-nums">{j.vsPt.toFixed(2)}×</span>
-          </div>
-        ))}
-      </div>
-      <p class="m-0 font-mono text-[12px] text-faint">LayerFS ÷ FUSE baseline · cache-served rows and fsync left out</p>
-      <p class="m-0 mt-auto font-mono text-[12.5px] text-blue">See every job <span aria-hidden="true">→</span></p>
-    </a>
-
-  </div>
-
-  <h2 class="m-0 mt-12 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">How every suite is measured</h2>
+  <h2 class="m-0 mt-10 mb-3 font-mono text-[12.5px] font-medium tracking-[0.1em] text-faint uppercase">How every 2.0 run is measured</h2>
   <div class="grid grid-cols-1 gap-px rounded-card overflow-hidden border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
-    {rules.map(([h, t]) => (
+    {caveats.map(([h, t]) => (
       <div class="bg-white p-4">
         <h3 class="m-0 font-mono text-[13.5px] font-semibold text-ink">{h}</h3>
         <p class="m-0 mt-1.5 text-[14px] leading-relaxed text-muted">{t}</p>
       </div>
+    ))}
+  </div>
+
+  {/* Archived 1.0.0 section */}
+  <div class="mt-12 mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <h2 class="m-0 font-mono text-[12.5px] font-medium tracking-[0.1em] text-[#7A5410] uppercase">1.0.0 results (archived)</h2>
+    <p class="m-0 text-[13.5px] text-muted">
+      Measured on LayerFS 1.0.0 (<code>Disposable</code> profile, <code>synchronous=OFF</code>, arm64 Mac) or 0.1.x. Not comparable with 2.0 (<code>Normal</code> profile).
+    </p>
+  </div>
+
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    {[
+      { href: '/benchmarks/fs-bench/', name: 'fs-bench', tag: '1.0.0 · archived', stat: `LayerFS ${(fbs.layerfs / 1e9).toFixed(2)} s vs Computer ${(fbs.computer / 1e9).toFixed(2)} s (${fbs.wins}/${fbs.total} faster)` },
+      { href: '/benchmarks/dsh-dedup/', name: 'dsh-dedup', tag: '1.0.0 · archived', stat: `${ddMb(dd1.allocated)} vs Btrfs+zstd ${ddMb(ddZstd.combined)} (157 snapshots)` },
+      { href: '/benchmarks/fs-bench-pro/', name: 'fs-bench-pro', tag: '0.1.4–0.1.6 · archived', stat: `latest v${pro.version} · ${pro.rows.length} cases · ${RELEASES.filter((r) => r.measured).length} releases` },
+      { href: '/benchmarks/pjdfstest/', name: 'pjdfstest', tag: '1.0.0 · archived', stat: `0 unexpected failures across ${pj.summary.files} files (8,798 assertions)` },
+      { href: '/benchmarks/fsx/', name: 'fsx', tag: '1.0.0 · archived', stat: `${fxL.pass} / ${fxL.runs} PASS · ${(fxL.ops / 1e6).toFixed(2)} M ops checked` },
+      { href: '/benchmarks/fsstress/', name: 'fsstress', tag: '1.0.0 · archived', stat: `${st.capture.entries.toLocaleString('en-US')} entries captured · ${st.capture.differences} diffs` },
+    ].map((item) => (
+      <a href={item.href} class="flex flex-col gap-1.5 rounded-card border border-dashed border-[#D9A441]/70 bg-[#FDF6E6]/35 p-4 no-underline transition-colors hover:border-blue">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-[14.5px] font-semibold text-ink">{item.name}</span>
+          <span class="rounded-tag border border-dashed border-[#D9A441] bg-white px-1.5 py-px font-mono text-[10.5px] text-[#7A5410]">{item.tag}</span>
+        </div>
+        <p class="m-0 font-mono text-[12px] text-ink-2">{item.stat}</p>
+        <p class="m-0 mt-auto font-mono text-[11.5px] text-blue">Open archive <span aria-hidden="true">→</span></p>
+      </a>
     ))}
   </div>
 </BenchShell>

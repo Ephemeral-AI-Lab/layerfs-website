@@ -2,7 +2,7 @@
 // data/fs-bench/v<version>/, mirroring benchmark/data/fs-bench in the LayerFS repo). One
 // release is one pair: Cloudflare Computer's frozen fs-bench.sh run once against pinned
 // Computer and once against LayerFS core. Numbers are copied, never recomputed.
-import { parseCsv } from './fsBenchPro';
+import { parseCsv } from './csv';
 
 const files = import.meta.glob('/data/fs-bench/*/*.csv', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const csv = (version: string, name: string) => {

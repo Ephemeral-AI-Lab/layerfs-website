@@ -1,0 +1,11 @@
+---
+import Base from '../../../layouts/Base.astro';
+import SdkCliPage from '../../../components/docs/SdkCliPage.astro';
+import { FAMILY_COUNT, TOTAL_CALLS } from '../../../components/docs/sdk-data';
+---
+<Base
+  title="CLI reference · LayerFS docs"
+  description={`The native layerfs CLI: ${TOTAL_CALLS} calls across ${FAMILY_COUNT} families, flags, exit codes, and examples.`}
+>
+  <SdkCliPage />
+</Base>

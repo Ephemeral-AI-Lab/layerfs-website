@@ -1,53 +1,207 @@
 ---
-// Docs Help: troubleshooting (symptom, cause, fix), an FAQ whose questions the pixel agents
-// ask, and a glossary. Facts follow api/ on the #428 branch at fb83195e9e (how-to-use,
-// agent/sdk/src, errors.js),
-// the layerfs-js-sdk skill and core/docs/architecture/81, 83 and 84.
+// Docs Help: public refusal codes + fix lines, <family> doctor diagnostics, FAQ, and glossary.
+// Grounded in LayerFS 2.0 (TAG in src/components/nav.ts: docs/architecture/api/calls/errors-and-events.md,
+// docs/architecture/control/doctor/README.md, docs/architecture/glossary.md,
+// and docs/versioned/2.0.0/{calls,doctor,limitations,machines-and-stores}.md).
 import { Code } from 'astro:components';
+import { TAG } from '../nav';
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
 
 const toc = [
   { id: 'troubleshooting', text: 'Troubleshooting' },
+  { id: 'doctor', text: 'Diagnostics (doctor)' },
   { id: 'faq', text: 'FAQ' },
   { id: 'glossary', text: 'Glossary' },
 ];
 
-// [agent, refusal or symptom, what you see, why, what to do (HTML)]
-const troubles: [string, string, string, string, string][] = [
-  ['ghost', 'Unsupported', 'Every fs, branch or project call fails.', 'The process isn\'t on Linux, or the Store isn\'t on a local ext4, xfs or btrfs filesystem shared with the daemons.', 'Run your agent\'s process in a Linux container that mounts the Store\'s volume, or on macOS and Windows set <code>LAYERFS_WORKER_ENDPOINT</code> to the LayerFS home\'s worker. See <a href="/docs/platform/#platforms">Supported platforms</a>.'],
-  ['bat', 'InvalidInput', 'A message naming <code>LAYERFS_STORE_PATH</code> or another missing setting.', 'An environment variable is missing for this process. LayerFS reads only <code>LAYERFS_*</code> names, and takes no options object.', 'Set <code>LAYERFS_STORE_PATH</code>, <code>LAYERFS_HOME</code>, <code>LAYERFS_DOCKER</code>, <code>LAYERFS_IMAGE</code>, <code>LAYERFS_VOLUME</code> and <code>LAYERFS_DAEMON</code>, the same for every process of a run.'],
-  ['sprout', 'Exists', '<code>LayerFS.init</code> is refused.', 'The project was already initialized in this <code>LAYERFS_HOME</code>.', 'Nothing to fix: use it. <code>LayerFS.open(name)</code> opens it.'],
-  ['snail', 'Busy', '<code>sandbox.create</code> is refused.', 'Another process held the project\'s lock for 60 seconds while it started a Sandbox.', 'Nothing was started. Stop and report; don\'t retry blindly.'],
-  ['axolotl', 'NoSuchSandbox', '<code>workspace.mount</code> is refused.', 'The Sandbox isn\'t running: it closed itself two minutes after its last Workspace was unmounted, or was closed.', 'Do what the message says: <code>sandbox.create()</code> a new one and mount there. A mount never starts a Sandbox.'],
-  ['bot', 'Capacity', '<code>workspace.mount</code> is refused.', 'The Sandbox already holds 16 Workspaces.', 'Create another Sandbox, or list its Workspaces with <code>sandbox.list_workspaces</code> and unmount the ones you\'re done with.'],
-  ['flame', 'Failed', '<code>sandbox.create</code> fails with <code>detail.removed</code>.', 'The container never became ready, for example a daemon that exits at startup. It has been removed.', 'Read <code>detail.log</code> (the last daemon log lines, also in the message) and fix the cause before creating again.'],
-  ['jelly', 'Unknown', 'Every Sandbox start for the project is refused.', 'An earlier start\'s outcome is unknown, so LayerFS won\'t risk a second one.', 'A person removes what the message names. Don\'t retry blindly.'],
-  ['frog', 'Conflict', 'A write or <code>workspace.commit</code> is refused.', 'Someone changed the same path on the Branch first. Nothing was committed.', 'Read both sides. From a Workspace, fix the markers and commit again: see <a href="/docs/concepts/#merge">Merge and conflicts</a>.'],
-  ['penguin', 'Dirty', '<code>workspace.unmount</code> is refused.', 'The Workspace has changes that aren\'t committed; <code>detail.changed</code> lists them.', 'Commit them, so the step is recorded. Pass <code>discard = true</code> only to abandon them.'],
-  ['cactus', 'MountsActive', '<code>sandbox.close</code> is refused.', 'A Workspace is still mounted in the Sandbox; <code>detail.workspaces</code> lists them.', 'Commit or discard, unmount every Workspace, then close. Or leave it: a Sandbox closes itself two minutes after its last unmount.'],
-  ['crab', 'NoMatch', '<code>fs.edit</code> is refused (or <code>AmbiguousMatch</code>).', '<code>oldText</code> isn\'t in the file, or appears more than once.', 'Read the file as it is now, then include enough surrounding lines to match exactly once.'],
-  ['shroom', 'exec hangs', '<code>workspace.exec</code> doesn\'t return.', 'It waits for everything holding its output, including background processes, and has no timeout.', 'Wrap commands in <code>timeout</code> and send a server\'s output to a file: <code>node server.js &gt;/tmp/server.log 2&gt;&amp;1 &amp;</code>.'],
-  ['cloud', 'stale view', 'A Workspace doesn\'t show an <code>fs</code> write.', 'A Workspace shows its Branch as it was at mount.', 'Mount a new Workspace to see it. The next Commit merges it in anyway.'],
+// [agent, code, folded/scope summary, why (HTML), fix (HTML)]
+const refusals: [string, string, string, string, string][] = [
+  [
+    'axolotl',
+    'NotFound',
+    'Missing Store, project, Branch, Commit, path, Sandbox, Workspace, machine, or bucket (folds <code>NoSuch*</code>, <code>Removed</code>, <code>NoMatch</code>).',
+    'The named entity is absent from the home or Store, a path was hidden by <code>project.hide_path</code>, or a named Sandbox was removed or its machine stopped. Unlike 1.1, named Sandboxes do not auto-close when idle; only the built-in <code>host</code> daemon exits 60 seconds after its last Workspace unmounts.',
+    'List what exists with <code>layerfs store list</code>, <code>branch list</code>, or <code>sandbox list</code>, then create or fork what is missing (for example <code>layerfs sandbox create &lt;name&gt;</code> or <code>layerfs branch fork &lt;store&gt;/&lt;project&gt; &lt;branch&gt;</code>).',
+  ],
+  [
+    'sprout',
+    'Exists',
+    'Name already taken or resource already connected (folds <code>NameTaken</code>).',
+    'A Store, project, Branch, machine, Sandbox, or bucket with that name already exists in the home, a PostgreSQL database or bucket is already connected under another name, or a bucket object was exported from a different home.',
+    'Choose a new name or inspect existing entries with <code>layerfs store list</code>, <code>branch list</code>, or <code>backup list</code>.',
+  ],
+  [
+    'cactus',
+    'InUse',
+    'Held by running Sandboxes, mounted Workspaces, open Store leases, or Stores on a machine (folds <code>MountsActive</code>).',
+    '<code>sandbox.remove</code> without <code>--force</code> refuses while Workspaces are mounted (listing them in <code>workspaces</code>), <code>project.delete</code> refuses while mounted (<code>detail.code: MountsActive</code>), and <code>store.remove</code>/<code>move</code>/<code>disconnect</code>/<code>backup.restore</code> refuse while a daemon or process holds an open Store lease.',
+    'Commit and unmount Workspaces (<code>layerfs workspace commit &lt;ws&gt; && layerfs workspace unmount &lt;ws&gt;</code>), remove the Sandbox (<code>layerfs sandbox remove &lt;sandbox&gt;</code>, adding <code>--force</code> only to discard uncommitted work), and call <code>layerfs.close()</code> in Node processes.',
+  ],
+  [
+    'snail',
+    'Busy',
+    'An operation already holds the entity or SQLite returned its busy lock before any write.',
+    'Another operation is running on the Store, machine, Sandbox, or Workspace (<code>op: &#123; name, phase, started_at &#125;</code>), no daemon channel is free, or SQLite hit a lock before writing. Nothing was attempted.',
+    'Inspect the active <code>op</code> with <code>layerfs store get</code>, <code>machine get</code>, or <code>sandbox get</code> and wait for it to finish; do not retry blindly.',
+  ],
+  [
+    'jelly',
+    'Unresolved',
+    'A previous operation on this entity ended <code>Unknown</code> and its process is gone.',
+    'An uncertain operation intent (<code>op</code>) remains recorded on the Store, machine, or Sandbox, so LayerFS blocks further mutations rather than guessing what landed.',
+    'Check live state with <code>layerfs store get &lt;store&gt; --with live</code>, <code>machine get &lt;m&gt; --with live</code>, or <code>sandbox get &lt;sb&gt;</code>, then run the clearing command named in the message (<code>store remove</code>, <code>machine remove</code>, <code>sandbox remove</code>, or <code>store compact</code>).',
+  ],
+  [
+    'frog',
+    'Conflict',
+    'Concurrent edit, moved Branch head, or <code>main</code> gained Layers (folds <code>HeadMoved</code>).',
+    '<code>branch.merge</code> hit paths modified on both sides (listed in <code>conflicts</code>), <code>workspace.commit</code> hit a conflict or post-capture edit, <code>branch.publish</code> saw <code>main</code> advance since the Branch forked (in 2.0 <code>publish</code> refuses instead of overwriting), or <code>backup.restore</code> saw the Store change since its last transfer.',
+    'Merge <code>main</code> in (<code>layerfs branch merge &lt;project&gt; &lt;branch&gt; main</code>), resolve conflict markers in a Workspace and commit again, or pass <code>--force</code> on <code>branch.publish</code> / <code>workspace.commit</code> only when you intend to overwrite.',
+  ],
+  [
+    'penguin',
+    'Dirty',
+    '<code>workspace.unmount</code> refused because the overlay holds uncommitted changes.',
+    'Files were added, edited, or deleted in the mounted Workspace since the last Commit; the refusal carries the uncommitted entries in <code>changes</code> (each item naming <code>path</code>, plus <code>changes_count</code> if truncated and <code>pending_merge</code>).',
+    'Save them with <code>layerfs workspace commit &lt;workspace&gt; -m "..."</code>, or pass <code>--discard</code> (<code>&#123; discard: true &#125;</code>) only to abandon them.',
+  ],
+  [
+    'bot',
+    'Capacity',
+    'Sandbox Workspace limit or disk/image space exhausted (folds <code>NoSpace</code>).',
+    'A Sandbox daemon reached its Workspace cap (default 16, configurable 1–256 with <code>--workspaces</code> or <code>machine update</code>), or a machine/target lacked space for a Store move or image load (<code>needed_bytes</code>, <code>free_bytes</code>).',
+    'List and unmount finished Workspaces (<code>layerfs workspace list --sandbox &lt;sandbox&gt;</code>), create another Sandbox, or free unused images with <code>layerfs machine prune &lt;machine&gt; --unused</code>.',
+  ],
+  [
+    'crab',
+    'InvalidInput',
+    'Malformed argument, scope violation, writing/mounting <code>main</code>, or ambiguous match (folds <code>NotFile</code>, <code>Binary</code>, <code>ReadOnly</code>, <code>AmbiguousMatch</code>, etc.).',
+    'A call received bad arguments or a reserved name, crossed a folder scope (<code>out of scope: ...</code>), tried to mount <code>main</code> directly, matched multiple Commits or <code>file.edit</code> spans (<code>matches</code>), or opened a LayerFS root directory directly as a home.',
+    'Run the refusal\'s <code>fix</code> line when present — e.g. <code>layerfs branch fork &lt;project&gt; &lt;branch&gt; && layerfs workspace mount ...</code> for <code>main</code>, or <code>export LAYERFS_ROOT=&lt;folder&gt;</code> — and for <code>file.edit</code>, read the file first and include more surrounding lines.',
+  ],
+  [
+    'ghost',
+    'Unsupported',
+    'Disallowed by platform rules, missing host tool, removed platform, or old home/Store (folds <code>OldStore</code>).',
+    'The operation is unsupported on this host (such as <code>docker</code> on Windows, <code>--host --writeback</code> on macOS NFS, or <code>--host</code> as root), a required tool is missing (<code>detail.missing</code>), the record uses a removed 2.0 platform (<code>ssh</code>, <code>firecracker</code>, <code>microsandbox</code>), or the home/Store is from 1.1 or lacks <code>layerfs.json</code>. See <a href="/docs/platform/#platforms">Platform and limits</a>.',
+    'Follow the returned <code>fix</code>: <code>layerfs home init --adopt</code> (missing marker), <code>mv &lt;home&gt; &lt;home&gt;.old && layerfs home init</code> (older/1.1 home), <code>unset LAYERFS_HOME</code> (worker root), <code>layerfs store upgrade</code> / <code>remove</code> / <code>disconnect</code> (<code>OldStore</code>), or <code>layerfs store move</code>.',
+  ],
+  [
+    'flame',
+    'Unavailable',
+    'Worker, Sandbox daemon, machine, database, or bucket unreachable, auth refused, or timed out (folds <code>Denied</code>, <code>Unauthorized</code>, <code>StaleSandbox</code>, <code>StaleStore</code>, <code>Timeout</code>).',
+    'The target machine or daemon is stopped or not answering, PostgreSQL/bucket credentials failed, or the Store file was moved or replaced under an open handle.',
+    'Run the matching <code>doctor</code> check (<code>layerfs machine doctor &lt;m&gt;</code>, <code>sandbox doctor &lt;sb&gt;</code>, <code>store doctor &lt;s&gt;</code>, or <code>backup doctor &lt;b&gt;</code>), refresh secrets with <code>--password-stdin</code> / <code>--key-stdin</code>, or restart the machine.',
+  ],
+  [
+    'bat',
+    'Failed',
+    'Operation ran and failed (folds <code>UnknownMethod</code>, <code>Cancelled</code>).',
+    'The call failed after starting (or <code>store.upgrade</code> was cancelled before its commit phase). If <code>attempted: true</code> appears beside <code>error</code>, the request reached a daemon or runtime that dropped before answering, so the outcome is uncertain.',
+    'Inspect state first (<code>sandbox get</code>, <code>workspace status</code>, <code>branch get</code>) whenever <code>attempted: true</code> is present — never re-issue the original call just to fetch <code>--detail</code>. When <code>attempted: true</code> is absent, read <code>message</code> and fix the cause before calling again.',
+  ],
+  [
+    'cloud',
+    'Unknown',
+    'Request was sent, but the reply was lost or the engine cannot prove whether it landed.',
+    'Every LayerFS call is single-attempt with no automatic retry. Uncertain operations are recorded in <code>log/uncertain.jsonl</code> and keep an uncertain <code>op</code> on the entity (making later calls return <code>Unresolved</code>).',
+    'Never retry blindly. Read current state first (<code>store get --with live</code>, <code>machine get --with live</code>, <code>sandbox get</code>, or <code>workspace status</code>); for a hung or lost <code>workspace.exec</code>, run <code>layerfs workspace cancel &lt;workspace&gt; --exec &lt;id&gt;</code>.',
+  ],
 ];
 
-const logs = `docker logs "$(cat "$LAYERFS_HOME/shop/sandboxes/1/container")" > daemon-1.log 2>&1`;
+// Non-refusal operational symptoms in 2.0
+const symptoms: [string, string, string, string, string][] = [
+  [
+    'shroom',
+    'exec hangs or truncates output',
+    '<code>workspace.exec</code> does not return, or <code>stdout</code>/<code>stderr</code> only shows the tail.',
+    '<code>workspace.exec</code> runs <code>bash -c</code> with no built-in timeout and waits on processes holding stdout/stderr open. Each stream is buffered up to 1 MiB in memory; larger streams spill to disk and the answer returns only the last 1 MiB plus <code>stdout_file</code> / <code>stderr_file</code> (deleted at unmount).',
+    'Wrap long commands in <code>timeout</code>, redirect background daemons to a log file, stop stuck runs with <code>layerfs workspace cancel &lt;workspace&gt; --exec &lt;id&gt;</code>, or pass <code>--stream</code> (CLI) / <code>stdout</code> &amp; <code>stderr</code> handlers (Node) to drain the full output.',
+  ],
+  [
+    'bat',
+    'stale Workspace view',
+    'A mounted Workspace does not show a direct <code>file.*</code> write made on the same Branch.',
+    'A mounted Workspace reads the Branch snapshot from mount time (or its last installed Commit) below its overlay.',
+    'Run <code>layerfs workspace status &lt;workspace&gt;</code> (<code>branch_moved</code>) or mount a new Workspace to view the latest files. The next <code>workspace.commit</code> merges with the moved Branch head automatically unless <code>--force</code> is passed.',
+  ],
+];
+
+// [command, target, checks]
+const doctors: [string, string, string][] = [
+  ['layerfs home doctor', 'Home', 'Home layout (<code>layerfs.json</code>, mode <code>0700</code>), bundle/daemon versions, then each machine, PostgreSQL Store, and bucket shallowly.'],
+  ['layerfs machine doctor <machine>', 'Machine', 'Machine runtime, worker endpoint/auth/build, disk space, and firewall/links, then each Store and Sandbox on it.'],
+  ['layerfs store doctor <store> [--machine M]', 'Store', 'Store record, SQLite file or PostgreSQL connection (login, TLS, handshake), binding identity, schema version, and backup lag, then each project.'],
+  ['layerfs project doctor <project> [--full]', 'Project', 'Project record and manifests against the Store\'s project list; <code>--full</code> also reads every object reachable from <code>main</code> and live Branches.'],
+  ['layerfs sandbox doctor <sandbox>', 'Sandbox', 'Sandbox record, runtime, and each per-Store daemon, then each mounted Workspace (Workspaces have no separate doctor call).'],
+  ['layerfs backup doctor <bucket> [--full]', 'Bucket', 'Bucket record, stored secret key, transport, and listing; <code>--full</code> writes, reads, and deletes one test object (requires bucket versioning).'],
+];
+
+const doctorCli = `# Inspect a home or specific resource (read-only; exits 0 once reported)
+layerfs home doctor
+layerfs store doctor shop --detail          # include evidence, counts, and full tree
+layerfs home doctor --fail-on error         # exit 1 for CI/scripts when any error finding exists
+
+# Read logs recorded by the home, a machine worker, or a Sandbox daemon
+layerfs home log --limit 50
+layerfs machine log docker
+layerfs sandbox log tests --store shop`;
 
 // [agent, question, answer (HTML)]
 const faq: [string, string, string][] = [
-  ['frog', 'Is the SDK on npm?', 'Not yet. <code>@layerfs/agent</code>, <code>@layerfs/runtime</code> and <code>@layerfs/backend</code> are folders of the LayerFS repository\'s <code>api/</code> folder; link <code>api/agent/sdk</code> into your project. The <a href="/docs/">install prompt</a> has your agent do it.'],
-  ['bot', 'Does LayerFS replace Git?', 'No. Your <code>.git</code> folder is part of the tree like any other file, so Git works inside a Workspace as usual. LayerFS records every step underneath it, including the files Git ignores.'],
-  ['penguin', 'Are ignored files and node_modules really saved?', 'Yes. Init captures everything, and a Commit saves everything in the Workspace. Repeated content is stored once, so many copies cost little.'],
-  ['ghost', 'Can agents on different machines share one Store?', 'Not today. Every process that opens a Store must share one Linux kernel and a local filesystem. Agents on one host, each in its own Sandbox, share it fine.'],
-  ['cactus', 'Does mounting copy my project?', 'No. A mount binds the committed tree and creates only the Workspace\'s small overlay database. Content loads as it\'s read.'],
-  ['snail', 'Does LayerFS run or time out my commands?', '<code>workspace.exec</code> launches <code>bash -c</code> in the container and returns its exit code and output. The LayerFS daemon only serves files; it doesn\'t supervise, time out, or commit for you.'],
-  ['flame', 'Should I commit a failed step?', 'Yes. Commit after every Bash call with a message like <code>"step 12: npm test (exit 1)"</code>, so the Branch shows what each step did. A step that changed nothing just answers <code>UpToDate</code>.'],
-  ['jelly', 'How do I undo a step?', 'Find the Commit before it with <code>branch.list_commits</code> and fork a new Branch from it. The bad step stays in history; nothing is rewritten.'],
-  ['bat', 'Is my data safe if the machine loses power?', 'Not guaranteed. The Store runs without waiting for the disk, so a power loss or OS crash can lose recent history. See <a href="/docs/platform/#durability">Durability</a>.'],
-  ['axolotl', 'Does Windows work?', 'Through WSL2. <code>@layerfs/runtime</code> runs the LayerFS home\'s worker in a WSL2 distribution with its own Docker Engine, and processes that name it with <code>LAYERFS_WORKER_ENDPOINT</code> send their Store calls there. Store calls never run natively on Windows.'],
+  [
+    'frog',
+    'How do I install LayerFS 2.0?',
+    'In <code>' + TAG + '</code>, the native <code>layerfs</code> CLI, <code>@layerfs/node</code> (Node 22+ ESM), and <code>@layerfs/mcp</code> live in <code>api/</code> of the LayerFS repository and are built from source rather than published to npm. Configuration uses a single root variable, <code>LAYERFS_ROOT</code> (default <code>~/.layerfs</code>), replacing the 1.1 <code>LAYERFS_*</code> variables. See <a href="/docs/">Docs home</a> and the <a href="/docs/sdk/">SDK reference</a>.',
+  ],
+  [
+    'bot',
+    'Does LayerFS replace Git?',
+    'No. Your <code>.git</code> folder is stored and mounted like any other directory, so Git commands work inside a Workspace as usual. LayerFS records every <code>file.*</code> write and <code>workspace.commit</code> underneath it, including files Git ignores.',
+  ],
+  [
+    'penguin',
+    'Are ignored files and node_modules really saved?',
+    'Yes. <code>project.init</code> imports the complete directory (without following symlinks) and <code>workspace.commit</code> saves every change in the Workspace. Identical files and content-defined chunks are stored once and zstd-compressed, so many copies cost little.',
+  ],
+  [
+    'ghost',
+    'Can agents on different machines share one Store?',
+    'Yes, with a <b>PostgreSQL Store</b> (<code>store connect</code>). Any attached machine can dial the PostgreSQL Store directly over its URL (a Workspace Commit pipelines down to 3 round trips). A <b>SQLite Store</b> remains a single <code>store.sqlite</code> file on one machine\'s local filesystem and is moved explicitly with <code>store move</code>. See <a href="/architecture/#store-backends">Two Store backends</a>.',
+  ],
+  [
+    'axolotl',
+    'Does Windows work?',
+    'Stores yes; Sandboxes no. Windows has no native Sandbox backend (<code>docker</code> over WSL2 is not designed yet) and <code>--host</code> mounts are refused as <code>Unsupported</code>. SQLite Store calls on Windows route through a WSL2 worker, or you can run LayerFS directly inside WSL2. See <a href="/docs/platform/#platforms">Supported platforms</a>.',
+  ],
+  [
+    'bat',
+    'Is my data safe if the machine loses power?',
+    'Not guaranteed. SQLite opens with WAL and <code>synchronous=NORMAL</code> (the Normal profile; <code>Disposable</code> was removed) and PostgreSQL defaults to <code>synchronous_commit=local</code>. Files written outside SQLite are not fsynced and the safety gate has not run, so an OS crash or power loss can lose recent commits since the last checkpoint. Back up SQLite Stores with <code>backup create</code> or push important work with Git. See <a href="/architecture/#limits">Guarantees and limits</a>.',
+  ],
+  [
+    'cactus',
+    'Does mounting copy my project?',
+    'No. Mounting copies the daemon\'s empty overlay template to a fresh <code>&lt;n&gt;.sqlite</code> file and opens a Store reader at the Branch snapshot — no directory tree is scanned or copied. Content loads on read, and terminal unmount deletes the overlay.',
+  ],
+  [
+    'snail',
+    'Does LayerFS run or time out my commands?',
+    '<code>workspace.exec</code> launches <code>bash -c &lt;command&gt;</code> in the Workspace and returns its exit code and output (up to 1 MiB per stream inline; longer streams spill to disk). LayerFS does not supervise or time out commands — wrap long runs in <code>timeout</code> or stop them with <code>workspace.cancel</code>.',
+  ],
+  [
+    'flame',
+    'Should I commit a failed step, and how do I undo?',
+    'Yes. Commit after steps with a message like <code>"npm test (exit 1)"</code> so the Branch records what happened; a step that changed nothing answers <code>unchanged: true</code> without adding a Commit. History is immutable: to undo, list earlier Commits with <code>commit.list</code> and pass the source Branch to <code>branch.fork</code> (<code>layerfs branch fork &lt;project&gt; &lt;new-branch&gt; &lt;source-branch&gt; --at &lt;commit&gt;</code>).',
+  ],
+  [
+    'jelly',
+    'Can I reuse a 1.1.0 home or Store in 2.0?',
+    'No. LayerFS 2.0 intentionally refuses 1.1.0 homes and older Store schemas as <code>Unsupported</code> / <code>OldStore</code> with no automatic migration. Park the old home (<code>mv &lt;home&gt; &lt;home&gt;.old</code>) and initialize a fresh home with <code>layerfs home init</code>.',
+  ],
 ];
 
-// The FAQ again as schema.org FAQPage data for search engines and AI answers: answers as text.
 const plain = (h: string) => h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const faqLd = {
   '@context': 'https://schema.org',
@@ -55,42 +209,57 @@ const faqLd = {
   mainEntity: faq.map(([, q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: plain(a) } })),
 };
 
-// [term, definition (HTML)]
+// [term, definition (HTML)] — aligned with upstream docs/architecture/glossary.md (TAG)
 const glossary: [string, string][] = [
-  ['Branch', 'A named line of Commits where agents work. Forking one copies no files.'],
-  ['Commit', 'One saved change on a Branch: every <code>fs</code> write, every <code>workspace.commit</code>, every merge. Immutable.'],
-  ['Conflict', 'The refusal when two writes changed the same path. Nothing is committed.'],
-  ['daemon', 'The LayerFS process in each Sandbox. It serves Workspaces and opens the Store directly.'],
-  ['Disposable', 'The Store\'s one profile: SQLite WAL with <code>synchronous=OFF</code>. Durability is not claimed.'],
-  ['fork', 'Starting a Branch from a ref. Records where it starts; copies nothing.'],
-  ['Layer', 'One published state of main. Init makes <code>main @ L0</code>; each publish adds one.'],
-  ['/.lww', 'A file of gitignore-style patterns. Matching paths changed on both sides keep the newer version instead of conflicting.'],
-  ['main', 'The project\'s published line of Layers. Read-only; changes only by <code>branch.publish</code>.'],
-  ['merge base', 'The newest state both sides of a merge share; a three-way merge compares each side with it.'],
-  ['overlay', 'A Workspace\'s own small database of changes on top of the committed tree. Deleted at unmount.'],
-  ['project', 'One source tree under LayerFS, with its own Store.'],
-  ['publish', 'Making a Branch\'s Commit main\'s next Layer. It overwrites; merge main in first to keep others\' work.'],
-  ['ref', 'What a read names: <code>main</code>, a Branch name, a Commit id or a Layer id.'],
-  ['Sandbox', 'A numbered container running one daemon, bound to one project and image. It holds up to 16 Workspaces, each mount naming it, and closes itself when idle.'],
-  ['Store', 'The one SQLite file holding all of a project\'s committed state, on a shared local volume.'],
-  ['UpToDate', 'The answer when a write changed nothing: no Commit is made.'],
-  ['Workspace', 'A complete, writable view of a Branch mounted in a Sandbox: <code>{ sandbox, path }</code>, such as Sandbox 1 at <code>/workspaces/2</code>.'],
+  ['Branch', 'A named line of Commits in a project, with a base Layer and an optional head Commit. <code>main</code> is not a Branch.'],
+  ['Commit', 'An immutable history record: a complete filesystem root, its parent, the base Layer it was built from, an optional second parent, and metadata. Also <code>workspace.commit</code>, which seals the active overlay generation and saves one.'],
+  ['Conflict', 'A refusal when two writes change the same path (in <code>workspace.commit</code> or <code>branch.merge</code>), or when <code>main</code> gained Layers since a Branch forked (in <code>branch.publish</code>). Nothing is committed or published.'],
+  ['Daemon', '<code>layerfs-daemon</code>: the process in a Sandbox (one per Store) that serves its Workspaces to the kernel and runs their Commits. It opens the Store directly, supervises no commands, and serves no Store calls.'],
+  ['Doctor', 'Read-only diagnostic calls (<code>home.doctor</code>, <code>machine.doctor</code>, <code>store.doctor</code>, <code>project.doctor</code>, <code>sandbox.doctor</code>, <code>backup.doctor</code>) that inspect a home, host, machines, Sandboxes, Stores, and buckets and report findings plus a runnable <code>fix</code>.'],
+  ['Fork', '<code>branch.fork</code>: starting a new Branch at a Layer or Commit. Records one Branch row; copies no tree.'],
+  ['Home', 'The caller\'s home folder inside its LayerFS root (<code>&lt;root&gt;/home</code>, or the root while it holds <code>layerfs.json</code>), keeping records of machines, Stores, projects, Sandboxes, and buckets along with locks, leases, secrets, and logs.'],
+  ['Intent', 'The <code>op</code> field a multi-step operation writes into its entity record before its first effect. A live owner makes concurrent operations refuse <code>Busy</code>; a gone owner\'s uncertain intent makes them refuse <code>Unresolved</code>.'],
+  ['Layer', 'A published root on a project\'s <code>main</code> line. <code>project.init</code> writes genesis Layer <code>L0</code>; <code>branch.publish</code> adds the next.'],
+  ['LayerFS root', 'The folder named by <code>client(&#123; root &#125;)</code>, MCP <code>--root</code>, <code>LAYERFS_ROOT</code>, or <code>~/.layerfs</code> by default. Holds <code>home/</code> and per-client folders.'],
+  ['/.lww', 'A file of gitignore-style patterns. Matching paths changed on both sides of a <code>branch.merge</code> keep the newer write instead of conflicting.'],
+  ['Machine', 'A kernel that Sandboxes and SQLite Stores live on: built-in <code>macos-host</code> or <code>linux-host</code> (<code>host</code>) and <code>docker</code>, or created <code>lima</code> and <code>apple-container</code> VMs.'],
+  ['main', 'A project\'s line of published Layers. Not a Branch: it cannot be mounted or written directly, only forked from and published to via <code>branch.publish</code>.'],
+  ['Merge base', 'The newest state both sides of a <code>branch.merge</code> share; a three-way merge compares each side against it.'],
+  ['Normal profile', 'The only SQLite Store profile in 2.0 (replacing 1.1\'s <code>Disposable</code> <code>synchronous=OFF</code> profile, which was removed): WAL journal with <code>synchronous=NORMAL</code>, synchronizing at checkpoints rather than every commit. No power-loss guarantee is claimed.'],
+  ['Overlay', 'A Workspace\'s own SQLite file (<code>&lt;n&gt;.sqlite</code>) holding changed metadata, payload, and operation records above its base root. Copied from the daemon\'s template at mount and deleted at terminal unmount.'],
+  ['Project', 'A named LayerStack inside a Store, always addressed as <code>&lt;store&gt;/&lt;project&gt;</code>. One Store holds multiple projects.'],
+  ['Publish', '<code>branch.publish</code>: puts a Branch\'s Commit on <code>main</code> as the next Layer. Refuses <code>Conflict</code> if <code>main</code> gained Layers since the Branch forked unless <code>--force</code> overwrites.'],
+  ['Publish lane', 'One admission turn plus the Store\'s cross-process writer lock (directory <code>flock</code> for SQLite, <code>store_lane</code> row for PostgreSQL), held briefly while checking head, merging, and committing.'],
+  ['Ref', 'What a read or fork names: <code>main</code>, a Branch name, a Commit id (66 hex chars or 8+ char prefix), or a Layer.'],
+  ['Sandbox', 'A named environment on a machine (<code>sandbox.create</code>) bound to no project, running one daemon per mounted Store (default 16 Workspaces per daemon; <code>process</code> on macOS, <code>namespaces</code> on Linux and VMs). The built-in <code>host</code> environment serves <code>--host</code> mounts and stops idle daemons after 60 seconds.'],
+  ['Store', 'The global database — a <code>store.sqlite</code> file on one machine or a PostgreSQL schema dialed by URL — holding every project\'s committed history and deduplicated objects, with one writer at a time.'],
+  ['unchanged', 'The Commit or <code>branch.publish</code> answer when nothing changed (engine <code>UpToDate</code>): no new Commit or Layer is created.'],
+  ['Workspace', 'A complete mutable filesystem view (<code>&lt;sandbox&gt;:&lt;name&gt;</code> or <code>host:&lt;name&gt;</code>) over one immutable committed root, served by a daemon and changed by any process that sees its mount.'],
 ];
 ---
 <DocsLayout current="/docs/help/" toc={toc}>
   <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
   <DocHero eyebrow="Help" title="Help" agents={[['ghost', 48], ['bat', 30], ['cloud', 40], ['jelly', 46]]}>
-    <p class="lede">Fixes for the refusals you'll meet, answers to common questions, and the words LayerFS uses.</p>
+    <p class="lede">
+      The {refusals.length} public refusal codes and their <code>fix</code> lines, the {doctors.length} read-only{' '}
+      <code>doctor</code> commands, common questions, and LayerFS 2.0 terms.
+    </p>
   </DocHero>
 
   <section>
     <h2 id="troubleshooting">Troubleshooting</h2>
     <p>
-      A refused call throws a <code>LayerFSError</code> whose <code>code</code> says what happened. Look before you act:
-      nothing is ever retried for you. Find the code below.
+      Every call is attempted once and never retried for you. A refusal answers one of{' '}
+      <b>{refusals.length} public codes</b> as <code>&#123; error, message, fix? &#125;</code> plus any fields the next
+      call needs (<code>commit</code> on <code>Conflict</code>, <code>op</code> on <code>Busy</code> or{' '}
+      <code>Unresolved</code>, <code>changes</code> on <code>Dirty</code>). Pass <code>--detail</code> (or{' '}
+      <code>&#123; detail: true &#125;</code> in Node) to include <code>detail.code</code> when a more specific engine
+      code was folded in. The CLI exits <code>125</code> on a refusal and <code>2</code> on invalid flags;{' '}
+      <code>@layerfs/node</code> throws <code>LayerFSError</code>. See{' '}
+      <a href="/architecture/#errors-diagnostics">Errors and diagnostics</a> for how refusals flow through the stack.
     </p>
     <div class="trouble-list">
-      {troubles.map(([agent, code, see, why, fix]) => (
+      {refusals.map(([agent, code, see, why, fix]) => (
         <article class="trouble">
           <img src={`/agents/${agent}.png`} alt="" />
           <div>
@@ -101,8 +270,50 @@ const glossary: [string, string][] = [
         </article>
       ))}
     </div>
-    <p>To see what a daemon did, save its container's log before the Sandbox closes (<code>backend.daemon.sandbox.get_log</code> reads it too):</p>
-    <Code code={logs} lang="bash" theme="github-light" />
+
+    <h3>Other symptoms</h3>
+    <div class="trouble-list">
+      {symptoms.map(([agent, title, see, why, fix]) => (
+        <article class="trouble">
+          <img src={`/agents/${agent}.png`} alt="" />
+          <div>
+            <p class="trouble-head"><code>{title}</code> <span set:html={see} /></p>
+            <p><b>Why:</b> <Fragment set:html={why} /></p>
+            <p><b>Fix:</b> <Fragment set:html={fix} /></p>
+          </div>
+        </article>
+      ))}
+    </div>
+
+    <h3 id="doctor">Diagnostics (<code>&lt;family&gt; doctor</code>) and logs</h3>
+    <p>
+      LayerFS 2.0 provides <b>{doctors.length}</b> read-only <code>doctor</code> calls. They take no locks, start no
+      machines, and never modify owned state (the only exceptions are <code>backup doctor --full</code> writing and
+      deleting one test object, and PostgreSQL <code>store doctor</code> recording connection health). A clean check
+      returns <code>&#123;"ok":true&#125;</code>; otherwise it reports <code>findings</code> (<code>error</code>,{' '}
+      <code>warning</code>, <code>notice</code>) with a runnable <code>fix</code> when safe, and <code>not_checked</code>{' '}
+      entries (<code>blocked_by</code> or <code>timeout</code>/<code>busy</code>/<code>lost</code>, which are not passes).
+      Every <code>doctor</code> exits <code>0</code> once its report is built unless <code>--fail-on error</code> is
+      passed.
+    </p>
+    <div class="table"><table>
+      <thead><tr><th>Command</th><th>Scope</th><th>What it checks</th></tr></thead>
+      <tbody>
+        {doctors.map(([cmd, target, desc]) => (
+          <tr>
+            <td class="whitespace-nowrap"><code>{cmd}</code></td>
+            <td class="whitespace-nowrap">{target}</td>
+            <td set:html={desc} />
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+    <p class="note">
+      Check the safety of any <code>fix</code> before running it: commands such as <code>sandbox remove</code> or{' '}
+      <code>store remove</code> discard uncommitted Workspaces or records and cannot be undone. Damaged Store data
+      issues have no in-place restore fix — restore a backup under a new Store name instead.
+    </p>
+    <Code code={doctorCli} lang="bash" theme="github-light" />
   </section>
 
   <section>

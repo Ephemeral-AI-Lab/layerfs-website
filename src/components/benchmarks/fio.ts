@@ -1,11 +1,17 @@
-// fio results, read at build time from each release's CSVs (copied unchanged into
-// data/fio/v<version>/, mirroring benchmark/data/fio in the LayerFS repo). fio runs nine
-// jobs (sequential and random, buffered and O_DIRECT, one with fsync after every write).
-// The page reads the three-arm run when a release has one (three-arm/): LayerFS through
-// the JS SDK, libfuse's passthrough_ll as the FUSE baseline, and the kernel's own
-// overlayfs; the first two-arm run stays in the data folder. Numbers are copied, never
-// recomputed; ratios are derived here.
-import { parseCsv } from './fsBenchPro';
+// fio results: 2.0.0 reports (SQLite and PostgreSQL, read from data/bench/2.0.0/) plus the
+// archived 1.0.0 three-arm CSV release (data/fio/v1.0.0/) kept for the collapsed archive
+// section. Numbers are parsed directly and never recomputed.
+import { parseCsv } from './csv';
+import {
+  type Backend,
+  BENCH_SOURCE,
+  benchBlobUrl,
+  benchTreeUrl,
+  findSection,
+  loadSuiteReports,
+  parseNum,
+  stripMd,
+} from './report';
 
 const files = import.meta.glob('/data/fio/**/*.csv', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const csv = (version: string, name: string) => {
@@ -15,7 +21,7 @@ const csv = (version: string, name: string) => {
 
 export interface Side { bw: number; iops: number; p50: number; p99: number; result: string; cache: string }
 export interface FioJob {
-  job: string; // job name, with the direction for a mixed job
+  job: string;
   rw: string;
   bs: string;
   numjobs: number;
@@ -23,12 +29,12 @@ export interface FioJob {
   sync: string;
   size: string;
   layerfs: Side;
-  pt?: Side; // passthrough_ll FUSE baseline, when the run had one
+  pt?: Side;
   disk: Side;
-  vsPt: number; // LayerFS ÷ FUSE baseline bandwidth (NaN when the baseline failed or is absent)
-  ratio: number; // LayerFS ÷ kernel overlayfs bandwidth
-  comparable: boolean; // false for fsync=1: a Disposable Workspace's fsync flushes nothing
-  cacheServed: boolean; // every arm's p50 under 2 µs: the page cache answered, not the filesystem
+  vsPt: number;
+  ratio: number;
+  comparable: boolean;
+  cacheServed: boolean;
 }
 
 export interface FioRelease {
@@ -47,7 +53,6 @@ function release(version: string, commit: string): FioRelease {
   const side = (r: Record<string, string>): Side => ({
     bw: Number(r.bw_mb_s), iops: Number(r.iops), p50: Number(r.clat_p50_us), p99: Number(r.clat_p99_us), result: r.result, cache: r.cache_state,
   });
-  // Jobs and directions from the LayerFS rows: a failed run records no direction.
   const keys = [...new Set(rows.filter((r) => r.arm === 'layerfs').map((r) => `${r.job}|${r.ddir}`))];
   const c = csv(version, dir + 'commit')[0];
   return {
@@ -78,3 +83,75 @@ function release(version: string, commit: string): FioRelease {
 
 export const FIO = [release('1.0.0', 'e5c7aaae05')];
 export const latestFio = () => FIO[FIO.length - 1];
+
+export interface Fio2Row {
+  case: string;
+  size: string;
+  mountMs: number;
+  execMs: number;
+  commitMs: number;
+  unmountMs: number;
+  mibPerSec: string;
+  iops: string;
+  figureLabel: string;
+}
+
+export interface Fio2Backend {
+  backend: Backend;
+  label: string;
+  date: string;
+  layerfsCommit: string;
+  machine: string;
+  store: string;
+  outcome: string;
+  reportUrl: string;
+  rows: Fio2Row[];
+  observations: string[];
+  limitations: string[];
+}
+
+function loadFio2(backend: Backend): Fio2Backend {
+  const rep = loadSuiteReports('fio')[backend];
+  const batch = BENCH_SOURCE.batches[backend];
+  const res = findSection(rep, 'Results').tables[0].rows;
+  const figs = findSection(rep, 'Tool figures').tables[0].rows;
+
+  const rows: Fio2Row[] = res.map((r) => {
+    const cid = stripMd(r.Case);
+    const caseFigs = figs.filter((f) => stripMd(f.Case) === cid);
+    const bw = caseFigs.find((f) => f.Figure.includes('MiB/s'));
+    const io = caseFigs.find((f) => f.Figure.includes('IOPS'));
+    if (!bw || !io) throw new Error(`fio.ts: missing tool figures for ${cid} (${backend})`);
+    return {
+      case: cid,
+      size: stripMd(r.Size),
+      mountMs: parseNum(r.Mount, `fio ${cid} Mount`),
+      execMs: parseNum(r.Exec, `fio ${cid} Exec`),
+      commitMs: parseNum(r.Commit, `fio ${cid} Commit`),
+      unmountMs: parseNum(r.Unmount, `fio ${cid} Unmount`),
+      mibPerSec: stripMd(bw.Value),
+      iops: stripMd(io.Value),
+      figureLabel: stripMd(bw.Figure).replace(' MiB/s', ''),
+    };
+  });
+
+  return {
+    backend,
+    label: backend === 'sqlite' ? 'SQLite' : 'PostgreSQL',
+    date: rep.date,
+    layerfsCommit: batch.layerfsCommit,
+    machine: stripMd(rep.run.Machine),
+    store: stripMd(rep.run.Store),
+    outcome: stripMd(rep.outcome),
+    reportUrl: benchBlobUrl(batch.upstreamTemplate.replace('<suite>', 'fio')),
+    rows,
+    observations: findSection(rep, 'Observations').bullets.map(stripMd),
+    limitations: findSection(rep, 'Limitations').bullets.map(stripMd),
+  };
+}
+
+export const FIO_2_0 = {
+  treeUrl: benchTreeUrl('fs-basic/fio'),
+  sqlite: loadFio2('sqlite'),
+  postgresql: loadFio2('postgresql'),
+};

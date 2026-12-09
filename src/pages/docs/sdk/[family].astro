@@ -1,0 +1,20 @@
+---
+import Base from '../../../layouts/Base.astro';
+import SdkFamilyPage from '../../../components/docs/SdkFamilyPage.astro';
+import { SDK_FAMILIES, type SdkFamily } from '../../../components/docs/sdk-data';
+
+export function getStaticPaths() {
+  return SDK_FAMILIES.map((family) => ({
+    params: { family: family.id },
+    props: { family },
+  }));
+}
+
+const { family } = Astro.props as { family: SdkFamily };
+---
+<Base
+  title={`${family.id} · SDK reference · LayerFS docs`}
+  description={`LayerFS ${family.title} (${family.callCount} calls): ${family.shortDescription}`}
+>
+  <SdkFamilyPage family={family} />
+</Base>

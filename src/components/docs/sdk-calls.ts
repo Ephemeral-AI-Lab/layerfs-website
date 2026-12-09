@@ -1,132 +1,230 @@
-// The SDK's calls, in reference order. The Agent SDK page's table and call blocks, the
-// Integration SDK page's tables and the sidebar's folders all read these lists. Checked
-// against api/agent/sdk/src, api/backend/src and api/runtime/src on the #428 branch at
-// fb83195e9e (the method files' own signatures); the site publishes this once #428 is on main. The layerfs command for each
-// call is in cli-calls.ts, generated from the CLI's own table.
-import { GITHUB } from '../nav';
+// SDK 2.0 helpers derived from sdk-data.ts (SDK_SOURCE.ref): family grouping, public refusal
+// codes, GitHub skill links, render-time inline formatting (without mentioning Python), and
+// conversion of console blocks into Example terminal sessions.
+import type { CliStep } from './cli-examples';
+import type { Example, Step } from './examples';
+import {
+  FAMILY_COUNT,
+  SDK_CALLS,
+  SDK_FAMILIES,
+  SDK_SOURCE,
+  getFamily,
+  type SdkCall,
+  type SdkFamily,
+} from './sdk-data';
 
-// The three packages, by who calls them.
-export const packages = [
-  { name: '@layerfs/agent', who: 'Agents and their scripts', does: 'Everything an agent does on one project: Branches, files, Workspaces and Sandboxes.', href: '/docs/sdk/agent/' },
-  { name: '@layerfs/runtime', who: 'Integration hosts', does: 'One LayerFS installation: which projects exist, starting Init, the worker on macOS and Windows, cleanup.', href: '/docs/sdk/integration/#runtime' },
-  { name: '@layerfs/backend', who: 'Integration hosts', does: 'What a host shows in its own views: history, storage numbers, live Workspace state, background processes and daemon logs.', href: '/docs/sdk/integration/#backend' },
-] as const;
+export const GITHUB_TAG = SDK_SOURCE.ref;
+export const REPO_URL = SDK_SOURCE.repo;
 
-// @layerfs/agent. `LayerFS` holds the two ways to get a client, and `close`.
-export const families = ['LayerFS', 'project', 'branch', 'fs', 'workspace', 'sandbox'] as const;
-export type Family = (typeof families)[number];
+export const WORK_FAMILY_IDS = ['project', 'branch', 'commit', 'file', 'workspace', 'sandbox'] as const;
+export const ADMIN_FAMILY_IDS = ['home', 'machine', 'store', 'backup'] as const;
 
-// [family, method, positional arguments]
-export const calls: [Family, string, string][] = [
-  ['LayerFS', 'open', 'name'],
-  ['LayerFS', 'init', 'name, sourcePath, timeout?'],
-  ['LayerFS', 'close', ''],
-  ['project', 'list_branches', 'pageSize?, pagePos?'],
-  ['project', 'list_sandboxes', 'pageSize?, pagePos?'],
-  ['branch', 'fork', 'name, fromRef?'],
-  ['branch', 'list_commits', 'branch, pageSize?, pagePos?'],
-  ['branch', 'diff_commits', 'from, to, pageSize?, pagePos?, options?'],
-  ['branch', 'diff_branches', 'from, to, pageSize?, pagePos?, options?'],
-  ['branch', 'merge', 'a, b, name, message?, units?'],
-  ['branch', 'publish', 'branch, commit?'],
-  ['fs', 'read', 'ref, path, startLine?, endLine?'],
-  ['fs', 'list', 'ref, path?, pageSize?, pagePos?'],
-  ['fs', 'stat', 'ref, path'],
-  ['fs', 'grep', 'ref, pattern, path?, pageSize?, pagePos?'],
-  ['fs', 'glob', 'ref, pattern, path?, pageSize?, pagePos?'],
-  ['fs', 'diff_files', 'leftRef, leftPath, rightRef, rightPath'],
-  ['fs', 'blame', 'ref, path, fromLine?'],
-  ['fs', 'write', 'branch, path, content, message?'],
-  ['fs', 'edit', 'branch, path, oldText, newText, message?'],
-  ['fs', 'apply', 'branch, changes, message?'],
-  ['fs', 'mkdir', 'branch, path, message?'],
-  ['fs', 'rm', 'branch, path, message?'],
-  ['fs', 'cp', 'branch, from, to, message?'],
-  ['fs', 'mv', 'branch, from, to, message?'],
-  ['workspace', 'mount', 'sandbox, branch'],
-  ['workspace', 'exec', 'ws, command, message?, sinks?'],
-  ['workspace', 'commit', 'ws, message?, force?'],
-  ['workspace', 'unmount', 'ws, discard?'],
-  ['sandbox', 'create', 'options?'],
-  ['sandbox', 'list_workspaces', 'sandbox, pageSize?, pagePos?'],
-  ['sandbox', 'close', 'sandbox'],
+export const WORK_FAMILIES: SdkFamily[] = WORK_FAMILY_IDS.map((id) => {
+  const f = getFamily(id);
+  if (!f) throw new Error(`sdk-calls.ts: missing Work family "${id}"`);
+  return f;
+});
+
+export const ADMIN_FAMILIES: SdkFamily[] = ADMIN_FAMILY_IDS.map((id) => {
+  const f = getFamily(id);
+  if (!f) throw new Error(`sdk-calls.ts: missing Admin family "${id}"`);
+  return f;
+});
+
+if (WORK_FAMILIES.length + ADMIN_FAMILIES.length !== FAMILY_COUNT) {
+  throw new Error('sdk-calls.ts: Work + Admin groups do not cover all families in sdkData');
+}
+
+export interface PublicErrorCode {
+  code: string;
+  folded: string[];
+  meaning: string;
+  fix: string;
+}
+
+export const ERROR_CODES: PublicErrorCode[] = [
+  {
+    code: 'NotFound',
+    folded: ['NoSuchStore', 'NoSuchProject', 'NoSuchBranch', 'NoSuchCommit', 'NoSuchPath', 'NoSuchSandbox', 'NoStore', 'NoCommit', 'NotInHistory', 'NotMounted', 'Removed', 'NoMatch'],
+    meaning: 'The named Store, project, Branch, Commit, path, Sandbox, Workspace, machine, or bucket does not exist (or text matched nothing).',
+    fix: 'List what exists (`store list`, `branch list`, `sandbox list`, `file list`) and create or select the target.',
+  },
+  {
+    code: 'Exists',
+    folded: ['NameTaken'],
+    meaning: 'A Store, project, Branch, machine, Sandbox, or bucket with that name or backing target already exists.',
+    fix: 'Pick a new name or inspect existing records before retrying.',
+  },
+  {
+    code: 'InUse',
+    folded: ['MountsActive'],
+    meaning: 'A Sandbox still holds mounted Workspaces, an open Store lease is active, or a machine holds Stores.',
+    fix: 'Commit and unmount Workspaces (`workspace unmount`), close Node processes (`close()`), or pass `--force` where supported.',
+  },
+  {
+    code: 'Busy',
+    folded: [],
+    meaning: 'An operation already holds the entity (`op`), no daemon channel is free, or SQLite hit a lock before any write.',
+    fix: 'Inspect `op` on `store get`, `machine get`, or `sandbox get` and wait for it to finish; do not retry blindly.',
+  },
+  {
+    code: 'Unresolved',
+    folded: [],
+    meaning: 'An earlier operation ended `Unknown` and its process is gone, so mutations stay blocked until cleared.',
+    fix: 'Inspect live state (`store get --with live`, `machine get --with live`, `sandbox get`) and run the clearing command named in `fix`.',
+  },
+  {
+    code: 'Conflict',
+    folded: ['HeadMoved'],
+    meaning: 'Two sides modified the same path, a Branch head moved, or `main` gained Layers since the Branch forked.',
+    fix: 'Merge `main` into the Branch, resolve conflict markers in a Workspace, or pass `--force` only when overwriting is intended.',
+  },
+  {
+    code: 'Dirty',
+    folded: [],
+    meaning: '`workspace.unmount` refused because the overlay has uncommitted changes (`changes` lists them).',
+    fix: 'Run `workspace commit`, or pass `discard: true` (`--discard`) only to abandon uncommitted work.',
+  },
+  {
+    code: 'Capacity',
+    folded: ['NoSpace'],
+    meaning: 'A Sandbox daemon reached its Workspace cap (default 16, configurable 1–256) or disk space ran out.',
+    fix: 'Unmount finished Workspaces, create another Sandbox, or free unused images with `machine prune`.',
+  },
+  {
+    code: 'InvalidInput',
+    folded: ['NotFile', 'IsDirectory', 'NotDirectory', 'NotEmpty', 'Binary', 'ReservedName', 'ReadOnly', 'NoMergeBase', 'TooLarge', 'AmbiguousMatch'],
+    meaning: 'Malformed argument, unknown option or `--with` section, `main` mutation/mount, or folder-scope violation (`out of scope: ...`).',
+    fix: 'Follow the returned `fix` (for example fork a Branch before mounting/writing) and check argument rules.',
+  },
+  {
+    code: 'Unsupported',
+    folded: ['OldStore'],
+    meaning: 'Disallowed by host platform rules, missing host tool (`missing`), removed platform, or an unmigrated 1.1.0 home/Store.',
+    fix: 'Follow `fix` (`home init --adopt`, `mv <home> <home>.old && layerfs home init`, `unset LAYERFS_HOME`, or `store upgrade`).',
+  },
+  {
+    code: 'Unavailable',
+    folded: ['Denied', 'Unauthorized', 'StaleSandbox', 'StaleStore', 'Timeout'],
+    meaning: 'Machine, worker, Sandbox daemon, database, or bucket is stopped, unreachable, or rejected credentials.',
+    fix: 'Run the matching `<family> doctor`, start the machine (`machine start`), or refresh credentials.',
+  },
+  {
+    code: 'Failed',
+    folded: ['UnknownMethod', 'Cancelled'],
+    meaning: 'The operation started and failed; if `attempted: true` is present, the outcome is uncertain.',
+    fix: 'When `attempted: true` is set, read state first (`store get`, `sandbox get`, `workspace status`); otherwise fix the cause in `message`.',
+  },
+  {
+    code: 'Unknown',
+    folded: [],
+    meaning: 'The request was sent, but the reply was lost or LayerFS cannot prove whether the mutation landed.',
+    fix: 'Never retry blindly. Read current state first, or cancel a hung command with `workspace cancel <ws> --exec <id>`.',
+  },
 ];
 
-// How a call is written in code: the client's calls on `layerfs`, the factories on the class.
-export const callName = (family: string, method: string) =>
-  family === 'LayerFS' ? (method === 'close' ? 'layerfs.close' : `LayerFS.${method}`) : `${family}.${method}`;
+export const PROGRESS_CALLS: SdkCall[] = SDK_CALLS.filter((c) =>
+  c.args.some((a) => a.name === 'on_progress'),
+);
 
-// The anchor of one call's block (Method.astro uses the same rule). A dotted family, such
-// as runtime.project, joins with dashes.
-export const callAnchor = (family: string, method: string) => `${family}-${method}`.replace(/\./g, '-');
+export const QUIET_CALLS: SdkCall[] = SDK_CALLS.filter((c) =>
+  c.returns.some((r) => r.form === 'call' && /writes no call-log line/i.test(r.keys)),
+);
 
-// @layerfs/runtime and @layerfs/backend: [group, call, arguments, what it answers].
-export type HostCall = [string, string, string, string];
+export const WITH_CALLS: SdkCall[] = SDK_CALLS.filter((c) =>
+  /--with\b/.test(c.signatures.cli),
+);
 
-export const runtimeCalls: HostCall[] = [
-  ['LayerFSRuntime', 'open', 'settings', 'A runtime on one LayerFS home. A missing setting doesn\'t refuse: <code>status().missing</code> lists it'],
-  ['runtime', 'status', '', '<code>{ platform, missing, docker, worker, disk, sweep }</code>; <code>sweep</code> is the open-time sweep: <code>null</code>, <code>{ state: "running" }</code> or <code>{ state: "done" | "failed", at, … }</code>'],
-  ['runtime', 'close', '', 'Waits for the open-time sweep, then closes its project clients; Workspaces stay mounted. On Windows it drains and ends the worker it started'],
-  ['runtime.project', 'list', '', '<code>[{ name, volume, image, source, created, initialized }]</code>'],
-  ['runtime.project', 'start_init', 'name, folder, { image, timeout }?', 'A job. It checks the name, folder, image and timeout first, then counts the source, makes the volume and runs one Init'],
-  ['runtime.project', 'get_init', 'job', '<code>{ step, scanned, totals, imported, project, error, ended }</code>'],
-  ['runtime.project', 'get_state', 'name, since?', 'One project for a host\'s view: its history, Sandboxes and their Workspaces under one <code>version</code>; <code>{ kind: "unchanged" }</code> when <code>since</code> is still current'],
-  ['runtime.project', 'remove', 'name, { confirm, stopSandboxes }', 'Deletes the project\'s volume and home entry. <code>confirm</code> must equal the name; <code>Busy</code> while a container uses the volume unless <code>stopSandboxes</code>'],
-  ['runtime.worker', 'start', '', 'macOS and Windows: starts or reuses the LayerFS home\'s worker, and stops no other container. Linux has no worker: refused <code>InvalidInput</code>'],
-  ['runtime.worker', 'restart', '{ confirm: "restart" }', 'Restarts the worker. It cuts off every project\'s Store calls, so it needs the confirmation'],
-  ['runtime.sandbox', 'reclaim', 'name', '<code>{ reclaimed: [ids] }</code>: the project\'s Sandboxes that closed themselves'],
-  ['runtime.sandbox', 'list_leftovers', '', 'Containers of this home that belong to no project, or were left stopped'],
-  ['runtime.sandbox', 'clean_leftovers', 'names', 'Removes the named leftovers, each once'],
-  ['runtime.sandbox', 'list', '', '<code>[{ name, project, sandbox, state, running, startedAt, finishedAt, image, ports, scratch, owned }]</code>: this home\'s Sandbox containers, running or not; <code>scratch</code> is the bytes commands wrote outside every Workspace. It changes nothing'],
-  ['runtime.sandbox', 'sweep', '', '<code>{ reclaimed: { project: [ids] }, failed: [{ project, code, message }] }</code>: <code>reclaim</code> for every project of the home with a stopped Sandbox. <code>open</code> runs it once unless <code>sweep: false</code>'],
-  ['runtime.volume', 'list', '', '<code>[{ name, size, containers, owner, project, live, removable }]</code>: every Docker volume, with <code>owner</code> <code>"this"</code>, <code>"other"</code> or <code>"unknown"</code>'],
-  ['runtime.volume', 'remove', 'names', '<code>{ results: [{ name, ok, message? }] }</code>: removes only volumes <code>list</code> marks <code>removable</code> (this home\'s, no project\'s, used by no container), one <code>docker volume rm</code> each'],
-  ['runtime.events', 'subscribe', '{ project, since }?', 'An async iterator of trace lines from every process in this home, each with its <code>actor</code>'],
-];
+export const WORK_MCP_CALLS: SdkCall[] = SDK_CALLS.filter((c) => c.mcp === 'work');
+export const ADMIN_ONLY_MCP_CALLS: SdkCall[] = SDK_CALLS.filter((c) => c.mcp === 'admin');
 
-export const backendCalls: HostCall[] = [
-  ['LayerFSBackend', 'of', 'layerfs', 'A backend over an open <code>@layerfs/agent</code> client. It opens nothing and is refused once the client is closed'],
-  ['backend.store.project', 'get_history', 'since?', 'Branches, newest Commits, Layers and a version, for a history view'],
-  ['backend.store.project', 'get_storage', '', 'The Store\'s sizes: <code>logical</code>, <code>canonical</code>, <code>stored</code>, <code>metadata</code>, <code>file</code>, <code>free</code> and their ratios'],
-  ['backend.store.project', 'get_comparable', 'ref', '<code>{ commit, root, exact }</code>: the Commit with the same files as a Layer, so it can be diffed; or <code>NotComparable</code>'],
-  ['backend.store.project', 'list_overwritten', 'layer, pageSize?, pagePos?', 'What a publish overwrote on main'],
-  ['backend.store.branch', 'list_commit_storage', 'branch, pageSize?, pagePos?', 'Each Commit\'s new bytes'],
-  ['backend.store.fs', 'get_storage', 'ref, path', 'One file\'s sizes'],
-  ['backend.store.fs', 'list_revisions', 'ref, path, pageSize?, pagePos?', 'The Commits that changed one file'],
-  ['backend.daemon.workspace', 'status', 'ws', '<code>{ base, baseLayer, branchHead, headMovedSinceMount, activity, overlay, branch }</code>'],
-  ['backend.daemon.workspace', 'list_changes', 'ws, pageSize?, pagePos?', 'What changed in a mounted Workspace since its mount'],
-  ['backend.daemon.workspace', 'get_storage', 'ws', 'The Workspace overlay\'s sizes'],
-  ['backend.daemon.process', 'start', 'ws, command', 'Starts a background process, such as a dev server, and answers its id'],
-  ['backend.daemon.process', 'list', 'pageSize?, pagePos?', 'Every Sandbox\'s background processes, each with its <code>sandbox</code>'],
-  ['backend.daemon.process', 'cancel', 'process', 'Stops one background process'],
-  ['backend.daemon.sandbox', 'get_log', 'sandbox, { lines }?', '<code>{ sandbox, container, text, bytes }</code>: the daemon\'s last lines (1 to 2000, at most 64 KiB)'],
-];
+export const callAnchor = (family: string, method: string): string => `${family}-${method}`;
 
-// The layerfs-js-sdk agent skill on main: the guide coding agents read to use the SDK.
-// Each part of the Agent SDK page links the skill file that covers it: [label, url].
-const SKILL_DIR = `${GITHUB}/tree/main/.agents/skills/layerfs-js-sdk`;
-const file = (path: string, anchor = '') => `${GITHUB}/blob/main/.agents/skills/layerfs-js-sdk/${path}${anchor}`;
-export const skill = { dir: SKILL_DIR, main: file('SKILL.md') };
-// The layerfs-sdk-observe skill: reading traces, backend calls and daemon logs.
-export const observeSkill = `${GITHUB}/tree/main/.agents/skills/layerfs-sdk-observe`;
-export const skillRefs: Record<'agents' | 'client' | Family | 'errors', [string, string][]> = {
-  agents: [['SKILL.md · How an agent works', file('SKILL.md', '#how-an-agent-works-in-layerfs')]],
-  client: [
-    ['SKILL.md · Import the SDK', file('SKILL.md', '#import-the-sdk')],
-    ['SKILL.md · Connect to a project', file('SKILL.md', '#connect-to-a-project')],
-  ],
-  LayerFS: [['methods/project.md', file('references/methods/project.md')]],
-  project: [['methods/project.md', file('references/methods/project.md')]],
-  branch: [['methods/branch.md', file('references/methods/branch.md')]],
-  fs: [
-    ['methods/fs-read.md', file('references/methods/fs-read.md')],
-    ['methods/fs-write.md', file('references/methods/fs-write.md')],
-  ],
-  workspace: [['methods/workspace.md', file('references/methods/workspace.md')]],
-  sandbox: [['methods/sandbox.md', file('references/methods/sandbox.md')]],
-  errors: [
-    ['SKILL.md · Rules', file('SKILL.md', '#rules')],
-    ['rules/conflicts.md', file('references/rules/conflicts.md')],
-    ['rules/lww.md', file('references/rules/lww.md')],
-  ],
+export const sanitizeSdkText = (text: string): string =>
+  text
+    .replace(/\bNode and Python\b/g, 'Node')
+    .replace(/,\s*`python`\s+or\b/g, ' or')
+    .replace(/,\s*python\s+or\b/g, ' or');
+
+const escapeHtml = (s: string): string =>
+  s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+export function formatInlineSdk(raw: string): string {
+  const escaped = escapeHtml(sanitizeSdkText(raw));
+  return escaped.replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
+export function consoleToExample(title: string, code: string): { example: Example; cli: CliStep[] } | null {
+  const steps: Step[] = [];
+  const cli: CliStep[] = [];
+  let curCmd: string | null = null;
+  let curOut: string[] = [];
+
+  const flush = () => {
+    if (curCmd === null) return;
+    const out = curOut.length ? curOut.join('\n') : undefined;
+    steps.push({ say: '', call: curCmd, ...(out ? { out } : {}) });
+    cli.push({ cmd: curCmd, ...(out ? { out } : {}) });
+    curCmd = null;
+    curOut = [];
+  };
+
+  for (const line of code.split('\n')) {
+    if (line.startsWith('$ ')) {
+      flush();
+      curCmd = line.slice(2);
+    } else if (curCmd !== null) {
+      curOut.push(line);
+    }
+  }
+  flush();
+
+  if (steps.length === 0) return null;
+  return { example: { title, steps }, cli };
+}
+
+const blob = (path: string, anchor = '') => `${REPO_URL}/blob/${GITHUB_TAG}/${path}${anchor}`;
+
+export const skill = {
+  dir: `${REPO_URL}/tree/${GITHUB_TAG}/.agents/skills/layerfs-js-sdk`,
+  main: blob('.agents/skills/layerfs-js-sdk/SKILL.md'),
 };
+
+export type SkillPart =
+  | 'overview'
+  | 'cli'
+  | 'migration'
+  | 'errors'
+  | (typeof WORK_FAMILY_IDS)[number]
+  | (typeof ADMIN_FAMILY_IDS)[number];
+
+export const skillRefs: Record<SkillPart, [string, string][]> = {
+  overview: [
+    ['SKILL.md', blob('.agents/skills/layerfs-js-sdk/SKILL.md')],
+    ['2.0 manual · calls.md', blob('docs/versioned/2.0.0/calls.md')],
+  ],
+  cli: [
+    ['front-ends · CLI', blob('docs/architecture/api/front-ends/README.md', '#the-layerfs-command')],
+    ['2.0 manual · calls.md', blob('docs/versioned/2.0.0/calls.md')],
+  ],
+  migration: [
+    ['2.0 manual · migration.md', blob('docs/versioned/2.0.0/migration.md')],
+  ],
+  errors: [
+    ['SKILL.md · Rules', blob('.agents/skills/layerfs-js-sdk/SKILL.md', '#rules')],
+    ['errors-and-events.md', blob('docs/architecture/api/calls/errors-and-events.md')],
+  ],
+  ...Object.fromEntries(
+    SDK_FAMILIES.map((f) => [
+      f.id,
+      [
+        [`methods/${f.id}.md`, blob(`.agents/skills/layerfs-js-sdk/references/methods/${f.id}.md`)],
+        [`architecture/api/sdk/${f.id}.md`, f.githubUrl],
+      ],
+    ]),
+  ),
+} as Record<SkillPart, [string, string][]>;

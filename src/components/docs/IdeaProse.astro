@@ -1,8 +1,8 @@
 ---
 // The text under each idea's card on the docs Core ideas page: a brief, then How it works,
-// and a short note where the idea has a limit today. Examples of the calls are on the SDK
-// page (examples.ts). Facts follow the SDK README, the global Store design
-// (core/docs/architecture/84) and the merge contract (81). An id with no entry shows nothing.
+// and a short note where the idea has a limit today. Facts follow docs/architecture/
+// (api/sdk/, control/stores-and-projects/, core/compare-and-merge/) at the pinned 2.0 tag.
+// An id with no entry shows nothing.
 const { id } = Astro.props as { id: string };
 ---
 {id === 'ephemeral' && (
@@ -14,7 +14,7 @@ const { id } = Astro.props as { id: string };
     </p>
     <h3>How it works</h3>
     <ul>
-      <li><b>File calls need no computer.</b> <code>fs.read</code>, <code>fs.edit</code>, <code>fs.write</code> and the rest run in your own process, straight against the Store. A write is one atomic operation and one Commit.</li>
+      <li><b>File calls need no Sandbox.</b> <code>file.read</code>, <code>file.edit</code>, <code>file.write</code> and the rest go straight to the Store (in your process, or the Store machine's worker), with no mount or daemon. A write is one atomic operation and one Commit.</li>
       <li><b>Bash calls get a fresh Workspace.</b> Mount the Branch, run the command, commit what changed, unmount. The mount copies and installs nothing; unmounting deletes the overlay and keeps the Commit.</li>
       <li><b>Nothing happens on its own.</b> LayerFS never commits, times out or unmounts by itself, so a Workspace can also live for a whole task.</li>
     </ul>
@@ -24,18 +24,19 @@ const { id } = Astro.props as { id: string };
 {id === 'decentralized' && (
   <>
     <p>
-      There is no server. All of a project's history is one SQLite file, the Store, on a volume the agents share, and
-      every agent opens it directly.
+      A Store holds one or more projects (<code>&lt;store&gt;/&lt;project&gt;</code>): either one serverless SQLite file
+      on a machine, or a PostgreSQL database shared across machines.
     </p>
     <h3>How it works</h3>
     <ul>
-      <li><b>One Sandbox per agent.</b> Each agent's container runs its own LayerFS daemon, which serves its Workspaces and reads and writes the Store in-process.</li>
-      <li><b>The SDK opens it too.</b> <code>fs</code>, <code>branch</code> and <code>project</code> calls run in your process against the same file; only Workspace calls go to a daemon.</li>
+      <li><b>Sandboxes isolate each agent.</b> A Sandbox runs its own environment (namespaces on Linux, process on macOS) with one LayerFS daemon per Store its mounts use, serving Workspaces over FUSE or loopback NFS.</li>
+      <li><b>Store calls skip the daemon.</b> <code>file</code>, <code>branch</code>, <code>commit</code> and <code>project</code> calls go straight to the Store — in your process for PostgreSQL or a host SQLite Store, or via the machine's worker — with no Sandbox daemon.</li>
       <li><b>One writer at a time, briefly.</b> Writers take turns through a short publish step (check the head, merge, publish). Reads never wait for it.</li>
     </ul>
     <p class="note">
-      <b>Today:</b> every opener must share one Linux kernel, with the Store on a local ext4, xfs or btrfs filesystem.
-      Elsewhere Store calls fail <code>Unsupported</code>.
+      <b>SQLite vs PostgreSQL:</b> a SQLite Store lives on one machine (local ext4, xfs or btrfs on Linux; apfs or hfs
+      on macOS) and cannot be opened directly from another kernel (<code>Unsupported</code>) — move it with{' '}
+      <code>store.move</code>, or connect a PostgreSQL Store to share across machines.
     </p>
   </>
 )}
@@ -64,7 +65,7 @@ const { id } = Astro.props as { id: string };
     </p>
     <h3>How it works</h3>
     <ul>
-      <li><b>A fork is one record.</b> <code>branch.fork(name, fromRef)</code> points a new Branch at its start. Its files are the start's files until it changes them.</li>
+      <li><b>A fork is one record.</b> <code>branch.fork(project, name, from?, &#123; at &#125;)</code> points a new Branch at its start. Its files are the start's files until it changes them.</li>
       <li><b>Changes are stored once.</b> Each change a fork makes is shared with everything that already has it, so a losing fork costs only the bytes it changed.</li>
       <li><b>Keep the winner.</b> <code>branch.merge</code> folds it back (a fast-forward when one side holds the other), and <code>branch.publish</code> makes it main's next Layer.</li>
     </ul>
@@ -82,8 +83,12 @@ const { id } = Astro.props as { id: string };
       <li><b>Content addressing.</b> Every object is named by the hash of its bytes, so identical content is stored once.</li>
       <li><b>Chunking.</b> Files under 128 KiB are kept whole; larger ones are cut by content into chunks of about 8 to 32 KiB, so an edit changes only nearby chunks.</li>
       <li><b>Deltas and compression.</b> A file or chunk can be stored as a delta against its last version, and everything is packed and compressed with zstd.</li>
-      <li><b>Measured per Store.</b> <code>backend.store.project.get_storage</code> reports both ratios: dedupe (logical ÷ canonical) and compression (canonical ÷ stored).</li>
+      <li><b>Measured per Store.</b> <code>store.get(store, &#123; with: ['stats'] &#125;)</code> reports both ratios: <code>dedupe</code> (logical ÷ canonical) and <code>compression</code> (canonical ÷ stored).</li>
     </ul>
+    <p class="note">
+      The <code>10 copies → 0.31</code> figure on the card comes from LayerFS 1.0.0; see{' '}
+      <a href="/benchmarks/">Benchmarks</a> for measured runs.
+    </p>
   </>
 )}
 
@@ -95,7 +100,7 @@ const { id } = Astro.props as { id: string };
     </p>
     <h3>How it works</h3>
     <ul>
-      <li><b>Init takes everything, once.</b> <code>LayerFS.init</code> captures source, <code>.git</code>, dependencies, caches, symlinks and every ignored file as main's first Layer.</li>
+      <li><b>Init takes everything, once.</b> <code>project.init</code> imports a folder into an existing Store — source, <code>.git</code>, dependencies, caches, symlinks and every ignored file — as main's first Layer.</li>
       <li><b>A mount binds the whole tree.</b> No scan, copy or install. The only file it creates is the Workspace's small overlay database.</li>
       <li><b>Content loads on demand.</b> Files are read from the Store as they're opened, so the first read still pays real I/O.</li>
       <li><b>Installs are just changes.</b> An install that changes <code>node_modules</code> is committed, and every later mount has it.</li>
@@ -113,7 +118,7 @@ const { id } = Astro.props as { id: string };
     <ul>
       <li><b>File calls</b> commit as they write.</li>
       <li><b>Bash calls</b> commit when the orchestrator calls <code>workspace.commit</code> after the command. It saves the whole Workspace, background processes' writes included.</li>
-      <li><b>No change, no Commit.</b> A call that leaves the tree as it was ends <code>UpToDate</code>.</li>
+      <li><b>No change, no Commit.</b> A call that leaves the tree as it was answers <code>unchanged</code> and adds no Commit.</li>
       <li><b>Every Commit is a ref.</b> Read any file at it, diff any two, or fork from one to carry on.</li>
     </ul>
     <p class="note">Checkpoints hold files only, not running processes, memory, sockets or command output.</p>
@@ -134,8 +139,10 @@ const { id } = Astro.props as { id: string };
       <li><b>History stays true.</b> Deleting a file only stops later Commits from naming it; older ones keep it.</li>
     </ul>
     <p class="note">
-      Immutable isn't durable: the Store runs WAL with <code>synchronous=OFF</code>, so a host crash can lose recent
-      work. There's no garbage collection yet, so the Store only grows.
+      Immutable isn't power-loss durable: SQLite Stores run WAL with <code>synchronous=NORMAL</code> (and PostgreSQL
+      defaults <code>synchronous_commit</code> to <code>local</code>), with no power-loss guarantee claimed. There is no
+      automatic garbage collection; dead bytes stay until you run <code>store.compact</code>, which keeps live history
+      and rebuilds the Store to reclaim dead bytes.
     </p>
   </>
 )}
@@ -150,8 +157,8 @@ const { id } = Astro.props as { id: string };
     <ul>
       <li><b>Rules at the root.</b> <code>/.lww</code> holds gitignore-style patterns; <code>%include &lt;file&gt;</code> pulls in more.</li>
       <li><b>Newer wins.</b> When a matched path changed on both sides, the side with the newer modification time wins (ours on a tie), with no conflict. Other paths merge line by line.</li>
-      <li><b>Whose rules.</b> A Workspace Commit reads the Branch head's; <code>branch.merge(a, b)</code> reads <code>a</code>'s.</li>
-      <li><b>Recorded.</b> Every decision is listed under <code>lww</code> in the result and kept on the Commit.</li>
+      <li><b>Whose rules.</b> A Workspace Commit reads the Branch head's; <code>branch.merge(project, branch, from)</code> reads <code>branch</code>'s.</li>
+      <li><b>Recorded.</b> <code>overwritten</code> lists the first 20 paths taken (plus <code>overwritten_count</code>), and the decisions are kept on the Commit.</li>
     </ul>
     <p class="note">A rule drops the older side's change. Use it for files a tool can regenerate, never for code people write.</p>
   </>

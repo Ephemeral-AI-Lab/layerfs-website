@@ -1,14 +1,16 @@
 ---
-// A line under an SDK page heading linking the agent skill's file for that part,
-// on GitHub (main). `part` keys skillRefs in sdk-calls.ts.
-import { skillRefs } from './sdk-calls';
+// Upstream skill and architecture reference links for an SDK section, pinned to SDK_SOURCE.ref.
+import { skillRefs, type SkillPart } from './sdk-calls';
 
-const { part } = Astro.props as { part: keyof typeof skillRefs };
+const { part } = Astro.props as { part: SkillPart };
+const refs = skillRefs[part] ?? [];
 ---
-<p class="skill-ref">
-  <img src="/agents/cloud.png" alt="" />
-  <span>Agent skill</span>
-  {skillRefs[part].map(([label, url]) => (
-    <a href={url} target="_blank" rel="noopener">{label}<span aria-hidden="true"> ↗</span></a>
-  ))}
-</p>
+{refs.length > 0 && (
+  <p class="skill-ref">
+    <img src="/agents/cloud.png" alt="" />
+    <span>Reference</span>
+    {refs.map(([label, url]) => (
+      <a href={url} target="_blank" rel="noopener">{label}<span aria-hidden="true"> ↗</span></a>
+    ))}
+  </p>
+)}

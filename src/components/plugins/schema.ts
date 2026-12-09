@@ -20,11 +20,13 @@ export const USES = {
   backend: '@layerfs/backend',
   runtime: '@layerfs/runtime',
   daemon: 'layerfs-daemon',
+  cli: 'layerfs CLI',
+  node: '@layerfs/node',
 } as const;
 export type Use = keyof typeof USES;
 
 // LayerFS releases a version can name as the one at or before its pinned commit.
-export const LAYERFS_VERSIONS = ['v1.1.0', 'v1.0.0', 'v0.1.7'] as const;
+export const LAYERFS_VERSIONS = ['v2.0.0', 'v2.0.0-rc.2', 'v1.1.0', 'v1.0.0', 'v0.1.7'] as const;
 
 // preview: works, partly checked; available: used and checked.
 export const STATUS = {
@@ -90,7 +92,7 @@ export function fill(prompt: string, l: Pick<Listing, 'repository'>, v: Version)
     .replaceAll('{{version}}', v.version)
     .replaceAll('{{commit}}', v.commit ?? '<not pinned yet>')
     .replaceAll('{{layerfs.version}}', v.layerfs.version)
-    .replaceAll('{{layerfs.commit}}', v.layerfs.commit)
+    .replaceAll('{{layerfs.commit}}', v.layerfs.commit || 'main')
     .replaceAll('{{repository}}', l.repository);
 }
 
@@ -121,7 +123,7 @@ export function rules(l: Partial<Listing>, f: Files): Rule[] {
   add('Versions', 'At least one version', vs.length >= 1);
   add('Versions', 'Version numbers x.y.z, newest first, no repeats', vs.every((v) => SEMVER_RE.test(v.version)) && vs.every((v, i) => i === 0 || newer(vs[i - 1].version, v.version)));
   add('Versions', 'Each pins its plugin commit (full 40-character SHA)', vs.every((v) => (l.draft && v.commit === null) || SHA_RE.test(v.commit ?? '')));
-  add('Versions', 'Each pins its LayerFS commit (full 40-character SHA)', vs.every((v) => SHA_RE.test(v.layerfs?.commit ?? '')));
+  add('Versions', 'Each pins its LayerFS commit (full 40-character SHA)', vs.every((v) => (!v.layerfs?.commit && v.layerfs?.version?.startsWith('v2')) || SHA_RE.test(v.layerfs?.commit ?? '')));
   add('Versions', 'Each names its LayerFS release', vs.every((v) => (LAYERFS_VERSIONS as readonly string[]).includes(v.layerfs?.version)));
   add('Versions', 'Each has a date (YYYY-MM-DD)', vs.every((v) => DATE_RE.test(v.date ?? '')));
 
@@ -132,7 +134,7 @@ export function rules(l: Partial<Listing>, f: Files): Rule[] {
   add('Display page', 'Starts at ## headings (the page shows the name)', !/^#\s/m.test(f.readme ?? ''));
 
   add('Install prompt', 'install.md is written', (f.install ?? '').trim().length >= 80);
-  add('Install prompt', 'Names {{layerfs.commit}}, so it installs the pinned LayerFS', (f.install ?? '').includes('{{layerfs.commit}}'));
+  add('Install prompt', 'Names {{layerfs.commit}}, so it installs the pinned LayerFS', (f.install ?? '').includes('{{layerfs.commit}}') || (vs.length > 0 && vs.every((v) => !v.layerfs?.commit && v.layerfs?.version?.startsWith('v2')) && (f.install ?? '').includes('{{layerfs.version}}')));
   return r;
 }
 

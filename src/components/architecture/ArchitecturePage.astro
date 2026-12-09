@@ -1,12 +1,351 @@
 ---
-// How LayerFS works: the global Store, content and storage, the per-Workspace overlay, FUSE and the daemon.
-// A placeholder until the page is designed.
+// How LayerFS 2.0 works: architecture overview distilled from upstream docs/architecture/
+// (README.md, glossary.md, flows/*, and topic pages at upstream/main a45012812; GitHub
+// deep links pinned to TAG in src/components/nav.ts).
 import Header from '../Header.astro';
+import Toc from '../docs/Toc.astro';
+import Figure from '../docs/diagrams/Figure.astro';
+import Layers from './diagrams/Layers.astro';
+import StoreModel from './diagrams/StoreModel.astro';
+import Routes from './diagrams/Routes.astro';
+import WorkspaceSession from './diagrams/WorkspaceSession.astro';
+import CommitFlow from './diagrams/CommitFlow.astro';
+import { GITHUB, TAG } from '../nav';
+import { supportRows } from './support';
+
+const GH = `${GITHUB}/blob/${TAG}/docs`;
+const arch = (path: string) => `${GH}/architecture/${path}`;
+
+const toc = [
+  { id: 'layers', text: 'The four layers' },
+  { id: 'history', text: 'How history is stored' },
+  { id: 'routes', text: 'Where each call runs' },
+  { id: 'home-machines-sandboxes', text: 'Home, machines, Sandboxes' },
+  { id: 'workspace-session', text: 'A Workspace session' },
+  { id: 'commit-merge', text: 'A Commit and merge' },
+  { id: 'store-backends', text: 'Two Store backends' },
+  { id: 'errors-diagnostics', text: 'Errors and diagnostics' },
+  { id: 'limits', text: 'Guarantees and limits' },
+  { id: 'further-reading', text: 'Further reading' },
+];
+
+const rows = supportRows();
+const fmtKernel = (r: (typeof rows)[number]) =>
+  r.backend && r.kernel ? `${r.backend} (${r.kernel})` : '—';
+const fmtSqlite = (v: (typeof rows)[number]['sqlite']) =>
+  v === 'in_process' ? 'in-process' : v === 'worker' ? 'worker' : '—';
+const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
+  pg.sandbox ? 'in-process · Sandbox ok' : `in-process · no Sandbox (${pg.reason})`;
 ---
 <Header />
-<section aria-labelledby="architecture-title" class="mx-auto flex min-h-[60vh] max-w-[1440px] flex-col justify-center gap-3 px-4 py-16 sm:px-8">
-  <p class="m-0 font-mono text-[13px] tracking-[0.12em] text-blue uppercase">Architecture</p>
-  <h1 id="architecture-title" class="m-0 text-[clamp(32px,4vw,52px)] leading-tight font-semibold tracking-tight">Architecture</h1>
-  <p class="m-0 max-w-[60ch] text-[17px] text-muted">How the Store, Workspaces, FUSE and the daemon fit together.</p>
-  <p class="m-0 font-mono text-[13px] text-ghost">Coming soon.</p>
-</section>
+<div class="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 px-4 py-8 sm:px-8 lg:grid-cols-[minmax(0,760px)_200px] lg:gap-12">
+  <details class="rounded-card overflow-hidden border border-line bg-white lg:hidden">
+    <summary class="cursor-pointer px-3 py-2.5 font-mono text-[13px] text-ink-2">On this page</summary>
+    <nav aria-label="Architecture sections" class="border-t border-line-2 px-3 py-4 font-mono text-[12.5px]">
+      <ul class="m-0 list-none border-l border-line p-0">
+        {toc.map((h) => (
+          <li><a href={'#' + h.id} class="-ml-px block border-l-2 border-transparent py-1 pl-3 text-muted no-underline hover:text-blue">{h.text}</a></li>
+        ))}
+      </ul>
+    </nav>
+  </details>
+
+  <article class="doc min-w-0 max-w-[760px]">
+    <p class="eyebrow">Architecture</p>
+    <h1>How LayerFS 2.0 works</h1>
+    <p class="lede">
+      Four strict layers, one content-addressed Store, and disposable Workspace overlays served over FUSE or loopback
+      NFS. For API usage and hands-on examples, see <a href="/docs/concepts/">Concepts</a> and the{' '}
+      <a href="/docs/sdk/">SDK reference</a>.
+    </p>
+
+    {/* 1 */}
+    <section>
+      <h2 id="layers"><span class="idea">01</span> The four layers</h2>
+      <p>
+        LayerFS 2.0 is split into four layers — <code>core &lt; engine &lt; control &lt; api</code> — where each layer
+        may depend only on the layers below it. Five end-to-end flows (<code>call</code>, <code>init</code>,{' '}
+        <code>workspace</code>, <code>commit</code>, and <code>merge</code>) cross the stack without reversing
+        dependencies.
+      </p>
+      <Figure caption="Four stacked layers and the five cross-layer flows. Dependencies only point downward.">
+        <Layers />
+      </Figure>
+      <div class="table"><table>
+        <thead><tr><th>Layer</th><th>Question it answers</th><th>Key topics</th></tr></thead>
+        <tbody>
+          <tr><td><b>Core</b></td><td>What is a file, tree, Commit, or stored object?</td><td>Objects, Files, Filesystem trees, Compare &amp; merge, Physical storage, History, Telemetry</td></tr>
+          <tr><td><b>Engine</b></td><td>How does a Store persist history, and how does a Workspace run?</td><td>Store, Store calls, Project Init, Overlay, Workspace, Commit, Kernel routes, Bridge, Daemon</td></tr>
+          <tr><td><b>Control</b></td><td>Which resources exist, where do calls run, and how are they reached?</td><td>Home, Machines, Stores &amp; projects, Sandboxes, Backups, Doctor</td></tr>
+          <tr><td><b>API</b></td><td>What can a program call, and where does it run?</td><td>Call table &amp; dispatcher, SDK (10 families), CLI, Node, MCP</td></tr>
+        </tbody>
+      </table></div>
+      <p class="font-mono text-[12.5px] text-muted">
+        Deep dive: <a href={arch('README.md')} target="_blank" rel="noopener">Architecture guide</a> ·{' '}
+        <a href={arch('glossary.md')} target="_blank" rel="noopener">Glossary</a>.
+      </p>
+    </section>
+
+    {/* 2 */}
+    <section>
+      <h2 id="history"><span class="idea">02</span> How history is stored</h2>
+      <p>
+        A single <b>Store</b> holds multiple named projects (<code>&lt;store&gt;/&lt;project&gt;</code>), each with its
+        own timeline and inode scope. Every project has a read-only <code>main</code> line of <b>Layers</b> (starting
+        from genesis <code>L0</code> created by <code>project.init</code>) and named <b>Branches</b> of immutable{' '}
+        <b>Commits</b>.
+      </p>
+      <Figure caption="One Store holds multiple projects and shares one pool of content-addressed trees, files, and chunks.">
+        <StoreModel />
+      </Figure>
+      <div class="table"><table>
+        <thead><tr><th>Unit</th><th>How it is stored</th></tr></thead>
+        <tbody>
+          <tr><td><b>Project</b></td><td>A named LayerStack inside a Store with an isolated inode allocation scope; <code>project.init</code> imports the complete directory (including <code>.git</code> and dependencies) without following symlinks.</td></tr>
+          <tr><td><b>main &amp; Layer</b></td><td>Read-only sequence of published roots. <code>main</code> cannot be mounted or written directly; <code>branch.publish</code> advances it.</td></tr>
+          <tr><td><b>Branch &amp; Commit</b></td><td><code>branch.fork</code> inserts one Branch record pointing at a Layer or Commit — zero files copied. Every Commit records a complete filesystem root and its ancestry.</td></tr>
+          <tr><td><b>Objects &amp; packs</b></td><td>Files below the cutoff (128 KiB default) are kept whole; larger files are split by content-defined chunking (8–32 KiB) and indexed with B+tree directories into delta-encoded, zstd-compressed packs.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="font-mono text-[12.5px] text-muted">
+        Deep dive: <a href={arch('core/objects/README.md')} target="_blank" rel="noopener">Objects</a> ·{' '}
+        <a href={arch('core/files/README.md')} target="_blank" rel="noopener">Files</a> ·{' '}
+        <a href={arch('core/history/README.md')} target="_blank" rel="noopener">History</a> ·{' '}
+        <a href={arch('core/physical-storage/README.md')} target="_blank" rel="noopener">Physical storage</a>.
+      </p>
+    </section>
+
+    {/* 3 */}
+    <section>
+      <h2 id="routes"><span class="idea">03</span> Where each call runs</h2>
+      <p>
+        Every front end — the <code>layerfs</code> CLI, <code>@layerfs/node</code>, and the local MCP server{' '}
+        <code>@layerfs/mcp</code> (<code>work</code> and <code>admin</code> profiles) — feeds one call table across ten
+        families. The dispatcher validates arguments and folder scope first, reads records from the home, and routes
+        each call once with no retries or replay.
+      </p>
+      <Figure caption="All front ends pass through one dispatcher, which routes each call once to the caller, a machine worker, or a Sandbox daemon.">
+        <Routes />
+      </Figure>
+      <div class="table"><table>
+        <thead><tr><th>Call group</th><th>Where it runs</th></tr></thead>
+        <tbody>
+          <tr><td><code>home.*</code>, <code>machine.*</code>, <code>backup.*</code></td><td>Caller's process (<code>backup.create</code> stages on the SQLite Store's machine).</td></tr>
+          <tr><td><code>branch.*</code>, <code>commit.*</code>, <code>file.*</code> (PostgreSQL)</td><td>Caller's process directly against the Store URL (eligible CLI reads/writes route through the local host worker).</td></tr>
+          <tr><td><code>branch.*</code>, <code>commit.*</code>, <code>file.*</code> (SQLite)</td><td>Caller's process on local host machines, or the Store machine's worker over loopback behind a secret.</td></tr>
+          <tr><td><code>sandbox.create</code>, <code>sandbox.remove</code>, <code>workspace.exec</code></td><td>Host operation runs locally or on the target machine's worker; <code>exec</code> runs <code>bash -c</code> in the Sandbox runtime.</td></tr>
+          <tr><td><code>workspace.mount</code>, <code>commit</code>, <code>unmount</code>, <code>status</code></td><td>Sandbox daemon (dialed directly when forwarded, as on <code>host</code> or <code>lima</code>, otherwise via the worker).</td></tr>
+        </tbody>
+      </table></div>
+      <p class="font-mono text-[12.5px] text-muted">
+        Deep dive: <a href={arch('flows/call.md')} target="_blank" rel="noopener">A call, end to end</a> ·{' '}
+        <a href={arch('api/calls/README.md')} target="_blank" rel="noopener">Calls</a> ·{' '}
+        <a href={arch('control/README.md#where-each-call-runs')} target="_blank" rel="noopener">Routing table</a>.
+      </p>
+    </section>
+
+    {/* 4 */}
+    <section>
+      <h2 id="home-machines-sandboxes"><span class="idea">04</span> Home, machines, and Sandboxes</h2>
+      <p>
+        One <b>home</b> (<code>LAYERFS_ROOT/home</code>, defaulting to <code>~/.layerfs/home</code>) stores JSON records,
+        locks, leases, and operation intents for every machine, Store, project, Sandbox, and backup bucket. Machines
+        represent kernels: built-in <code>macos-host</code>, <code>linux-host</code>, and <code>docker</code>, plus
+        created <code>apple-container</code> and <code>lima</code> VMs.
+      </p>
+      <p>
+        In 2.0, Sandboxes are named environments bound to no project; mounts start or reuse one daemon per Store (up to
+        16 Workspaces per daemon by default). On macOS and Linux, <code>workspace mount --host</code> mounts directly as
+        your user with no Sandbox and exits automatically 60 seconds after the last Workspace unmounts.
+      </p>
+      <div class="table"><table>
+        <thead>
+          <tr>
+            <th>Host OS</th>
+            <th>Platform</th>
+            <th>How</th>
+            <th>Sandbox &amp; kernel</th>
+            <th>SQLite Store</th>
+            <th>PostgreSQL Store</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr>
+              <td>{r.hostLabel}</td>
+              <td class="whitespace-nowrap"><code>{r.platform}</code></td>
+              <td class="whitespace-nowrap">{r.how === 'built_in' ? 'built-in' : 'created'}</td>
+              <td class="whitespace-nowrap">{fmtKernel(r)}</td>
+              <td class="whitespace-nowrap">{fmtSqlite(r.sqlite)}</td>
+              <td>{fmtPg(r.postgresql)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+      <p class="font-mono text-[12.5px] text-muted">
+        Matrix generated from <code>control/SUPPORT.json</code>. Deep dive:{' '}
+        <a href={arch('control/home/README.md')} target="_blank" rel="noopener">Home</a> ·{' '}
+        <a href={arch('control/machines/README.md')} target="_blank" rel="noopener">Machines</a> ·{' '}
+        <a href={arch('control/sandboxes/README.md')} target="_blank" rel="noopener">Sandboxes</a>.
+      </p>
+    </section>
+
+    {/* 5 */}
+    <section>
+      <h2 id="workspace-session"><span class="idea">05</span> A Workspace session</h2>
+      <p>
+        When a Sandbox daemon starts, it opens the Store directly and builds an empty overlay template. Mounting a
+        Branch copies that template to a fresh <code>&lt;n&gt;.sqlite</code> file and opens a Store reader at the
+        Branch snapshot — <b>no directory tree is scanned or copied</b>.
+      </p>
+      <p>
+        The daemon exports the combined view (committed base plus overlay rows) to the kernel over FUSE on Linux or
+        loopback NFSv3 on macOS. Any process that sees the mount uses ordinary filesystem calls;{' '}
+        <code>workspace.exec</code> launches <code>bash -c</code> in that directory without the daemon supervising it.
+        Terminal unmount deletes <code>&lt;n&gt;.sqlite</code> and any spilled <code>workspace.exec</code> output files
+        (<code>stdout_file</code> / <code>stderr_file</code>), leaving committed history untouched.
+      </p>
+      <Figure caption="A Workspace session from sandbox.create to workspace.unmount. Committed history is never mutated by file I/O until Commit.">
+        <WorkspaceSession />
+      </Figure>
+      <div class="table"><table>
+        <thead><tr><th>Aspect</th><th>Behavior</th></tr></thead>
+        <tbody>
+          <tr><td><b>Kernel routes</b></td><td>Linux Sandboxes and Linux host mode use FUSE (<code>fusermount3</code> for unprivileged host mounts); macOS host mode uses loopback NFSv3.</td></tr>
+          <tr><td><b>Isolation</b></td><td>Each Linux <code>namespaces</code> Sandbox runs commands in its own mount, PID, IPC, cgroup, and private network namespace; macOS <code>process</code> Sandboxes run as host processes.</td></tr>
+          <tr><td><b>Dirty unmount</b></td><td><code>workspace.unmount</code> refuses uncommitted overlay changes as <code>Dirty</code> unless <code>discard</code> is passed.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="font-mono text-[12.5px] text-muted">
+        Deep dive: <a href={arch('flows/workspace.md')} target="_blank" rel="noopener">A Workspace session</a> ·{' '}
+        <a href={arch('engine/overlay/README.md')} target="_blank" rel="noopener">Overlay</a> ·{' '}
+        <a href={arch('engine/kernel-routes/README.md')} target="_blank" rel="noopener">Kernel routes</a>.
+      </p>
+    </section>
+
+    {/* 6 */}
+    <section>
+      <h2 id="commit-merge"><span class="idea">06</span> A Commit and merge</h2>
+      <p>
+        <code>workspace.commit</code> keeps the Store's single writer lock short by doing all size-proportional work
+        outside the publish lane. Capture seals the active overlay generation <code>G</code> and opens <code>G+1</code>{' '}
+        with zero row copies; construction deduplicates, chunks, and packs changes into a Save, merging first if the
+        Branch head already moved.
+      </p>
+      <Figure caption="Only the final head re-check, any in-lane delta merge, and one history transaction hold the publish lane.">
+        <CommitFlow />
+      </Figure>
+      <div class="table"><table>
+        <thead><tr><th>Operation</th><th>How conflicts and concurrency are handled</th></tr></thead>
+        <tbody>
+          <tr><td><code>workspace.commit</code></td><td>Merges with a moved Branch head automatically unless <code>--force</code>; conflicted text files install conflict markers on the base and block the next Commit until resolved. Post-capture writes overlapping a merged path fail <code>LiveConflict</code>.</td></tr>
+          <tr><td><code>branch.merge</code></td><td>Three-way merge by inode serial across two Branches, honoring optional <code>/.lww</code> last-writer-wins rules; any conflict drops the Save and refuses <code>Conflict</code>.</td></tr>
+          <tr><td><code>branch.publish</code></td><td>Appends a Branch Commit as <code>main</code>'s next Layer by compare-and-set; refuses <code>Conflict</code> if <code>main</code> gained Layers since the Branch forked unless <code>--force</code> overwrites.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="font-mono text-[12.5px] text-muted">
+        Deep dive: <a href={arch('flows/commit.md')} target="_blank" rel="noopener">A Commit</a> ·{' '}
+        <a href={arch('flows/merge.md')} target="_blank" rel="noopener">Fork and merge</a> ·{' '}
+        <a href={arch('engine/commit/README.md')} target="_blank" rel="noopener">Commit</a> ·{' '}
+        <a href={arch('core/compare-and-merge/README.md')} target="_blank" rel="noopener">Compare and merge</a>.
+      </p>
+    </section>
+
+    {/* 7 */}
+    <section>
+      <h2 id="store-backends"><span class="idea">07</span> Two Store backends</h2>
+      <p>
+        A Store uses either <b>SQLite</b> or <b>PostgreSQL</b> behind one engine interface. Both enforce one writer at a
+        time through the publish lane while readers run without waiting; <code>store.compact</code> reclaims unreferenced
+        history and pack data in bounded memory on either backend.
+      </p>
+      <div class="table"><table>
+        <thead><tr><th>Property</th><th>SQLite</th><th>PostgreSQL</th></tr></thead>
+        <tbody>
+          <tr><td><b>Storage unit</b></td><td>One <code>store.sqlite</code> file on a single machine's local filesystem.</td><td>One PostgreSQL schema dialed by URL from any attached machine.</td></tr>
+          <tr><td><b>Concurrency &amp; writer</b></td><td>WAL mode with <code>synchronous=NORMAL</code> and a per-directory writer lock; reads never block.</td><td>Single-writer row lane; a Workspace Commit pipelines from 54 round trips down to 3.</td></tr>
+          <tr><td><b>Multi-machine</b></td><td>Bound to one machine; move between host and VMs explicitly with <code>store.move</code>.</td><td>Shared directly across any machines attached to the Store.</td></tr>
+          <tr><td><b>Compaction &amp; backups</b></td><td>When rebuilding, <code>store.compact</code> builds an adjacent <code>&lt;store&gt;.compact</code> file, verifies it, and renames it into place (requiring space for the temporary copy); <code>backup.*</code> copies the whole Store file to local, MinIO, or R2 buckets.</td><td><code>store.compact</code> supported; whole-Store <code>backup.*</code> is not supported on PostgreSQL.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="font-mono text-[12.5px] text-muted">
+        Deep dive: <a href={arch('engine/store/README.md')} target="_blank" rel="noopener">Store</a> ·{' '}
+        <a href={arch('control/stores-and-projects/sqlite-and-postgresql.md')} target="_blank" rel="noopener">SQLite and PostgreSQL</a> ·{' '}
+        <a href={arch('control/backups/README.md')} target="_blank" rel="noopener">Backups</a>.
+      </p>
+    </section>
+
+    {/* 8 */}
+    <section>
+      <h2 id="errors-diagnostics"><span class="idea">08</span> Errors and diagnostics</h2>
+      <p>
+        Every refused call collapses internal failures into a small fixed set of public error codes (14 public codes on{' '}
+        <code>main</code>, adding <code>Stopped</code> to the 13 in <code>{TAG}</code>), each paired with a{' '}
+        <code>fix</code> command and next-step fields where actionable. Seven family <code>doctor</code> calls
+        (<code>home</code>, <code>project</code>, <code>sandbox</code>, <code>workspace</code>, <code>machine</code>,{' '}
+        <code>store</code>, <code>backup</code>) inspect the home's dependency tree with bounded probes and never modify
+        state.
+      </p>
+      <div class="table"><table>
+        <thead><tr><th>Refusal code</th><th>What happened and what to do</th></tr></thead>
+        <tbody>
+          <tr><td><code>Conflict</code></td><td>Branch head or <code>main</code> moved, or a three-way merge conflicted; merge first or inspect conflict markers.</td></tr>
+          <tr><td><code>Busy</code> / <code>InUse</code></td><td>Another operation holds the entity lock or a live lease/Sandbox still uses the Store or machine; nothing changed.</td></tr>
+          <tr><td><code>Unresolved</code> / <code>Unknown</code> / <code>attempted: true</code></td><td>A prior operation's intent or reply could not be confirmed (<code>Unknown</code>, or <code>Failed</code> / <code>Unavailable</code> with <code>outcome: "unknown"</code> and <code>attempted: true</code> after a daemon or runtime loss); inspect state or run <code>doctor</code> rather than retrying blindly.</td></tr>
+          <tr><td><code>Dirty</code></td><td>A Workspace has uncommitted overlay changes; commit them or pass <code>discard</code> to unmount.</td></tr>
+          <tr><td><code>Unavailable</code> / <code>Unsupported</code></td><td>Worker, daemon, or database unreachable, or an operation disallowed by the support table or platform rules.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="font-mono text-[12.5px] text-muted">
+        Deep dive: <a href={arch('api/calls/errors-and-events.md')} target="_blank" rel="noopener">Errors and events</a> ·{' '}
+        <a href={arch('control/doctor/README.md')} target="_blank" rel="noopener">Doctor</a>.
+      </p>
+    </section>
+
+    {/* 9 */}
+    <section>
+      <h2 id="limits"><span class="idea">09</span> Guarantees and limits</h2>
+      <p>
+        LayerFS optimizes for short Workspace commits and strict single-attempt clarity over transparent retries or
+        power-loss durability. Know these boundaries before deploying:
+      </p>
+      <div class="table"><table>
+        <thead><tr><th>Area</th><th>Guarantee or limit</th></tr></thead>
+        <tbody>
+          <tr><td><b>Power-loss durability</b></td><td>SQLite runs WAL with <code>synchronous=NORMAL</code> (PostgreSQL defaults to <code>synchronous_commit=local</code>). No power-loss guarantee is claimed; an OS crash can lose recent commits since the last checkpoint.</td></tr>
+          <tr><td><b>Single attempt</b></td><td>No call retries, refreshes, or replays. Waiting on admission or locks is readiness, not a retry; an unconfirmed reply after sending reports <code>Unknown</code>, or <code>Failed</code> / <code>Unavailable</code> (<code>outcome: "unknown"</code>) with <code>attempted: true</code> on daemon or runtime loss.</td></tr>
+          <tr><td><b>Windows</b></td><td>No native Sandbox backend (Docker over WSL2 is not designed yet). SQLite Store calls route via a WSL2 worker, or run LayerFS directly inside WSL2.</td></tr>
+          <tr><td><b>Mounts &amp; host mode</b></td><td>Default 16 Workspaces per Sandbox daemon; <code>main</code> cannot be mounted; <code>--host</code> mode cannot run as root; <code>--host --writeback</code> is unsupported on macOS (NFS).</td></tr>
+          <tr><td><b>Exec &amp; read bounds</b></td><td><code>workspace.exec</code> buffers up to 1 MiB per stream in memory and spills longer streams to disk (returning the last 1 MiB and path; output is never live-streamed). <code>file.read</code> caps at 2,000 lines / 48 KiB; messages cap at 4,096 bytes.</td></tr>
+          <tr><td><b>2.0 compatibility</b></td><td>Homes and Stores from 1.1.0 are intentionally refused with no automatic migration; start a fresh home and Store for 2.0.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="font-mono text-[12.5px] text-muted">
+        Deep dive: <a href={`${GH}/versioned/2.0.0/limitations.md`} target="_blank" rel="noopener">2.0.0 limitations</a>.
+      </p>
+    </section>
+
+    {/* 10 */}
+    <section>
+      <h2 id="further-reading"><span class="idea">10</span> Further reading</h2>
+      <p>
+        The full contributor architecture guide in the LayerFS repository covers internal formats, wire protocols, and
+        crate boundaries in detail (links pinned to <code>{TAG}</code>).
+      </p>
+      <div class="table"><table>
+        <thead><tr><th>If you want to understand…</th><th>Read on GitHub</th></tr></thead>
+        <tbody>
+          <tr><td>LayerFS end to end</td><td><a href={arch('flows/call.md')} target="_blank" rel="noopener">A call, end to end</a> · <a href={arch('flows/workspace.md')} target="_blank" rel="noopener">A Workspace session</a> · <a href={arch('flows/commit.md')} target="_blank" rel="noopener">A Commit</a></td></tr>
+          <tr><td>How history &amp; packs work</td><td><a href={arch('core/objects/README.md')} target="_blank" rel="noopener">Objects</a> · <a href={arch('core/physical-storage/README.md')} target="_blank" rel="noopener">Physical storage</a> · <a href={arch('engine/store/README.md')} target="_blank" rel="noopener">Store</a></td></tr>
+          <tr><td>Mounts, overlays &amp; FUSE/NFS</td><td><a href={arch('engine/workspace/README.md')} target="_blank" rel="noopener">Workspace</a> · <a href={arch('engine/overlay/README.md')} target="_blank" rel="noopener">Overlay</a> · <a href={arch('engine/kernel-routes/README.md')} target="_blank" rel="noopener">Kernel routes</a> · <a href={arch('engine/daemon/README.md')} target="_blank" rel="noopener">Daemon</a></td></tr>
+          <tr><td>Machines, Sandboxes &amp; bridge</td><td><a href={arch('control/machines/README.md')} target="_blank" rel="noopener">Machines</a> · <a href={arch('control/sandboxes/README.md')} target="_blank" rel="noopener">Sandboxes</a> · <a href={arch('engine/bridge/README.md')} target="_blank" rel="noopener">Bridge</a></td></tr>
+          <tr><td>Calls, SDK &amp; routing</td><td><a href={arch('api/sdk/README.md')} target="_blank" rel="noopener">SDK</a> · <a href={arch('api/calls/README.md')} target="_blank" rel="noopener">Calls</a> · <a href={arch('control/README.md#where-each-call-runs')} target="_blank" rel="noopener">Where each call runs</a></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </article>
+
+  <aside class="hidden lg:block">
+    <div class="sticky top-6"><Toc toc={toc} /></div>
+  </aside>
+</div>

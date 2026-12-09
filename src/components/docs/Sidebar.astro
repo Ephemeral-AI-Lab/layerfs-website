@@ -1,9 +1,7 @@
 ---
 // The docs sidebar, drawn like the history's Branch tree: each section a folder, each page
-// a file under it on a guide rail. A one-page section's folder links to that page and its
-// files to the parts of it. An entry with its own items (an SDK family) is a nested folder
-// of calls, open on its section's page and folded elsewhere. The current page is lit;
-// unwritten pages show "soon".
+// a file under it on a guide rail. An entry with its own items (an SDK family) is a nested
+// folder of calls, expanded only on its own family page and folded elsewhere.
 import { sections } from './nav';
 
 const { current } = Astro.props;
@@ -31,54 +29,62 @@ const { current } = Astro.props;
       })()}
       <ul class="m-0 mt-1.5 ml-[5px] list-none border-l border-[#CFC9BE] p-0">
         {s.items.map((i) => {
-          const on = i.href === current;
+          const familyHref = i.href?.split('#')[0];
+          const on = familyHref === current;
           return (
-            <li class="relative">
-              <span class={`absolute left-0 h-px w-2.5 bg-[#CFC9BE] ${i.items ? 'top-[14px]' : 'top-1/2'}`} aria-hidden="true" />
-              {i.items ? (
-                <details class="family ml-3.5" open={i.href?.split('#')[0] === current}>
-                  <summary class="flex cursor-pointer list-none items-center gap-1.5 px-1.5 py-1 text-ink-2 hover:text-blue [&::-webkit-details-marker]:hidden">
-                    <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" class="chev flex-none transition-transform"><path d="M2 1L6 4L2 7Z" fill="#8A8780" /></svg>
-                    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" class="flex-none">
-                      <path d="M1 2H4.5L5.5 3H10V5H1Z" fill="#2F5BB5" opacity="0.55" />
-                      <path d="M2.2 5.2H11.5L10 10.5H0.7Z" fill="#2F5BB5" />
-                    </svg>
-                    <a href={i.href} data-family class="text-inherit no-underline">{i.title}</a>
-                    <span class="ml-auto text-[10.5px] text-ghost">{i.items.length}</span>
-                  </summary>
-                  <ul class="m-0 ml-[9px] list-none border-l border-[#CFC9BE] p-0">
-                    {i.items.map((c) => (
-                      <li class="relative">
-                        <span class="absolute top-1/2 left-0 h-px w-2 bg-[#CFC9BE]" aria-hidden="true" />
-                        <a href={c.href} class="ml-3 flex items-center gap-1.5 px-1.5 py-[3px] text-[12.5px] text-muted no-underline hover:text-blue">
-                          <svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true" class="flex-none"><path d="M2.5 1H7.5L10 3.5V11H2.5Z" fill="#B8B4AB" /></svg>
-                          {c.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ) : i.href ? (
-                <a
-                  href={i.href}
-                  aria-current={on ? 'page' : undefined}
-                  class={`ml-3.5 flex items-center gap-1.5 px-1.5 py-1 no-underline ${on ? 'bg-blue-pale text-blue' : 'text-ink-2 hover:text-blue'}`}
-                >
-                  <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" class="flex-none">
-                    <path d="M2.5 1H7.5L10 3.5V11H2.5Z" fill={on ? '#2F5BB5' : '#8A8780'} />
-                  </svg>
-                  {i.title}
-                </a>
-              ) : (
-                <span class="ml-3.5 flex items-center gap-1.5 px-1.5 py-1 text-ghost">
-                  <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" class="flex-none">
-                    <path d="M2.5 1H7.5L10 3.5V11H2.5Z" fill="#FFFFFF" stroke="#B8B4AB" stroke-width="1.2" stroke-linejoin="round" />
-                  </svg>
-                  {i.title}
-                  <span class="ml-auto text-[10.5px] text-[#B0ACA3]">soon</span>
-                </span>
+            <>
+              {i.group && (
+                <li class="mt-2 mb-0.5 pl-3.5 text-[10.5px] tracking-[0.08em] text-ghost uppercase" role="presentation">
+                  {i.group}
+                </li>
               )}
-            </li>
+              <li class="relative">
+                <span class={`absolute left-0 h-px w-2.5 bg-[#CFC9BE] ${i.items ? 'top-[14px]' : 'top-1/2'}`} aria-hidden="true" />
+                {i.items ? (
+                  <details class="family ml-3.5" open={on}>
+                    <summary class={`flex cursor-pointer list-none items-center gap-1.5 px-1.5 py-1 [&::-webkit-details-marker]:hidden ${on ? 'bg-blue-pale text-blue' : 'text-ink-2 hover:text-blue'}`}>
+                      <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" class="chev flex-none transition-transform"><path d="M2 1L6 4L2 7Z" fill="#8A8780" /></svg>
+                      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" class="flex-none">
+                        <path d="M1 2H4.5L5.5 3H10V5H1Z" fill="#2F5BB5" opacity="0.55" />
+                        <path d="M2.2 5.2H11.5L10 10.5H0.7Z" fill="#2F5BB5" />
+                      </svg>
+                      <a href={i.href} aria-current={on ? 'page' : undefined} data-family class="text-inherit no-underline">{i.title}</a>
+                      <span class="ml-auto text-[10.5px] text-ghost">{i.items.length}</span>
+                    </summary>
+                    <ul class="m-0 ml-[9px] list-none border-l border-[#CFC9BE] p-0">
+                      {i.items.map((c) => (
+                        <li class="relative">
+                          <span class="absolute top-1/2 left-0 h-px w-2 bg-[#CFC9BE]" aria-hidden="true" />
+                          <a href={c.href} class="ml-3 flex items-center gap-1.5 px-1.5 py-[3px] text-[12.5px] text-muted no-underline hover:text-blue">
+                            <svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true" class="flex-none"><path d="M2.5 1H7.5L10 3.5V11H2.5Z" fill="#B8B4AB" /></svg>
+                            {c.title}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : i.href ? (
+                  <a
+                    href={i.href}
+                    aria-current={on ? 'page' : undefined}
+                    class={`ml-3.5 flex items-center gap-1.5 px-1.5 py-1 no-underline ${on ? 'bg-blue-pale text-blue' : 'text-ink-2 hover:text-blue'}`}
+                  >
+                    <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" class="flex-none">
+                      <path d="M2.5 1H7.5L10 3.5V11H2.5Z" fill={on ? '#2F5BB5' : '#8A8780'} />
+                    </svg>
+                    {i.title}
+                  </a>
+                ) : (
+                  <span class="ml-3.5 flex items-center gap-1.5 px-1.5 py-1 text-ghost">
+                    <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" class="flex-none">
+                      <path d="M2.5 1H7.5L10 3.5V11H2.5Z" fill="#FFFFFF" stroke="#B8B4AB" stroke-width="1.2" stroke-linejoin="round" />
+                    </svg>
+                    {i.title}
+                    <span class="ml-auto text-[10.5px] text-[#B0ACA3]">soon</span>
+                  </span>
+                )}
+              </li>
+            </>
           );
         })}
       </ul>

@@ -1,7 +1,20 @@
 ---
-import Base from '../../../layouts/Base.astro';
-import AgentSdkPage from '../../../components/docs/AgentSdkPage.astro';
+const target = '/docs/sdk/cli/';
+const canonical = new URL(target, Astro.site).href;
 ---
-<Base title="Agent SDK · LayerFS docs" description="@layerfs/agent: opening a project, and every call in project, branch, fs, workspace and sandbox, each beside its layerfs command, and their errors.">
-  <AgentSdkPage />
-</Base>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+    <link rel="canonical" href={canonical} />
+    <title>Redirecting to LayerFS CLI · LayerFS</title>
+    <script is:inline define:vars={{ target }}>
+      location.replace(target + location.search + location.hash);
+    </script>
+  </head>
+  <body>
+    <p id="layerfs">Redirecting to <a href={target}>{target}</a>.</p>
+  </body>
+</html>

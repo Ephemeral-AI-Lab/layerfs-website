@@ -22,7 +22,7 @@ const explained = CLASSES.reduce((a, c) => a + c.rows, 0);
 const same = D.passed - s.layerfs_only; // assertions both arms pass
 const limitIds = [...new Set(CLASSES.map((c) => c.limit))];
 ---
-<BenchShell title="pjdfstest" crumb="pjdfstest">
+<BenchShell title="pjdfstest" crumb="pjdfstest" archived="1.0.0">
   <Fragment slot="lede">
     The POSIX conformance suite FreeBSD and many FUSE filesystems test against: {k(s.files)} test files and {k(D.planned)} assertions
     over chmod, chown, link, mkdir, open, rename, symlink, truncate, unlink, utimensat and more. We run every file

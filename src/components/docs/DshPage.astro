@@ -1,326 +1,179 @@
 ---
-// Docs LayerFS × DSH: the dsh-layerfs plugin bundle for DeepSeek Harness. Source:
-// README.md in the dsh-layerfs repository (what it adds, install into a dsh profile, limits).
-// The video is a screen recording of a recorded multi-agent run (the Crew session), re-encoded
-// to 1920 wide at 30 fps without its silent audio; the tutorial stills are frames of it,
-// cropped below dsh's own tab row.
+// Docs LayerFS × DSH: the dsh-layerfs plugin bundle for DeepSeek Harness on LayerFS 2.0.
+// Facts and commands come from Ephemeral-AI-Lab/dsh-layerfs at DSH_COMMIT (be047b02).
 import { Code } from 'astro:components';
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
 import CopyPrompt from './CopyPrompt.astro';
 import Lockup from '../Lockup.astro';
 import { integrations, STATUS } from './integrations';
-import { GITHUB } from '../nav';
-
-// The plugin's own repository (moved out of the LayerFS repository's dsh/ on 2026-10-23).
-const DSH_LAYERFS = 'https://github.com/Ephemeral-AI-Lab/dsh-layerfs';
+import { GITHUB, TAG } from '../nav';
 import { dshPrompt as prompt } from './dsh-prompt';
 
+const DSH_LAYERFS = 'https://github.com/Ephemeral-AI-Lab/dsh-layerfs';
+const DSH_COMMIT = 'be047b029beae59335c50645ab8b9fd984528afe';
+const DSH_BLOB = `${DSH_LAYERFS}/blob/${DSH_COMMIT}`;
+
 const dsh = integrations.find((i) => i.id === 'dsh')!;
+
 const toc = [
   { id: 'install', text: 'Install' },
-  { id: 'runs', text: 'Two real runs' },
-  { id: 'tutorial', text: 'Your first session' },
   { id: 'adds', text: 'What it adds' },
   { id: 'how', text: 'How it works' },
+  { id: 'runs', text: 'Recorded run' },
   { id: 'reference', text: 'Reference' },
   { id: 'limits', text: 'Limits' },
 ];
+
 const adds = [
-  ['Minimalist preset', '"LayerFS × DSH minimalist": bash with background jobs, subagents and compaction, and no read, write or edit tools. Its persona carries an SDK cheat-sheet and the working rules: one Workspace per agent, only the main agent publishes, unmount every Workspace.'],
-  ['Project chip', 'Beside the preset chip when you start a session: pick a project, start an empty one, or import a folder as a new project, with the import\'s progress under the chip.'],
-  ['Work and History tabs', 'Beside Chat and Trajectory: the agents\' terminals, Branches and Sandboxes, played in step with the run, subagents included; and the project\'s History, Files and Storage.'],
-  ['LayerFS page', 'In the sidebar, one tab per project: History and Files side by side, a new session on the project, and Remove.'],
+  ['Sidebar → Machines', 'LayerFS machines (macos-host / linux-host, Docker, Lima VMs): state, Sandboxes, Stores, spec, start/stop, add machine, and the pinned LayerFS runtime (CLI, daemon, home).'],
+  ['Sidebar → Resources', 'Stores (SQLite and PostgreSQL), projects (import a folder), files, history and commit diffs, branches, Sandboxes, backups to buckets and restore, Store push/pull/move, home checks, and a project’s Sessions.'],
+  ['Sidebar → Projects', 'Every LayerFS project as a card holding its sessions, New session per project, New empty project / Import project… in the header, and portable sessions archived inside the project that open by id.'],
+  ['New Session row & project sessions', 'Pick No project for a normal workspace session or select a LayerFS project. The local folder chooser remains as scratch: local shell commands run there, project commands use the managed LayerFS CLI, and scratch is never checkpointed or deleted on close/forget.'],
+  ['Conversation tabs & checkpoints', 'Project sessions add Files (with unsaved count), History, Workspaces (Sandbox), Stats, and LayerFS-annotated Trajectory tabs. Turn end commits changed Workspace files to the session branch; DSH Fork starts from that checkpoint, and subagents share the parent execution context.'],
+  ['Session store & activity', 'Project conversations use unpacked native DSH JSONL logs under $DSH_HOME/layerfs/project-sessions with additive layerfs.json annotations archived inside the project. Managed CLI and SDK receipts link exact tool-call IDs to confirmed saved versions.'],
 ];
+
 const flow = [
-  ['dsh session', 'agents, subagents, bash'],
-  ['layerfs-host', 'bash environment, records'],
-  ['LayerFS JS SDK', 'short Node scripts'],
-  ['Store and Sandboxes', 'Linux; on macOS in Docker'],
+  ['dsh session', 'LayerFS preset, bash + subagents'],
+  ['dsh-layerfs host', 'project binding, DSH_LAYERFS_* env'],
+  ['layerfs CLI & Node SDK', '$DSH_LAYERFS_CLI, @layerfs/node'],
+  ['LAYERFS_ROOT & Sandboxes', 'LayerFS home + <folder>/dsh'],
 ];
 
-
-const task = `Build a small two-page website in this project: a home page and an about page that link to each other, plus a check script (node check.mjs) that fails if either page is missing or a link is broken.
-
-Give each page to its own subagent, each on its own Branch forked from main. Each subagent runs node check.mjs in a Workspace before it commits. When both are done, merge their Branches into one, fix any Conflict, run the check once more, and publish to main.`;
-
-// The two recorded runs of 2026-10-20 (dsh/demo/{wayfare,quarry}/README.md in the LayerFS
-// repository); every number is that record's. The screenshots are its assets/, Wayfare's
-// cropped to the graph.
-const runs = [
-  {
-    name: 'Wayfare',
-    what: 'A collaborative trip planner in Node 24, with no third-party dependencies.',
-    rows: [
-      ['Time', '56 min, 8 agents'],
-      ['History', '147 Commits, 31 Branches, 13 Layers'],
-      ['Checks', '334/334 tests, A01–A12 pass'],
-      ['Store', '1.21 MB on disk for 91.5 MB of snapshots, 27× dedupe'],
-    ],
-    shot: '/integrations/runs/wayfare-history.webp', w: 1590, h: 740,
-    alt: "Wayfare's History at the end of the run: main at L12 after 147 Commits, with each lane's Branches forking and merging around it",
-    record: `${DSH_LAYERFS}/tree/main/demo/wayfare`,
-  },
-  {
-    name: 'Quarry',
-    what: 'A SQL database in Rust, checked row by row against SQLite, with every build\'s target/ committed.',
-    rows: [
-      ['Time', '4 h 16 min, 8 agents'],
-      ['History', '913 Commits, 56 Branches, 9 Layers'],
-      ['Checks', '891 tests, 800/800 sqllogictest, Q01–Q12 pass'],
-      ['Store', '8.90 GB on disk for 4.93 TB of snapshots, 166× dedupe: less than one copy of main (13.5 GB)'],
-    ],
-    shot: '/integrations/runs/quarry-store.webp', w: 800, h: 668,
-    alt: "Quarry's storage at the end of the run: 8.90 GB on disk for 4.93 TB of history, 913 Commits on 56 Branches",
-    record: `${DSH_LAYERFS}/tree/main/demo/quarry`,
-  },
+const strata = [
+  ['Duration & team', '13 h 22 min (2026-11-13), 1 main agent + 8 workers across 4 lanes'],
+  ['Codebase', '15 crates, ~87,000 lines of Rust (SQLite 3.40-compatible engine)'],
+  ['History & Store', '4,354 Commit records, 39 publishes to main, 4.93 GB SQLite Store on Docker'],
+  ['Verification', '1,567 tests passing, 3,166/3,166 oracle corpus, all 16 acceptance checks (A01–A16)'],
 ];
 
-// The tutorial's two Work-tab stills, shown side by side: [src, alt, caption].
-const work = [
-  ['/integrations/dsh-tutorial-work.webp', 'The Work tab on main: storage, 7.51 MB on disk for 2.57 GB of history, the Branches list, and the project terminal with forks, merges and publishes', "main: the Store's size and the project terminal."],
-  ['/integrations/dsh-tutorial-branch.webp', "The Work tab on a Branch: the fs terminal with one Commit per apply, and two agents' Workspace panes, one mounted and one unmounted", "A Branch: its fs terminal and each agent's Workspace."],
+const pluginBuild = `git clone ${DSH_LAYERFS}.git
+cd dsh-layerfs && npm install && node scripts/build.mjs
+dsh plugin --profile web add link:$PWD`;
+
+const layerfsBuild = `git -C /path/to/layerfs fetch origin main
+git -C /path/to/layerfs worktree add --detach /path/to/layerfs-v2-tip origin/main
+cd /path/to/layerfs-v2-tip
+R=$(python3 tools/worktree.py register --worktree "$PWD" --owner dsh-layerfs-runtime \\
+  --build-image "<build-image>" --runtime-image "<runtime-image>" --sandbox-image "<sandbox-image>")
+# build host CLI, daemon and Node addon in release mode (capture sealed folder $B)
+B=$(python3 tools/worktree.py build --resources "$R" --platform macos --profile release \\
+  --features layerfs-cli/tls,layerfs-node/tls)
+# build Linux bundle for Docker and Lima machines into its own folder
+for s in daemon worker helper seal; do
+  python3 tools/linux_bundle.py $s --resources "$R" --profile release --dest "$HOME/layerfs-bundles/tip" || break
+done`;
+
+const verifyBuild = `"$B/layerfs" --version --json
+git ls-remote ${GITHUB} main
+grep -E '"profile"|"head"' "$HOME"/layerfs-bundles/tip/*/linux-*/bundle.json`;
+
+const pinSdk = `node scripts/install-sdk.mjs "$B"
+# assemble <build>/bin/{layerfs,layerfs-daemon} and <build>/bundle/linux-<arch>/, then either:
+#   Center -> Settings -> Runtime -> Change... (saves { "cli": "..." } to runtime.json)
+#   or start dsh web with DSH_LAYERFS_CLI=<build>/bin/layerfs`;
+
+const configRows = [
+  ['folder', '$DSH_HOME/layerfs.json pointer, else ~/.layerfs', 'The LayerFS root folder (DSH_LAYERFS_FOLDER, then LAYERFS_ROOT, override the pointer); the LayerFS home is found in it.'],
+  ['state', '<folder>/dsh', 'The DSH × LayerFS home: runtime.json pin, sessions, scratch (DSH_LAYERFS_STATE overrides).'],
+  ['cli, daemon, bundle', 'unset', 'Explicit pins; otherwise saved runtime.json {cli}, then DSH_LAYERFS_CLI.'],
+  ['cacheHome', 'unset', 'XDG cache home holding prepared VM OS images (<cacheHome>/layerfs/machine-images), overriding saved setting, DSH_LAYERFS_CACHE_HOME, then XDG_CACHE_HOME.'],
+  ['secrets', '<home>/secret', 'Owner-only files for bucket keys and PostgreSQL passwords read via file: references (DSH_LAYERFS_SECRETS overrides).'],
+  ['checkpoints', 'turn', 'off disables per-turn commits.'],
+  ['idleMinutes', '30', 'Close an idle session’s Sandbox (reopens on the next turn).'],
 ];
 
-const build = `cd "$LAYERFS_SOURCE"
-docker pull rust:1.85.1-bookworm
-docker volume create layerfs-cargo && docker volume create layerfs-target
-mkdir -p core/target/cluster2-linux
-docker run --rm -v "$LAYERFS_SOURCE":/work:ro -v layerfs-cargo:/usr/local/cargo/registry -w /work \\
-  rust:1.85.1-bookworm cargo fetch --manifest-path core/Cargo.toml --locked
-docker run --rm -v "$LAYERFS_SOURCE":/work:ro -v layerfs-target:/work/core/target/cluster2-linux \\
-  -v layerfs-cargo:/usr/local/cargo/registry:ro -e CARGO_TARGET_DIR=/work/core/target/cluster2-linux -w /work \\
-  rust:1.85.1-bookworm cargo build --manifest-path core/Cargo.toml --offline --locked --release -j 6 \\
-  -p layerfs-node --lib -p layerfs-daemon --bins`;
-const bundle = `BUNDLE=$HOME/layerfs-linux-build
-mkdir -p "$BUNDLE/api/agent"
-docker run --rm -v layerfs-target:/t:ro -v "$BUNDLE":/out rust:1.85.1-bookworm sh -c \\
-  "cp /t/release/layerfs-daemon /out/ && cp /t/release/liblayerfs_node.so /out/layerfs.node && chown $(id -u):$(id -g) /out/layerfs-daemon /out/layerfs.node"
-cp -R api/package.json api/backend api/runtime "$BUNDLE/api/"
-cp -R api/agent/sdk "$BUNDLE/api/agent/"`;
-const image = `docker build -t layerfs-352-runtime:node24 "$DSH_LAYERFS/tools/runtime"
-docker image inspect --format '{{.Id}}' layerfs-352-runtime:node24     # the image setting`;
-const cli = `npm --prefix "$LAYERFS_SOURCE/api" install              # links the three packages to each other
-npm --prefix "$LAYERFS_SOURCE/api/agent/cli" install    # links the layerfs command to @layerfs/agent`;
-const bundleBuild = `cd "$DSH_LAYERFS"
-LAYERFS_SOURCE="$LAYERFS_SOURCE" pnpm install
-DSH_SOURCE="$DSH" pnpm run build`;
-const profile = `export DSH_HOME=$HOME/dsh-layerfs        # any empty folder
-pnpm --dir "$DSH" dsh plugin --profile web add "link:$DSH_LAYERFS/packages/dsh-layerfs"`;
-const host = `# $DSH_HOME/profiles/web/cordis.patch.yml
-- id: layerfs-host
-  config:
-    image: "sha256:<64 hex>"                   # the runtime image ID
-    bundle: /Users/<you>/layerfs-linux-build    # macOS: the bundle folder
-    # daemon: /path/to/layerfs-daemon           # Linux`;
-const web = `DSH_HOME=$HOME/dsh-layerfs pnpm --dir "$DSH" dsh web --no-open --port 3090`;
-const check = `cd "$DSH_LAYERFS" && pnpm test`;
+const envRows = [
+  ['DSH_LAYERFS_CLI', 'Managed layerfs command path bound to the app’s LayerFS home.'],
+  ['DSH_LAYERFS_SDK', 'ESM path to @layerfs/node (load with await import(process.env.DSH_LAYERFS_SDK) in Node >= 24); unset when no SDK matches the pinned CLI.'],
+  ['DSH_LAYERFS_PROJECT', 'Session project as <store>/<project>.'],
+  ['DSH_LAYERFS_BRANCH', 'Session Branch carrying this conversation’s saved history.'],
+  ['DSH_LAYERFS_WS', 'DSH’s checkpoint Workspace (<sandbox>:main); its prefix before : is the session Sandbox.'],
+  ['DSH_LAYERFS_TRACE_CONTEXT', 'Ties each CLI or SDK call to the session, turn, and tool call for trajectory receipts.'],
+];
 ---
 <DocsLayout current="/docs/integrations/dsh/" toc={toc}>
   <DocHero eyebrow="Integrations" title="LayerFS × DSH" hideTitle agents={[['crab', 36], ['jelly', 46], ['ghost', 44], ['frog', 32]]}>
     <p class="m-0 mt-3 mb-4" aria-hidden="true"><span class="inline-flex items-center rounded-card border border-line bg-white px-4 py-2.5 shadow-[0_1px_0_#E2DED6]"><Lockup integration={dsh} size={30} /></span></p>
     <p class="lede">
-      <code>dsh-layerfs</code> is a plugin bundle for <a href={dsh.partner!.url}>DeepSeek Harness</a> (dsh). Agents in a
-      dsh session work on a LayerFS project from bash, through short Node scripts that use the JavaScript SDK: they fork
-      Branches, test them in Sandboxes, and merge and publish. You watch every agent's Branch grow, live. It changes no
-      dsh code.
+      <code>dsh-layerfs</code> is a Cordis plugin bundle for <a href={dsh.partner!.url}>DeepSeek Harness</a> (dsh) on
+      LayerFS 2.0. It adds LayerFS Connect’s <b>Machines</b> and <b>Storage</b> pages plus <b>project sessions</b> with
+      native DSH logs, per-turn checkpoints, and live <b>Files</b>, <b>History</b>, and <b>Workspaces</b> tabs—without
+      modifying DSH code.
     </p>
     <p class="m-0 flex flex-wrap gap-2 font-mono text-[12px]">
+      <span class="rounded-tag bg-[#E3F2EA] px-1.5 py-px text-green-text">LayerFS 2.0</span>
       <span class={`px-1.5 py-px ${STATUS[dsh.status].tone}`}>{STATUS[dsh.status].label}</span>
       <span class="bg-[#F0EEE8] px-1.5 py-px text-faint">{dsh.works}</span>
-      <span class="bg-[#F0EEE8] px-1.5 py-px text-faint">design: issue #346</span>
+      <a href={`${DSH_BLOB}/docs/specs/project-sessions.md`} class="bg-[#F0EEE8] px-1.5 py-px text-blue no-underline hover:underline">spec: project-sessions</a>
     </p>
   </DocHero>
-
-  <figure class="not-prose m-0 mt-6 rounded-card overflow-hidden border border-line bg-white p-2 shadow-[0_1px_0_#E2DED6]">
-    <video controls muted playsinline preload="metadata" poster="/integrations/dsh-layerfs-poster.jpg" class="block aspect-[1920/904] h-auto w-full rounded-ui bg-[#F6F4EF]" src="/integrations/dsh-layerfs.mp4" aria-label="A recorded dsh run: the Work tab shows each agent's terminals, then the History tab grows as they commit and merge"></video>
-    <figcaption class="px-1 pt-2 font-mono text-[12px] text-faint">A recorded run: a lead and five agents build one application on Branches of their own. Work shows their terminals; History grows as they commit, merge and publish.</figcaption>
-  </figure>
 
   <section>
     <h2 id="install">Install</h2>
     <p>
-      The quickest way is to let a coding agent do it. Paste this into one running on the machine where dsh web will run,
-      in a folder holding a clone of the <a href={DSH_LAYERFS}>dsh-layerfs repository</a>:
+      The quickest way is to paste the agent install prompt below into a coding agent on the machine where
+      <code>dsh web</code> runs. It installs <code>dsh-layerfs</code>, builds a LayerFS 2.0 runtime in{' '}
+      <b><code>--profile release</code></b> from the latest <a href={`${GITHUB}/tree/${TAG}`}>LayerFS</a>{' '}
+      <code>main</code>, installs the Node SDK (<code>Node ≥ 24</code>), and pins the runtime in DSH.
     </p>
     <CopyPrompt prompt={prompt} label="Install prompt for your agent" bodyClass="max-h-[360px]" />
     <p>
-      It follows the six steps below and asks before anything it cannot do. Expect a few minutes for the first LayerFS
-      build.
+      Give the agent the three inputs it asks for (<code>WORK</code>, <code>DSH_PROFILE</code>, and{' '}
+      <code>DSH_RUNNING</code>). It does not edit DSH or LayerFS sources, never hand-edits{' '}
+      <code>LAYERFS_ROOT</code> (<code>~/.layerfs</code>), asks before restarting <code>dsh web</code> or stopping
+      machines with open Sandboxes, and verifies <code>--version --json</code> and <code>bundle.json</code> against
+      the remote <code>main</code> tip.
     </p>
 
     <details id="manual" class="group mt-5 scroll-mt-6 rounded-card border border-line bg-white open:shadow-[0_1px_0_#E2DED6]">
       <summary class="flex cursor-pointer list-none items-baseline gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
         <span class="font-mono text-[11px] text-ghost transition-transform group-open:rotate-90" aria-hidden="true">▶</span>
         <span class="font-mono text-[14.5px] font-semibold text-ink">Install step by step</span>
-        <span class="text-[14px] text-muted">six steps, without an agent</span>
+        <span class="text-[14px] text-muted">three parts, without an agent</span>
       </summary>
       <div class="border-t border-line-2 px-4 pt-3 pb-1">
-    <p>
-      You need Node 22.19 or newer and pnpm; a built <a href={dsh.partner!.url}>deepseek-harness</a> checkout (its own
-      README: <code>pnpm install &amp;&amp; pnpm run build</code>); Docker (Docker Desktop on macOS); and network access
-      for step 1. Below, <code>$DSH_LAYERFS</code> is the dsh-layerfs clone's absolute path, <code>$LAYERFS_SOURCE</code> a
-      <a href={GITHUB}>LayerFS</a> checkout at the commit in its <code>layerfs.json</code>, and <code>$DSH</code> the
-      deepseek-harness checkout's. The full guide, with every setting, is the <a href={`${DSH_LAYERFS}#readme`}>dsh-layerfs README</a>.
-    </p>
+        <p>
+          You need <b>Node ≥ 24</b> (<code>&gt;=24.9.0</code>), <code>python3</code>, a built{' '}
+          <a href={dsh.partner!.url}>deepseek-harness</a> checkout (<code>&gt;=0.2.2-rc.1 &lt;0.3.0</code>), and
+          LayerFS build, runtime, and sandbox container images already on the host. See{' '}
+          <a href={`${GITHUB}/blob/${TAG}/docs/general/parallel-worktrees.md`}>LayerFS parallel-worktrees</a> and the{' '}
+          <a href={`${DSH_BLOB}/README.md#install`}>dsh-layerfs README</a>.
+        </p>
 
-    <h3>1. Install LayerFS</h3>
-    <p>
-      Nothing is published yet, so build a Linux <code>layerfs-daemon</code> and the SDK's native addon in the Rust 1.85.1
-      image, from the repository root. A cold release build takes a few minutes; if it stops, run it again and Cargo keeps
-      what it compiled.
-    </p>
-    <Code code={build} lang="bash" theme="github-light" />
-    <p>Gather the build into one folder, the bundle (any folder Docker Desktop shares):</p>
-    <Code code={bundle} lang="bash" theme="github-light" />
-    <p>
-      That folder serves Linux. <b>macOS and Windows need a sealed bundle</b>: the worker checks every file against the
-      folder's <code>manifest.json</code> before it listens, and only LayerFS's <code>tools/worktree.py build</code> writes
-      one. The guide has its three commands.
-    </p>
-    <p>Then build the runtime image that Sandboxes and the macOS worker run, and note its ID:</p>
-    <Code code={image} lang="bash" theme="github-light" />
-    <p>
-      Agents' Bash calls use the <a href="/docs/sdk/agent/#layerfs"><code>layerfs</code> command</a>, the checkout's
-      <code>api/agent/cli/</code> folder. Link it and the packages once; neither command downloads anything:
-    </p>
-    <Code code={cli} lang="bash" theme="github-light" />
+        <h3>1. Build and link the plugin</h3>
+        <p><code>lib/</code> is not committed, so install dependencies from npm and build before linking:</p>
+        <Code code={pluginBuild} lang="bash" theme="github-light" />
 
-    <h3>2. Build the dsh bundle</h3>
-    <Code code={bundleBuild} lang="bash" theme="github-light" />
+        <h3>2. Build LayerFS from <code>main</code> in release mode</h3>
+        <p>
+          Both build tools default to debug, and a debug daemon makes Docker Workspaces several times slower. Always
+          pass <code>--profile release</code> (use <code>--platform linux</code> on Linux):
+        </p>
+        <Code code={layerfsBuild} lang="bash" theme="github-light" />
+        <p>Confirm the CLI commit matches <code>origin/main</code>, features include <code>machine</code>, <code>postgresql</code>, and <code>tls</code>, and the bundle is <code>release</code>:</p>
+        <Code code={verifyBuild} lang="bash" theme="github-light" />
 
-    <h3>3. Make a profile</h3>
-    <p>
-      Use a <code>DSH_HOME</code> of your own, so your usual <code>~/.dsh</code> is not touched. dsh's
-      <code>plugin</code> command makes the <code>web</code> profile and adds the bundle to it:
-    </p>
-    <Code code={profile} lang="bash" theme="github-light" />
-    <p>Install <code>dsh-layerfs</code> only; the demo bundle is not part of the release.</p>
-
-    <h3>4. Configure Live</h3>
-    <p>
-      dsh writes the profile's <code>cordis.patch.yml</code> as <code>[]</code>; replace it with the Host's settings. The
-      image is required everywhere, the bundle on macOS and the daemon on Linux:
-    </p>
-    <Code code={host} lang="yaml" theme="github-light" />
-    <p>
-      Keep the Host's <code>home</code> and <code>traceDir</code> in the OS temp area (the default): bash calls in Workspace
-      Write mode may only write there. Until the required settings are in, Init is refused with "LayerFS is not configured",
-      and <code>GET /layerfs/status</code> lists what is missing.
-    </p>
-
-    <h3>5. Start dsh web</h3>
-    <Code code={web} lang="bash" theme="github-light" />
-    <p>Open the printed <code>http://127.0.0.1:3090/?token=…</code> link.</p>
-
-    <h3>6. Check</h3>
-    <Code code={check} lang="bash" theme="github-light" />
-    <p>It runs the Host, simulator, model, playback and history tests.</p>
+        <h3>3. Install the Node SDK and pin the runtime</h3>
+        <p>
+          In the <code>dsh-layerfs</code> checkout, install the SDK matching the sealed build, then place{' '}
+          <code>bin/layerfs</code>, <code>bin/layerfs-daemon</code>, and <code>bundle/linux-&lt;arch&gt;/</code>{' '}
+          together in one build folder and pin it (restart <code>dsh web</code> and restart Docker/Lima machines on
+          the <b>Machines</b> page so workers move to the new build):
+        </p>
+        <Code code={pinSdk} lang="bash" theme="github-light" />
       </div>
     </details>
   </section>
 
   <section>
-    <h2 id="runs">Two real runs</h2>
-    <p>
-      On 2026-10-20, one dsh main agent and seven worker subagents on <code>deepseek-flash</code> took an empty LayerFS
-      project to a published, verified <code>main</code>, twice: a small app in under an hour and a hard one in an
-      afternoon. Every change went through the SDK as Branches, Commits, merges and publishes.
-    </p>
-    <div class="not-prose grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {runs.map((r) => (
-        <article class="flex flex-col rounded-card border border-line bg-white p-2.5">
-          <button type="button" data-zoom={r.shot} data-zoom-alt={r.alt} class="block cursor-zoom-in overflow-hidden rounded-ui border border-line-2 bg-[#F6F4EF] p-0" aria-label={`Enlarge: ${r.alt}`}>
-            <img src={r.shot} alt={r.alt} width={r.w} height={r.h} loading="lazy" decoding="async" class="block aspect-[16/10] h-auto w-full object-cover object-top" />
-          </button>
-          <div class="flex flex-1 flex-col px-1.5 pt-3 pb-1">
-            <h3 class="m-0 text-[17px] font-semibold text-ink">{r.name}</h3>
-            <p class="m-0 mt-0.5 text-[14px] leading-snug text-muted">{r.what}</p>
-            <dl class="m-0 mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13.5px]">
-              {r.rows.map(([k, v]) => (
-                <>
-                  <dt class="m-0 pt-px font-mono text-[12px] leading-[1.6] text-faint">{k}</dt>
-                  <dd class="m-0 text-ink-2">{v}</dd>
-                </>
-              ))}
-            </dl>
-            <a href={r.record} class="mt-auto inline-flex items-center gap-1 self-start pt-3 font-mono text-[12.5px] text-blue no-underline hover:underline">Full record →</a>
-          </div>
-        </article>
-      ))}
-    </div>
-    <p class="mt-3 text-[14px] text-muted">
-      Screenshots from the end of each run, taken with an earlier version of the tab, before it split into Work and
-      History.
-    </p>
-  </section>
-
-  <section>
-    <h2 id="tutorial">Your first session</h2>
-
-    <h3>1. Start a session on a project</h3>
-    <p>
-      In dsh web, start a new session. Its row has the preset chip, which reads <b>LayerFS × DSH minimalist</b>, and beside
-      it the <b>project chip</b>. Open the project chip and pick <b>New empty project</b>, or <b>Import project…</b> to
-      choose a folder and import it as a new project; a card under the chip shows the import's progress. The session's
-      project is fixed at its first bash call that uses it.
-    </p>
-
-    <h3>2. Switch to Workspace Write</h3>
-    <p>
-      Set the session's mode to <b>Workspace Write</b>. Bash calls then run in dsh's sandbox, which lets LayerFS write its
-      home and traces; subagents inherit the mode.
-    </p>
-
-    <h3>3. Give it a task</h3>
-    <p>
-      The preset already knows the SDK and its rules, so ask for work as you would any agent. Work that splits across
-      subagents shows the most. For example:
-    </p>
-    <CopyPrompt prompt={task} label="A first task" />
-
-    <h3>4. Watch the Work tab</h3>
-    <p>
-      <b>Work</b> sits beside Chat and Trajectory. Its chips are <code>main</code> and the Branches. On <code>main</code>
-      you see the Store's size and the project terminal, which prints every Branch call (fork, merge, publish) with the agent
-      that made it. A Branch's chip shows its <code>fs</code> terminal, the Store reads and writes on that Branch, and one
-      pane per Workspace mounted on it, with the commands run there. Calls appear in step with the run, and <b>Follow</b>
-      keeps up with the newest. Click a picture to enlarge it.
-    </p>
-    <div class="not-prose my-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {work.map(([src, alt, cap]) => (
-        <figure class="m-0 rounded-card border border-line bg-white p-2 shadow-[0_1px_0_#E2DED6]">
-          <button type="button" data-zoom={src} data-zoom-alt={alt} class="block w-full cursor-zoom-in overflow-hidden rounded-ui border-0 bg-transparent p-0" aria-label={`Enlarge: ${alt}`}>
-            <img src={src} width="1600" height="834" loading="lazy" decoding="async" alt={alt} class="block h-auto w-full" />
-          </button>
-          <figcaption class="px-1 pt-2 font-mono text-[12px] text-faint">{cap}</figcaption>
-        </figure>
-      ))}
-    </div>
-
-    <h3>5. Watch History grow</h3>
-    <p>
-      <b>History</b> draws every Branch and Commit, which agent made it, and the Layers on <code>main</code>, one per
-      publish. It grows as the agents work; <b>Play</b> replays it from the start. <b>File</b> shows the files at any
-      point and <b>Storage</b> what the Store holds.
-    </p>
-    <figure class="not-prose my-5 rounded-card overflow-hidden border border-line bg-white p-2 shadow-[0_1px_0_#E2DED6]">
-      <button type="button" data-zoom="/integrations/dsh-tutorial-history.webp" data-zoom-alt="The History tab: main with Layers L6 to L10, and agents' Branches forking, committing and merging around it" class="block w-full cursor-zoom-in overflow-hidden rounded-ui border-0 bg-transparent p-0" aria-label="Enlarge the History tab">
-        <img src="/integrations/dsh-tutorial-history.webp" width="1600" height="834" loading="lazy" decoding="async" alt="The History tab: main with Layers L6 to L10, and agents' Branches forking, committing and merging around it" class="block h-auto w-full" />
-      </button>
-      <figcaption class="px-1 pt-2 font-mono text-[12px] text-faint">History: 110 Commits on a dozen Branches, main at L10.</figcaption>
-    </figure>
-
-    <h3>6. Come back to it later</h3>
-    <p>
-      The sidebar's <b>LayerFS</b> page has one tab per project: where <code>main</code> is and what was published last,
-      History and Files side by side (click a History node to see the files at that point), <b>New LayerFS session</b> to
-      start another session on the project, and <b>Remove project…</b>, which asks for the project's name first.
-    </p>
-  </section>
-
-  <section>
     <h2 id="adds">What it adds</h2>
+    <p>
+      In DSH, <b>project sessions</b> belong to a LayerFS project while <b>normal sessions</b> belong to DSH
+      workspaces and keep stock behavior. Clicking the sidebar <b>LayerFS</b> row opens <b>Center</b> (Machines,
+      Resources, Doctor, Logs, Settings).
+    </p>
     <div class="not-prose grid grid-cols-1 gap-3 sm:grid-cols-2">
       {adds.map(([h, t]) => (
         <div class="rounded-card border border-line bg-white p-4">
@@ -343,34 +196,65 @@ const check = `cd "$DSH_LAYERFS" && pnpm test`;
       ))}
     </ol>
     <p class="mt-3">
-      A bash call in a session bound to a project gets the project, the SDK and a trace file per agent, in the plugin's
-      own <code>DSH_LAYERFS_*</code> names: dsh lets a plugin set only <code>DSH_*</code> names, and LayerFS reads only
-      <code>LAYERFS_*</code>, so the plugin's wrappers set each unset <code>LAYERFS_&lt;NAME&gt;</code> from its
-      <code>DSH_LAYERFS_&lt;NAME&gt;</code> before loading LayerFS. Each finished SDK call becomes a <code>plugin:layerfs/call</code> record in the calling
-      agent's own session, and the client plugin reads those records back to draw the tabs. Subagents are named by the
-      label their parent gave them.
+      One root folder—<code>LAYERFS_ROOT</code> (default <code>~/.layerfs</code>)—holds both the LayerFS home
+      (<code>layerfs.json</code>, Stores, machines, <code>secret/</code>, <code>job/</code>, <code>stat/</code>) and
+      this plugin’s per-install state under <code>&lt;folder&gt;/dsh</code> (<code>runtime.json</code>,{' '}
+      <code>sessions/</code>, <code>scratch/</code>, <code>bin/</code>). <b>Runtime → Change…</b> writes only the CLI
+      path (<code>&#123; cli &#125;</code>) to <code>runtime.json</code>; nothing is copied into the LayerFS home.
     </p>
     <p>
-      On Linux, the Host and the agents' scripts open the Store in their own process. On macOS the Mac runs no Store call
-      itself: <code>@layerfs/runtime</code> runs one long-lived Linux container per LayerFS home, <code>layerfs-worker</code>,
-      and every Store call of the Host and of agents' scripts runs there; agents get its endpoint as
-      <code>DSH_LAYERFS_WORKER_ENDPOINT</code>. On Windows the worker runs in a WSL2 distribution.
-      Agents start the project's numbered Sandboxes with <code>sandbox.create</code> and mount up to 16 Workspaces in each,
-      naming the Sandbox; each Sandbox closes itself two minutes after its last Workspace is unmounted.
+      Project sessions use the <code>LayerFS</code> agent preset in{' '}
+      <a href={`${DSH_BLOB}/cordis.patch.yml`}><code>cordis.patch.yml</code></a>, which removes host filesystem tools so
+      sessions on remote machines behave the same as host mounts: agents read and edit project files on{' '}
+      <code>$DSH_LAYERFS_BRANCH</code> through the <a href="/docs/sdk/cli/"><code>layerfs</code> CLI</a> or{' '}
+      <a href="/docs/sdk/"><code>@layerfs/node</code></a> (ESM-only under Node 24) and mount Workspaces in{' '}
+      <code>$DSH_LAYERFS_WS</code>’s Sandbox to run builds and tests.
     </p>
+
+    <h3>Host configuration (<code>layerfs</code> row in <code>cordis.patch.yml</code>)</h3>
+    <div class="table"><table>
+      <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+      <tbody>
+        {configRows.map(([k, d, m]) => (
+          <tr><td><code>{k}</code></td><td><code>{d}</code></td><td>{m}</td></tr>
+        ))}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2 id="runs">Recorded run</h2>
+    <p>
+      In <a href={`${DSH_BLOB}/docs/real_case/qv2-strata/README.md`}>Quarry v2 (Strata)</a>, nine DSH agents built a
+      SQLite 3.40-compatible engine in Rust inside a single LayerFS project (<code>qv2-store/qv2-strata</code>),
+      working across parallel lane Branches with Workspace commands and per-round merges to <code>main</code>:
+    </p>
+    <div class="not-prose rounded-card border border-line bg-white p-4">
+      <h3 class="m-0 text-[16px] font-semibold text-ink">Strata (Quarry v2 on LayerFS v2)</h3>
+      <dl class="m-0 mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[14px]">
+        {strata.map(([k, v]) => (
+          <>
+            <dt class="m-0 pt-px font-mono text-[12px] leading-[1.6] text-faint">{k}</dt>
+            <dd class="m-0 text-ink-2">{v}</dd>
+          </>
+        ))}
+      </dl>
+      <a href={`${DSH_BLOB}/docs/real_case/qv2-strata/README.md`} class="mt-3 inline-flex items-center gap-1 font-mono text-[12.5px] text-blue no-underline hover:underline">Full case report →</a>
+    </div>
   </section>
 
   <section>
     <h2 id="reference">Reference</h2>
+    <p>
+      Every bash call in a bound project session receives these environment variables (see{' '}
+      <a href={`${DSH_BLOB}/skills/dsh-layerfs/SKILL.md`}><code>SKILL.md</code></a>):
+    </p>
     <div class="table"><table>
-      <thead><tr><th>Name</th><th>What it holds</th></tr></thead>
+      <thead><tr><th>Variable</th><th>What it holds</th></tr></thead>
       <tbody>
-        <tr><td><code>DSH_LAYERFS_PROJECT</code></td><td>The project the session is bound to, with the deployment settings.</td></tr>
-        <tr><td><code>DSH_LAYERFS_SDK</code>, <code>DSH_LAYERFS_BACKEND</code></td><td>File URLs of the plugin's wrappers of <code>@layerfs/agent</code> and <code>@layerfs/backend</code>. Each wrapper first maps the plugin's <code>DSH_LAYERFS_*</code> names to LayerFS's own <code>LAYERFS_*</code> (keeping any already set), then exposes LayerFS's entry unchanged; LayerFS itself reads no <code>DSH_</code> name.</td></tr>
-        <tr><td><code>DSH_LAYERFS_SKILL</code>, <code>DSH_LAYERFS_CLI</code></td><td>The SDK skill agents read first, and the plugin's wrapper of the <a href="/docs/sdk/agent/#layerfs"><code>layerfs</code> command</a>, the checkout's <code>api/agent/cli/src/layerfs.js</code>.</td></tr>
-        <tr><td><code>DSH_LAYERFS_WORKER_ENDPOINT</code></td><td>macOS and Windows: the LayerFS home's worker, mapped to <code>LAYERFS_WORKER_ENDPOINT</code>.</td></tr>
-        <tr><td><code>DSH_LAYERFS_TRACE</code></td><td>The agent's trace file; the bash call id is the trace step.</td></tr>
-        <tr><td><code>/layerfs</code></td><td>The Host's web route, behind dsh's own connection checks: status, projects, Init jobs, a session's or project's state, and Files reads.</td></tr>
+        {envRows.map(([k, v]) => (
+          <tr><td><code>{k}</code></td><td>{v}</td></tr>
+        ))}
       </tbody>
     </table></div>
   </section>
@@ -378,37 +262,33 @@ const check = `cd "$DSH_LAYERFS" && pnpm test`;
   <section>
     <h2 id="limits">Limits</h2>
     <ul>
-      <li>Only dsh web is checked. dsh desktop serves the same web client but was not tested; the headless profile has no preset registry, so the preset is not offered there.</li>
-      <li>A session's project is fixed at its first bash call that uses it.</li>
-      <li>Sessions run in Workspace Write mode, and the Host's <code>home</code> and <code>traceDir</code> stay in the OS temp area: a mount anywhere else fails <code>PermissionDenied</code>.</li>
-      <li>Everything else follows <a href="/docs/platform/">Platform and limits</a>: Store calls need Linux and a local filesystem, which on macOS and Windows the LayerFS home's worker provides.</li>
+      <li>
+        Project execution runs on the project’s machine: <code>macos-host</code> and <code>linux-host</code> support
+        host mounts, while remote machines stay inside their Sandbox. Local shell commands use the selected scratch
+        folder and project commands run via{' '}
+        <code>"$DSH_LAYERFS_CLI" workspace exec "$DSH_LAYERFS_WS" '&lt;command&gt;' --stream</code>. User-selected
+        scratch folders can be shared across sessions and are never treated as disposable.
+      </li>
+      <li>
+        Tracing covers the managed CLI (<code>$DSH_LAYERFS_CLI</code>) and SDK (<code>$DSH_LAYERFS_SDK</code>). Direct
+        calls to another binary are not observed, and <code>workspace.exec</code> receives no invented checkpoint links.
+      </li>
+      <li>
+        Restore and branch never rewrite <a href="/docs/concepts/">history</a>: a restore forks a new Branch from the
+        checkpoint and remounts it, leaving the old Branch intact. Changing a session’s project owner after work starts
+        requires a new session.
+      </li>
+      <li>
+        Everything else follows <a href="/docs/platform/">Platform and limits</a>.
+      </li>
     </ul>
   </section>
-  <!-- One lightbox for every [data-zoom] picture on the page; Esc, the close button or a click outside closes it. -->
-  <dialog id="zoom" aria-label="Enlarged picture" class="m-auto w-[min(1400px,calc(100vw-32px))] max-w-none border-0 bg-transparent p-0 backdrop:bg-ink/80 backdrop:backdrop-blur-sm">
-    <div class="flex justify-end pb-2">
-      <button type="button" data-zoom-close class="inline-flex items-center gap-2 rounded-ui border border-white/30 bg-ink/60 px-3 py-1.5 font-mono text-[13px] tracking-[0.04em] text-white hover:border-white">
-        CLOSE <span aria-hidden="true">✕</span>
-      </button>
-    </div>
-    <img alt="" class="block h-auto max-h-[calc(100dvh-96px)] w-full rounded-card bg-white object-contain shadow-2xl" />
-  </dialog>
 </DocsLayout>
 
 <script>
-  const zoom = document.getElementById('zoom') as HTMLDialogElement;
-  const big = zoom.querySelector('img')!;
-  document.querySelectorAll<HTMLElement>('[data-zoom]').forEach((el) =>
-    el.addEventListener('click', () => {
-      big.src = el.dataset.zoom!;
-      big.alt = el.dataset.zoomAlt || '';
-      zoom.showModal();
-    }),
-  );
-  zoom.querySelector('[data-zoom-close]')!.addEventListener('click', () => zoom.close());
-  zoom.addEventListener('click', (e) => { if (e.target === zoom) zoom.close(); });
-  // A link to #manual opens the folded step-by-step install.
-  const manual = document.getElementById('manual') as HTMLDetailsElement;
-  if (location.hash === '#manual') manual.open = true;
-  addEventListener('hashchange', () => { if (location.hash === '#manual') manual.open = true; });
+  const manual = document.getElementById('manual') as HTMLDetailsElement | null;
+  if (manual) {
+    if (location.hash === '#manual') manual.open = true;
+    addEventListener('hashchange', () => { if (location.hash === '#manual') manual.open = true; });
+  }
 </script>

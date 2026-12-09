@@ -1,0 +1,99 @@
+---
+// Shared backend toggle bar and metadata strip for 2.0 benchmark pages that present
+// SQLite (normal) and PostgreSQL (synchronous_commit=local) results side by side or one
+// backend at a time.
+interface BackendMeta {
+  id: 'sqlite' | 'postgresql';
+  label: string;
+  date: string;
+  commit: string;
+  machine: string;
+  profile: string;
+  reportUrl: string;
+}
+
+const {
+  backends,
+  defaultMode = 'both',
+  extraNote,
+} = Astro.props as {
+  backends: [BackendMeta, BackendMeta];
+  defaultMode?: 'both' | 'sqlite' | 'postgresql';
+  extraNote?: string;
+};
+
+const options = [
+  { id: 'both', label: 'Side by side' },
+  { id: 'sqlite', label: 'SQLite only' },
+  { id: 'postgresql', label: 'PostgreSQL only' },
+] as const;
+---
+<div class="mt-6 flex flex-col gap-3">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div role="tablist" aria-label="Backend view" data-backend-tabs class="inline-flex rounded-ui border border-line bg-white p-0.5">
+      {options.map((opt) => (
+        <button
+          type="button"
+          role="tab"
+          data-backend-tab={opt.id}
+          aria-selected={opt.id === defaultMode ? 'true' : 'false'}
+          class="cursor-pointer rounded-[4px] border-0 bg-transparent px-2.5 py-1 font-mono text-[12px] text-ink-2 aria-selected:bg-blue-pale aria-selected:text-blue aria-selected:ring-1 aria-selected:ring-blue/40"
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+    <p class="m-0 font-mono text-[11.5px] text-faint">
+      One sample per row · uncontrolled caches (INELIGIBLE) · pre-release main
+    </p>
+  </div>
+
+  {extraNote && (
+    <p role="note" class="m-0 rounded-card border border-line border-l-[3px] border-l-blue bg-blue-pale/55 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-ink-2">
+      {extraNote}
+    </p>
+  )}
+
+  <div class="grid grid-cols-1 gap-3 md:grid-cols-2" data-backend-grid data-mode={defaultMode}>
+    {backends.map((b) => (
+      <div data-backend-col={b.id} class="rounded-card border border-line bg-white px-4 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-mono text-[13px] font-semibold text-ink">{b.label}</span>
+          <a href={b.reportUrl} target="_blank" rel="noopener" class="font-mono text-[11px] text-blue no-underline hover:underline">
+            report.md ({b.date}) ↗
+          </a>
+        </div>
+        <dl class="m-0 mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 font-mono text-[11px] leading-[17px]">
+          <dt class="text-ghost">Commit</dt>
+          <dd class="m-0 text-ink-2"><code>{b.commit.slice(0, 10)}</code> (pre-release main)</dd>
+          <dt class="text-ghost">Profile</dt>
+          <dd class="m-0 text-ink-2">{b.profile}</dd>
+          <dt class="text-ghost">Machine</dt>
+          <dd class="m-0 text-ink-2">{b.machine}</dd>
+        </dl>
+      </div>
+    ))}
+  </div>
+</div>
+
+<style is:global>
+  [data-backend-grid][data-mode='sqlite'],
+  [data-backend-grid][data-mode='postgresql'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+</style>
+
+<script>
+  const tabs = document.querySelectorAll<HTMLButtonElement>('[data-backend-tab]');
+  const applyMode = (mode: string) => {
+    tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.backendTab === mode)));
+    document.querySelectorAll<HTMLElement>('[data-backend-col]').forEach((el) => {
+      const target = el.dataset.backendCol;
+      el.hidden = mode !== 'both' && target !== mode;
+    });
+    document.querySelectorAll<HTMLElement>('[data-backend-grid]').forEach((grid) => {
+      grid.dataset.mode = mode;
+    });
+  };
+  tabs.forEach((t) => t.addEventListener('click', () => applyMode(t.dataset.backendTab!)));
+</script>

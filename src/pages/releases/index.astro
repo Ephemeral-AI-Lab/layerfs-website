@@ -1,9 +1,10 @@
 ---
 import Base from '../../layouts/Base.astro';
 import ReleasesPage from '../../components/releases/ReleasesPage.astro';
-// noindex while the page is a placeholder: out of search, the sitemap and llms.txt until
-// release notes exist.
 ---
-<Base title="Releases · LayerFS" description="What changed in each version and how to upgrade." noindex>
+<Base
+  title="Releases · LayerFS"
+  description="LayerFS changelog: what changed in each release, compatibility and breaking changes, verification evidence, and upgrade notes."
+>
   <ReleasesPage />
 </Base>

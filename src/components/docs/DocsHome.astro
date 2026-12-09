@@ -14,8 +14,13 @@ import { entry, sections } from './nav';
 import { ideas } from '../main/page3/ideas';
 import Lockup from '../Lockup.astro';
 import { integrations, STATUS } from './integrations';
+import { SUPPORT_MATRIX } from '../architecture/support';
 
 const dsh = integrations.find((i) => i.id === 'dsh')!;
+const hostLabels = { macos: 'macOS', linux: 'Linux', windows: 'Windows' } as const;
+const hostPlatforms = SUPPORT_MATRIX.hosts
+  .filter((h) => h.platforms.some((p) => p.platform === 'host' && p.backend !== null))
+  .map((h) => hostLabels[h.host]);
 
 // The two setups the switch offers; LayerFS × DSH is shown first. Each has its own lede,
 // steps, prompt and requirement line; the switch shows one set and hides the other.
@@ -23,10 +28,10 @@ const paths = [
   {
     id: 'dsh',
     tab: 'LayerFS × DSH',
-    lede: 'Your coding agent installs LayerFS and its DeepSeek Harness plugin. Then every agent in dsh works on its own Branch, and you watch them all, live.',
+    lede: 'Your coding agent installs LayerFS 1.1.0 and its DeepSeek Harness plugin. Then every agent in dsh works on its own Branch, and you watch them all, live.',
     steps: ['Copy the prompt', 'Paste it into your agent', 'Open dsh web and watch every Branch grow'],
     prompt: dshPrompt,
-    needs: 'Needs Node 22.19+, pnpm and Docker (Docker Desktop on macOS)',
+    needs: 'Runs on LayerFS 1.1.0 · Needs Node 22.19+, pnpm and Docker (Docker Desktop on macOS)',
     more: { href: '/docs/integrations/dsh/', text: 'See it first →' },
   },
   {
@@ -35,7 +40,7 @@ const paths = [
     lede: 'Setting LayerFS up is a prompt for your coding agent. It reads the setup guide, builds what it needs and works on a Branch of its own, where every tool call is a Commit.',
     steps: ['Copy the prompt', 'Paste it into your agent', 'It works on its own Branch'],
     prompt,
-    needs: 'Needs a Linux host, Docker Engine and Node 20+',
+    needs: `Needs ${hostPlatforms.join(' or ')} (no Docker needed in host mode), Node 22+ and Cargo 1.85.1`,
     more: { href: '/docs/sdk/', text: 'SDK reference →' },
   },
 ];

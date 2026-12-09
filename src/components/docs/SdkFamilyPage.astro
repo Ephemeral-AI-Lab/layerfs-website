@@ -1,0 +1,78 @@
+---
+// One SDK family reference page (/docs/sdk/<family>/), driven entirely by sdk-data.ts.
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+import SkillRef from './SkillRef.astro';
+import Method from './Method.astro';
+import { WORK_FAMILY_IDS, formatInlineSdk, type SkillPart } from './sdk-calls';
+import { SDK_SOURCE, type SdkFamily } from './sdk-data';
+
+const { family } = Astro.props as { family: SdkFamily };
+const isWorkGroup = (WORK_FAMILY_IDS as readonly string[]).includes(family.id);
+const groupLabel = isWorkGroup ? 'Work' : 'Admin';
+const hasFamilyErrors = Boolean(family.familyErrorsNote || family.familyErrors.length > 0);
+const hasNext = family.familyErrors.some((r) => Boolean(r.next));
+
+const toc = [
+  { id: 'calls', text: 'Calls' },
+  ...family.calls.map((c) => ({ id: c.anchor, text: c.name })),
+  ...(hasFamilyErrors ? [{ id: 'family-errors', text: 'Family errors' }] : []),
+];
+---
+<DocsLayout current={`/docs/sdk/${family.id}/`} toc={toc}>
+  <DocHero eyebrow={`SDK reference · ${groupLabel}`} title={family.title}>
+    <p class="lede"><Fragment set:html={formatInlineSdk(family.summary)} /></p>
+    <p class="m-0 mt-2 flex flex-wrap items-center gap-2 font-mono text-[12px]">
+      <span class="rounded-tag bg-blue-pale px-2 py-0.5 text-blue">{family.callCount} calls</span>
+      <span class="rounded-tag bg-[#F0EEE8] px-2 py-0.5 text-faint">MCP {family.mcpGroup}</span>
+      <span class="rounded-tag border border-line bg-white px-2 py-0.5 text-muted">{SDK_SOURCE.ref}</span>
+    </p>
+  </DocHero>
+  <SkillRef part={family.id as SkillPart} />
+
+  <section>
+    <h2 id="calls">Calls</h2>
+    <div class="table"><table>
+      <thead><tr><th>Call</th><th>MCP</th><th>CLI form</th></tr></thead>
+      <tbody>
+        {family.calls.map((c) => (
+          <tr>
+            <td><a href={`#${c.anchor}`}><code>{c.name}</code></a></td>
+            <td class="whitespace-nowrap font-mono text-[12.5px] text-muted">{c.mcp}</td>
+            <td class="font-mono text-[12.5px] text-ink-2"><code>{c.signatures.cli}</code></td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  </section>
+
+  {family.calls.map((call) => <Method call={call} />)}
+
+  {hasFamilyErrors && (
+    <section>
+      <h2 id="family-errors">Family errors</h2>
+      {family.familyErrorsNote && <p set:html={formatInlineSdk(family.familyErrorsNote)} />}
+      {family.familyErrors.length > 0 && (
+        <div class="table"><table>
+          <thead><tr><th>Refusal</th><th>When</th>{hasNext && <th>Next</th>}</tr></thead>
+          <tbody>
+            {family.familyErrors.map((r) => (
+              <tr>
+                <td class="whitespace-normal!" set:html={formatInlineSdk(r.code)} />
+                <td set:html={formatInlineSdk(r.when)} />
+                {hasNext && <td set:html={r.next ? formatInlineSdk(r.next) : '—'} />}
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      )}
+    </section>
+  )}
+
+  <p class="mt-8 font-mono text-[12.5px] text-muted">
+    Source specification:{' '}
+    <a href={family.githubUrl} target="_blank" rel="noopener">
+      <code>{SDK_SOURCE.path}/{family.id}.md</code> at {SDK_SOURCE.ref} <span aria-hidden="true">↗</span>
+    </a>
+  </p>
+</DocsLayout>

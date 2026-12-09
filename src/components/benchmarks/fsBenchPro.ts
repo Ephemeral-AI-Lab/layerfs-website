@@ -4,31 +4,9 @@
 // different columns, so each gets its own reader into one row shape; results are copied,
 // never recomputed: FAIL stays FAIL, WARN stays WARN, N/A never becomes a number.
 
-const files = import.meta.glob('/data/fs-bench-pro/*/*.csv', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+import { parseCsv } from './csv';
 
-// RFC 4180: quoted fields may hold commas, quotes ("") and newlines.
-export function parseCsv(text: string): Record<string, string>[] {
-  const rows: string[][] = [];
-  let row: string[] = [], field = '', quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
-      else if (ch === '"') quoted = false;
-      else field += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') { row.push(field); field = ''; }
-    else if (ch === '\n' || ch === '\r') {
-      if (ch === '\r' && text[i + 1] === '\n') i++;
-      row.push(field); field = '';
-      if (row.some((f) => f !== '')) rows.push(row);
-      row = [];
-    } else field += ch;
-  }
-  if (field !== '' || row.length) { row.push(field); rows.push(row); }
-  const [head, ...body] = rows;
-  return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
-}
+const files = import.meta.glob('/data/fs-bench-pro/*/*.csv', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 const csv = (version: string, kind: 'performance' | 'verification') => {
   const key = Object.keys(files).find((k) => k.endsWith(`/v${version}/benchmark-${kind}.csv`));
@@ -60,7 +38,7 @@ export interface Release {
   breakBefore?: string;
 }
 
-const REPO = 'https://github.com/Ephemeral-AI-Lab/layerfs/blob/main/release-notes';
+const REPO = 'https://github.com/Ephemeral-AI-Lab/layerfs/blob/v1.1.0/docs/release-notes';
 const s = (ns: string) => (ns === '' ? null : Number(ns) / 1e9);
 
 function proofs(version: string) {
