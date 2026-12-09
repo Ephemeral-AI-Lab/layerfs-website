@@ -1,0 +1,22 @@
+{
+  "version": "1.1.0",
+  "tag": "v1.1.0",
+  "title": "LayerFS v1.1.0",
+  "date": "2026-10-24",
+  "prerelease": false,
+  "latest": true,
+  "links": [
+    {
+      "label": "GitHub release",
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/releases/tag/v1.1.0"
+    },
+    {
+      "label": "Release record",
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v1.1.0/docs/release-notes/1.1.0/README.md"
+    },
+    {
+      "label": "API wiki",
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v1.1.0/api/README.md"
+    }
+  ]
+}

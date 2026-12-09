@@ -1,0 +1,23 @@
+{
+  "version": "1.0.0",
+  "tag": "v1.0.0",
+  "title": "LayerFS v1.0.0",
+  "subtitle": "first official release",
+  "date": "2026-10-21",
+  "prerelease": false,
+  "latest": false,
+  "links": [
+    {
+      "label": "GitHub release",
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/releases/tag/v1.0.0"
+    },
+    {
+      "label": "README",
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v1.0.0/README.md"
+    },
+    {
+      "label": "JavaScript SDK guide",
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v1.0.0/sdk/js/README.md"
+    }
+  ]
+}

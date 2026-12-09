@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0-rc.2",
+  "tag": "v2.0.0-rc.2",
+  "title": "LayerFS v2.0.0-rc.2",
+  "subtitle": "2.0 pre-release",
+  "date": "2026-12-01",
+  "prerelease": true,
+  "latest": false,
+  "migration": {
+    "banner": "2.0 breaks 1.1 code, homes and Stores",
+    "label": "Migration guide (v2.0.0-rc.2)",
+    "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0-rc.2/docs/versioned/2.0.0/migration.md"
+  },
+  "links": [
+    {
+      "label": "GitHub release",
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/releases/tag/v2.0.0-rc.2"
+    },
+    {
+      "label": "Release record",
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0-rc.2/docs/release-notes/2.0.0/README.md"
+    },
+    {
+      "label": "2.0.0 manual",
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0-rc.2/docs/versioned/2.0.0/README.md"
+    }
+  ]
+}
