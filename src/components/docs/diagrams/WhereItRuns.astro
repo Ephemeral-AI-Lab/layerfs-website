@@ -1,5 +1,6 @@
 ---
 // Where LayerFS 2.0 runs across macOS, Linux, and Windows.
+import { TAG } from '../../nav';
 import { C } from './palette';
 
 const hosts = [
@@ -96,7 +97,7 @@ const hosts = [
     route across macOS, Linux, and Windows. macOS runs process Sandboxes or --host over loopback NFSv3 on macos-host,
     plus Linux namespaces and FUSE inside docker, apple-container, and lima VMs. Linux runs namespaces Sandboxes
     (as root) or unprivileged --host mounts over FUSE on linux-host, plus docker. Windows has no native build or
-    Sandbox backend in v2.0.0-rc.2; its table row defines routing for SQLite via a WSL2 worker and PostgreSQL
+    Sandbox backend in {TAG}; its table row defines routing for SQLite via a WSL2 worker and PostgreSQL
     in-process where built.
   </desc>
   <defs>

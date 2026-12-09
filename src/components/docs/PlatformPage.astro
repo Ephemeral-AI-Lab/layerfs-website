@@ -1,14 +1,13 @@
 ---
-// Docs Platform and limits, aligned to upstream v2.0.0-rc.2 (ae1fa30241).
+// Docs Platform and limits, aligned to upstream LayerFS 2.0 (TAG in src/components/nav.ts).
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
 import Figure from './diagrams/Figure.astro';
 import WhereItRuns from './diagrams/WhereItRuns.astro';
+import { GITHUB, TAG } from '../nav';
 import { SUPPORT_MATRIX, supportRows } from '../architecture/support';
 
-// Keep pinned to the same tag as src/components/architecture/ArchitecturePage.astro.
-const TAG = 'v2.0.0-rc.2';
-const GH = `https://github.com/Ephemeral-AI-Lab/layerfs/blob/${TAG}/docs`;
+const GH = `${GITHUB}/blob/${TAG}/docs`;
 
 const toc = [
   { id: 'platforms', text: 'Supported platforms' },

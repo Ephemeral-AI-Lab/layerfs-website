@@ -4,11 +4,20 @@ import Page1 from '../components/main/Page1.astro';
 import Page2 from '../components/main/Page2.astro';
 import Page3 from '../components/main/Page3.astro';
 import { GITHUB, VERSION } from '../components/nav';
+import { SUPPORT_MATRIX } from '../components/architecture/support';
 
 // Structured data for search engines and AI answers: the project, who makes it, and the
 // release video. Keep the facts in step with the docs (license, platform, version).
 const site = 'https://layerfs.ai';
-const description = 'LayerFS is an open-source (MIT) filesystem for AI coding agents. Every tool call can mount a complete, writable Workspace over shared committed history, do its work and commit what it changed; agents in many Sandboxes on one Linux host share one Store, forks copy no files, and stored content is deduplicated and compressed.';
+const HOST_LABELS: Record<(typeof SUPPORT_MATRIX.hosts)[number]['host'], string> = {
+  macos: 'macOS',
+  linux: 'Linux',
+  windows: 'Windows',
+};
+const runtimePlatform = SUPPORT_MATRIX.hosts
+  .filter((h) => h.platforms.some((p) => p.backend !== null))
+  .map((h) => HOST_LABELS[h.host]);
+const description = 'LayerFS is an open-source (MIT) filesystem for AI coding agents. Every tool call can mount a complete, writable Workspace over shared committed history, do its work and commit what it changed; agents in Sandboxes or host mounts across macOS and Linux share one Store (local SQLite or cross-machine PostgreSQL), forks copy no files, and stored content is deduplicated and compressed.';
 const jsonld = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -24,7 +33,7 @@ const jsonld = {
       license: 'https://opensource.org/licenses/MIT',
       version: VERSION.replace(/^v/, ''),
       programmingLanguage: ['Rust', 'TypeScript'],
-      runtimePlatform: 'Linux',
+      runtimePlatform,
       author: { '@id': site + '/#org' },
     },
     {

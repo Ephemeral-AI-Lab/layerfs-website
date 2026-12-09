@@ -12,9 +12,10 @@ export const SDK_BEFORE = 'v1.0.0';
 // True while VERSION has not moved past SDK_BEFORE: the packages are not released yet.
 export const UNRELEASED = VERSION === SDK_BEFORE;
 export const GITHUB = 'https://github.com/Ephemeral-AI-Lab/layerfs';
-// The version badge and Releases links open this version's release notes on GitHub; the
-// site's own /releases/ page stays a placeholder until it is designed.
-export const RELEASES = `${GITHUB}/releases/tag/${VERSION}`;
+// Pinned upstream tag for 2.0 docs and architecture GitHub links.
+export const TAG = 'v2.0.0-rc.2';
+// The version badge and Releases links open the site's changelog at /releases/.
+export const RELEASES = '/releases/';
 
 // `short` is the label between 768px and 1024px, where the full one doesn't fit.
 export const pages: { label: string; short?: string; href: string }[] = [

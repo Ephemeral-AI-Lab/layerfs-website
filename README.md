@@ -35,22 +35,28 @@ src/
     docs/index.astro           /docs/
     docs/core-ideas.astro      /docs/core-ideas/
     docs/concepts.astro        /docs/concepts/
-    docs/sdk.astro             /docs/sdk/
+    docs/sdk/index.astro       /docs/sdk/
+    docs/sdk/[family].astro    /docs/sdk/<family>/ (10 SDK family pages)
+    docs/sdk/cli.astro         /docs/sdk/cli/
+    docs/sdk/agent.astro       /docs/sdk/agent/ (noindex redirect to /docs/sdk/cli/)
+    docs/migration.astro       /docs/migration/ (coming from 1.1.0)
     docs/platform.astro        /docs/platform/
     docs/help.astro            /docs/help/
     docs/compare.astro         /docs/compare/ (LayerFS against git worktrees, copies, overlayfs, snapshots)
     docs/integrations/         /docs/integrations/ and /docs/integrations/dsh/
+    plugins/                   /plugins/, /plugins/<id>/, and /plugins/submit/
     architecture/index.astro   /architecture/
     benchmarks/index.astro     /benchmarks/
     benchmarks/fs-bench/       /benchmarks/fs-bench/ (LayerFS against Cloudflare Computer)
     benchmarks/dsh-dedup/      /benchmarks/dsh-dedup/ (157 snapshots: LayerFS against Btrfs, then Git)
     benchmarks/fs-bench-pro/   /benchmarks/fs-bench-pro/
     releases/index.astro       /releases/
+    changelog.astro            /changelog/ (noindex redirect to /releases/)
     blog/index.astro           /blog/
   layouts/Base.astro           <head>, header, footer
   components/
     Header.astro, Footer.astro
-    nav.ts                     header and footer links, the current version
+    nav.ts                     header and footer links, the current version, and the pinned 2.0 tag
     GitHubIcon.astro           the GitHub mark
     Mark.astro                 the LayerFS mark (SVG)
     Lockup.astro               LayerFS × partner: our mark, a grey ×, the partner's own mark at the
@@ -68,7 +74,7 @@ src/
       page3/smil.ts            shared loop timing helpers for the scenes
     docs/
       nav.ts                   the docs sidebar: six sections; a one-page section's entries
-                               are anchors on its page
+                               are anchors on its page; SDK families and Integrations link to pages of their own
       DocsLayout.astro         header, sidebar, page, on-this-page, previous / next
       Sidebar.astro            sections as folders, pages as files, SDK families as nested
                                folders of calls; scrolls on its own; unwritten pages say "soon"
@@ -76,9 +82,11 @@ src/
       CopyPrompt.astro         a prompt box with a copy button
       IdeaIcon.astro           each core idea's pixel icon
       IdeaCard.astro           one core-idea card, animated scene included, for the docs
-      Method.astro             one SDK call: signature, result, refusals
-      sdk-calls.ts             the 29 SDK calls by family, and the agent skill's file links
-      SkillRef.astro           the "Agent skill" line under each SDK heading (GitHub links)
+      Method.astro             one SDK call: signature, result, refusals, examples
+      sdk-data.ts              build-time parser and dataset for vendored SDK docs (data/sdk/2.0.0/*.md)
+      sdk-calls.ts             Work/Admin SDK family grouping, public refusal codes, skill links, formatting
+      SkillRef.astro           the "Reference" line under SDK headings (pinned GitHub links)
+      ReleaseNote.astro        pre-release banner shown on SDK and migration pages while on an -rc tag
       DocsHome.astro           /docs/: one screen from 1280×700; headline, the install prompt
                                (scrolls in its box), sections 01–06 (Integrations lists each one); the 14 agents float beside it
       install-prompt.ts        the install prompt's text, shown on the docs home
@@ -86,7 +94,9 @@ src/
       IdeaProse.astro          each idea's brief and How it works
       Example.astro            one example as a terminal that types its calls, then their output
       examples.ts              each SDK operation's examples, 0–3 per call (example output)
-      ConceptsPage.astro       /docs/concepts/: the concepts on one page, in six sections
+      CallExample.astro        side-by-side Node and CLI example block
+      cli-examples.ts          CLI step definitions paired with Node examples
+      ConceptsPage.astro       /docs/concepts/: the concepts on one page, in seven sections
       ConflictDemo.astro       Concepts: a conflict scene above the terminal that drives it
       conflict-demos.ts        the four conflict demos' calls (Commit / Branch merge × files / .lww)
       diagrams/
@@ -94,22 +104,30 @@ src/
         palette.ts             the diagrams' colours (site tokens and scene colours)
         ConflictLoop.astro     Concepts: fixing a Workspace conflict (no longer used on the page)
         ConflictScenes.astro   Concepts: the four conflict demos' scenes, shown step by step
+        MachinesStores.astro   Concepts: Home, machines, Stores, Backup and read-only Doctors
         OverviewMap.astro      Concepts: Store history, a Sandbox's Workspaces, your process
         PublishOverwrite.astro Concepts: publishing directly vs merging main in first
         SandboxWorkspace.astro Concepts: Workspace layers and one Bash call's lifecycle
-        StoreOpeners.astro     Concepts: one Store file, many openers, one write lane
-        TwoRoutes.astro        SDK: Store calls in-process, sandbox calls via Docker
-        WhereItRuns.astro      Platform: one Linux host vs unsupported places
+        StoreOpeners.astro     Concepts: one Store file/DB, many openers, one publish lane
+        WhereItRuns.astro      Platform: call routing across macOS, Linux, and Windows (SQLite & PostgreSQL)
         TwoWriters.astro       Concepts: two agents on one Branch, different vs same file
-      SdkPage.astro            /docs/sdk/: the client, the four groups' 29 calls, errors
-      PlatformPage.astro       /docs/platform/: platforms, durability, concurrency, limits, not saved
-      HelpPage.astro           /docs/help/: troubleshooting cards, FAQ asked by agents, glossary
+      SdkOverviewPage.astro    /docs/sdk/: CLI, @layerfs/node, @layerfs/mcp, families, conventions and errors
+      SdkFamilyPage.astro      /docs/sdk/<family>/: per-family SDK reference driven by sdk-data.ts
+      SdkCliPage.astro         /docs/sdk/cli/: the native layerfs CLI flags, exit codes and command index
+      MigrationPage.astro      /docs/migration/: upgrading from LayerFS 1.1.0 to 2.0
+      PlatformPage.astro       /docs/platform/: platforms (from SUPPORT.json), durability, concurrency, limits, unsupported, not saved
+      HelpPage.astro           /docs/help/: 13 refusal codes, doctor diagnostics, FAQ, glossary
+      ComparePage.astro        /docs/compare/: LayerFS against git worktrees, copies, overlayfs, snapshots
       integrations.ts          every integration (LayerFS × name): status, blurb, page, logo; read by the
                                sidebar, the Integrations page and the docs home's Integrations card
       IntegrationsPage.astro   /docs/integrations/: one card per integration
       DshPage.astro            /docs/integrations/dsh/: the dsh-layerfs bundle, from dsh/README.md
+      dsh-prompt.ts            the DSH install prompt
       DocHero.astro            a docs page header with floating pixel agents beside the title
-    architecture/ArchitecturePage.astro  how LayerFS works (placeholder)
+    architecture/
+      ArchitecturePage.astro   /architecture/: how LayerFS 2.0 works (layers, store, routing, sessions, backends)
+      support.ts               platform support matrix loader from data/support/2.0.0/SUPPORT.json
+      diagrams/                Layers, StoreModel, Routes, WorkspaceSession, CommitFlow
     benchmarks/
       BenchmarksPage.astro     /benchmarks/: one card per suite, and how every suite is measured
       fsBench.ts               reads each release's fs-bench CSVs (results, environment) into one pair
@@ -125,13 +143,18 @@ src/
       Chip.astro               one result as recorded (PASS, EXCEPTION, WARN, MISS, FAIL, REUSED, N/A)
       fsBenchPro.ts            reads each release's fs-bench-pro CSVs into one row shape
       FsBenchProPage.astro     releases, families by release, every case on a log axis
-    releases/ReleasesPage.astro          the changelog (placeholder)
+    releases/
+      ReleasesPage.astro       /releases/: changelog built from data/releases/
+      releases.ts              release notes and preview release loader
     blog/BlogPage.astro        the blog index (placeholder)
     demo/sim.js                demo model: Branches, Sandboxes, Workspaces, call spans
     demo/OrchestrationDemo.jsx demo view (Preact): tabs, terminals, Store and Sandbox panels
     demo/Trace.jsx             history: Branch tree × time, one dot per Commit
   styles/global.css            Tailwind import, theme tokens, keyframes
 data/
+  sdk/2.0.0/                   vendored upstream SDK docs and source.json
+  support/2.0.0/               vendored upstream SUPPORT.json
+  releases/                    release notes and previews.json
   fs-bench/v<version>/         each release's fs-bench CSVs, as in the LayerFS repo's benchmark/data/fs-bench
   dsh-dedup/v<version>/        each release's dsh-dedup CSVs, as in the LayerFS repo's benchmark/data/dsh-dedup
   fs-bench-pro/v<version>/     each release's benchmark CSVs, as in the LayerFS repo's benchmark/data/fs-bench-pro
@@ -148,6 +171,8 @@ public/
 worker/
   index.js                     answers byte-range requests for the videos, which the assets layer cannot
 scripts/
+  vendor-sdk.mjs               vendors upstream docs/architecture/api/sdk/*.md from a git ref
+  check-sdk-data.mjs           validates sdk-data.ts before astro build
   seo.mjs                      runs after astro build: sitemap.xml, llms.txt and llms-full.txt from dist/
 ```
 

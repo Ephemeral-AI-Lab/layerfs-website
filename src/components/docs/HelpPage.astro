@@ -1,9 +1,10 @@
 ---
 // Docs Help: public refusal codes + fix lines, <family> doctor diagnostics, FAQ, and glossary.
-// Grounded in LayerFS v2.0.0-rc.2 (docs/architecture/api/calls/errors-and-events.md,
+// Grounded in LayerFS 2.0 (TAG in src/components/nav.ts: docs/architecture/api/calls/errors-and-events.md,
 // docs/architecture/control/doctor/README.md, docs/architecture/glossary.md,
 // and docs/versioned/2.0.0/{calls,doctor,limitations,machines-and-stores}.md).
 import { Code } from 'astro:components';
+import { TAG } from '../nav';
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
 
@@ -152,7 +153,7 @@ const faq: [string, string, string][] = [
   [
     'frog',
     'How do I install LayerFS 2.0?',
-    'In <code>v2.0.0-rc.2</code>, the native <code>layerfs</code> CLI, <code>@layerfs/node</code> (Node 22+ ESM), and <code>@layerfs/mcp</code> live in <code>api/</code> of the LayerFS repository and are built from source rather than published to npm. Configuration uses a single root variable, <code>LAYERFS_ROOT</code> (default <code>~/.layerfs</code>), replacing the 1.1 <code>LAYERFS_*</code> variables. See <a href="/docs/">Docs home</a> and the <a href="/docs/sdk/">SDK reference</a>.',
+    'In <code>' + TAG + '</code>, the native <code>layerfs</code> CLI, <code>@layerfs/node</code> (Node 22+ ESM), and <code>@layerfs/mcp</code> live in <code>api/</code> of the LayerFS repository and are built from source rather than published to npm. Configuration uses a single root variable, <code>LAYERFS_ROOT</code> (default <code>~/.layerfs</code>), replacing the 1.1 <code>LAYERFS_*</code> variables. See <a href="/docs/">Docs home</a> and the <a href="/docs/sdk/">SDK reference</a>.',
   ],
   [
     'bot',
@@ -208,7 +209,7 @@ const faqLd = {
   mainEntity: faq.map(([, q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: plain(a) } })),
 };
 
-// [term, definition (HTML)] — aligned with upstream docs/architecture/glossary.md (v2.0.0-rc.2)
+// [term, definition (HTML)] — aligned with upstream docs/architecture/glossary.md (TAG)
 const glossary: [string, string][] = [
   ['Branch', 'A named line of Commits in a project, with a base Layer and an optional head Commit. <code>main</code> is not a Branch.'],
   ['Commit', 'An immutable history record: a complete filesystem root, its parent, the base Layer it was built from, an optional second parent, and metadata. Also <code>workspace.commit</code>, which seals the active overlay generation and saves one.'],
