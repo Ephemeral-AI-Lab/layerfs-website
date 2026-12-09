@@ -27,7 +27,7 @@ const migration = prerelease?.migration ?? latestRelease?.migration;
       {prerelease && (
         <a
           href={`#${prerelease.id}`}
-          class="inline-flex items-center gap-1.5 rounded-ui border border-[#D9A441] bg-[#FDF6E6] px-2.5 py-1 text-[#7A5410] no-underline transition-colors hover:border-[#B8502C]"
+          class="inline-flex items-center gap-1.5 rounded-ui border border-dashed border-[#D9A441] bg-[#FDF6E6] px-2.5 py-1 text-[#7A5410] no-underline transition-colors hover:border-[#B8502C]"
         >
           <span>Pre-release: {prerelease.tag}</span>
         </a>
@@ -98,11 +98,11 @@ const migration = prerelease?.migration ?? latestRelease?.migration;
             <div class="flex flex-wrap items-center gap-2">
               <span class="rounded-tag bg-tab px-2 py-0.5 font-mono text-[12.5px] font-medium text-ink">{r.tag}</span>
               {r.prerelease && (
-                <span class="rounded-tag border border-[#D9A441] bg-[#FDF6E6] px-2 py-0.5 font-mono text-[11.5px] font-medium text-[#8A5A0B]">
+                <span class="rounded-tag border border-dashed border-[#D9A441] bg-[#FDF6E6] px-2 py-0.5 font-mono text-[11.5px] font-medium text-[#7A5410]">
                   pre-release
                 </span>
               )}
-              {!r.prerelease && r.latest && (
+              {r.id === latestRelease?.id && (
                 <span class="rounded-tag bg-[#E3F2EA] px-2 py-0.5 font-mono text-[11.5px] font-medium text-green-text">
                   latest
                 </span>
@@ -178,15 +178,6 @@ const migration = prerelease?.migration ?? latestRelease?.migration;
 <style>
   :global(.release-body > :first-child) {
     margin-top: 0;
-  }
-  :global(.release-body h2) {
-    margin: 28px 0 10px;
-    font-size: 19px;
-    scroll-margin-top: 24px;
-  }
-  :global(.release-body h3) {
-    margin: 20px 0 6px;
-    font-size: 16px;
   }
   :global(.release-body blockquote) {
     margin: 14px 0;

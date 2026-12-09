@@ -6,6 +6,19 @@ export interface ReleaseLink {
   url: string;
 }
 
+export interface CompatibilityRow {
+  area: string;
+  before: string;
+  after: string;
+}
+
+export interface KnownLimits {
+  lead?: string;
+  linkLabel?: string;
+  linkUrl?: string;
+  items: string[];
+}
+
 export interface ReleaseMeta {
   version: string;
   tag: string;
@@ -19,6 +32,8 @@ export interface ReleaseMeta {
     label: string;
     url: string;
   };
+  compatibility?: CompatibilityRow[];
+  knownLimits?: KnownLimits;
   links: ReleaseLink[];
 }
 
@@ -56,6 +71,26 @@ function replaceReleaseAssets(md: string): string {
   );
 }
 
+function extraSectionsMd(meta: ReleaseMeta): string {
+  const parts: string[] = [];
+  if (meta.compatibility?.length) {
+    parts.push('### 1.1.0 vs 2.0.0\n\n| Area | 1.1.0 | 2.0.0 |\n| --- | --- | --- |');
+    for (const row of meta.compatibility) {
+      parts.push(`| **${row.area}** | ${row.before} | ${row.after} |`);
+    }
+  }
+  if (meta.knownLimits?.items.length) {
+    parts.push('\n## Known limits\n');
+    const { lead, linkLabel, linkUrl, items } = meta.knownLimits;
+    if (lead || (linkLabel && linkUrl)) {
+      const link = linkLabel && linkUrl ? `[${linkLabel}](${linkUrl}).` : '';
+      parts.push([lead, link].filter(Boolean).join(' ') + '\n');
+    }
+    for (const item of items) parts.push(`- ${item}`);
+  }
+  return parts.join('\n');
+}
+
 function scopeHtml(html: string, prefix: string): string {
   return html
     .replace(/<(h[1-6])\s+id="([^"]+)"/g, (_, tag, id) => `<${tag} id="${prefix}--${id}"`)
@@ -78,15 +113,18 @@ const rendered = await Promise.all(
     const id = meta.tag;
     const cleaned = replaceReleaseAssets(stripPreamble(md));
     const { code } = await processor.render(cleaned);
-    return {
-      ...meta,
-      id,
-      html: scopeHtml(code, id),
-    };
+    let html = scopeHtml(code, id);
+    const extraMd = extraSectionsMd(meta);
+    if (extraMd) {
+      const extra = scopeHtml((await processor.render(extraMd)).code, id);
+      const anchor = `<h2 id="${id}--verification"`;
+      html = html.includes(anchor) ? html.replace(anchor, `${extra}\n${anchor}`) : `${html}\n${extra}`;
+    }
+    return { ...meta, id, html };
   }),
 );
 
 export const releases: ReleaseEntry[] = rendered.sort((a, b) => b.date.localeCompare(a.date));
 export const previews: PreviewRelease[] = previewsData;
-export const latestRelease = releases.find((r) => r.latest) ?? releases.find((r) => !r.prerelease);
+export const latestRelease = releases.find((r) => !r.prerelease);
 export const prerelease = releases.find((r) => r.prerelease);
