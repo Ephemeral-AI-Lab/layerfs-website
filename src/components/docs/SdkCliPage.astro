@@ -4,7 +4,6 @@
 import { Code } from 'astro:components';
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
-import ReleaseNote from './ReleaseNote.astro';
 import SkillRef from './SkillRef.astro';
 import Example from './Example.astro';
 import {
@@ -71,7 +70,6 @@ const cliSession: { example: ExampleData; cli: CliStep[] } = {
       <b>{FAMILY_COUNT} families</b>, plus <code>worker</code>, <code>help</code>, and <code>--version</code>.
     </p>
   </DocHero>
-  <ReleaseNote />
   <SkillRef part="cli" />
 
   <section>

@@ -7,7 +7,6 @@ import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
 import Figure from './diagrams/Figure.astro';
 import Routes from '../architecture/diagrams/Routes.astro';
-import ReleaseNote from './ReleaseNote.astro';
 import SkillRef from './SkillRef.astro';
 import CallExample from './CallExample.astro';
 import { opExamples } from './examples';
@@ -108,7 +107,6 @@ const ghBlob = (path: string) => `${REPO_URL}/blob/${GITHUB_TAG}/${path}`;
       stdio server.
     </p>
   </DocHero>
-  <ReleaseNote />
   <SkillRef part="overview" />
 
   <section>

@@ -2,7 +2,6 @@
 // One SDK family reference page (/docs/sdk/<family>/), driven entirely by sdk-data.ts.
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
-import ReleaseNote from './ReleaseNote.astro';
 import SkillRef from './SkillRef.astro';
 import Method from './Method.astro';
 import { WORK_FAMILY_IDS, formatInlineSdk, type SkillPart } from './sdk-calls';
@@ -29,7 +28,6 @@ const toc = [
       <span class="rounded-tag border border-line bg-white px-2 py-0.5 text-muted">{SDK_SOURCE.ref}</span>
     </p>
   </DocHero>
-  <ReleaseNote />
   <SkillRef part={family.id as SkillPart} />
 
   <section>

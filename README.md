@@ -86,7 +86,6 @@ src/
       sdk-data.ts              build-time parser and dataset for vendored SDK docs (data/sdk/2.0.0/*.md)
       sdk-calls.ts             Work/Admin SDK family grouping, public refusal codes, skill links, formatting
       SkillRef.astro           the "Reference" line under SDK headings (pinned GitHub links)
-      ReleaseNote.astro        pre-release banner shown on SDK and migration pages while on an -rc tag
       DocsHome.astro           /docs/: one screen from 1280×700; headline, the install prompt
                                (scrolls in its box), sections 01–06 (Integrations lists each one); the 14 agents float beside it
       install-prompt.ts        the install prompt's text, shown on the docs home

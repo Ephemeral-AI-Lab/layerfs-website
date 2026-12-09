@@ -1,9 +1,8 @@
 // Site navigation, shared by the header and the footer. Each page has its own folder under
 // src/components and a route under src/pages.
 //
-// RELEASE: VERSION is the one place the site's release number is set. PREVIOUS is the
-// prior stable release; ReleaseNote.astro shows a pre-release banner only while VERSION
-// contains '-rc'.
+// RELEASE: VERSION is the one place the site's release number is set; PREVIOUS is the
+// prior stable release.
 export const VERSION = 'v2.0.0';
 export const PREVIOUS = 'v1.1.0';
 export const GITHUB = 'https://github.com/Ephemeral-AI-Lab/layerfs';

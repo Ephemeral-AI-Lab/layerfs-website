@@ -3,7 +3,6 @@
 // Grounded in upstream docs/versioned/2.0.0/migration.md and sdk-data.ts REMOVED_CALLS.
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
-import ReleaseNote from './ReleaseNote.astro';
 import SkillRef from './SkillRef.astro';
 import { GITHUB_TAG, REPO_URL, formatInlineSdk } from './sdk-calls';
 import { REMOVED_CALLS } from './sdk-data';
@@ -139,7 +138,6 @@ const behavior: [string, string][] = [
       Mapping 1.1.0 packages, settings, methods, and runtime behavior to LayerFS 2.0 (<code>{GITHUB_TAG}</code>).
     </p>
   </DocHero>
-  <ReleaseNote onMigration />
   <SkillRef part="migration" />
 
   <section>
