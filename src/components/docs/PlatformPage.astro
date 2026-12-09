@@ -1,131 +1,269 @@
 ---
-// Docs Platform and limits: where LayerFS runs, how durable its Store is, how concurrent
-// work behaves, the size limits, and what history does not hold. Sources: api/ (README,
-// how-to-use, agent/sdk/src) on the #428 branch at fb83195e9e, core/docs/architecture/83 and 84,
-// plus the owner rules in AGENTS.md (Disposable profile only, no retries).
-import { Code } from 'astro:components';
+// Docs Platform and limits for LayerFS 2.0: support matrix generated from
+// data/support/2.0.0/SUPPORT.json (via ../architecture/support.ts), machine routes,
+// Normal durability profile, concurrency, single-call limits, and unsupported cases
+// aligned to upstream v2.0.0-rc.2 (ae1fa30241).
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
 import Figure from './diagrams/Figure.astro';
 import WhereItRuns from './diagrams/WhereItRuns.astro';
+import { SUPPORT_MATRIX, supportRows } from '../architecture/support';
+
+// Keep pinned to the same tag as src/components/architecture/ArchitecturePage.astro.
+const TAG = 'v2.0.0-rc.2';
+const GH = `https://github.com/Ephemeral-AI-Lab/layerfs/blob/${TAG}/docs`;
 
 const toc = [
   { id: 'platforms', text: 'Supported platforms' },
   { id: 'durability', text: 'Durability' },
   { id: 'concurrency', text: 'Concurrency model' },
   { id: 'limits', text: 'Limits' },
+  { id: 'unsupported', text: 'Unsupported & known limits' },
   { id: 'not-saved', text: "What isn't saved" },
 ];
 
-const build = `npm --prefix api install                 # in the LayerFS checkout: links the packages
-npm --prefix api run build:native        # the native addon, on the host that loads it`;
+const rows = supportRows();
+const hostCount = SUPPORT_MATRIX.hosts.length;
+const vmOptions = rows.find((r) => r.options.length > 0)?.options ?? [];
+const fmtKernel = (r: (typeof rows)[number]) =>
+  r.backend && r.kernel ? `${r.backend} (${r.kernel})` : '—';
+const fmtSqlite = (v: (typeof rows)[number]['sqlite']) =>
+  v === 'in_process' ? 'in-process' : v === 'worker' ? 'worker' : '—';
+const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
+  pg.sandbox ? 'in-process · Sandbox ok' : `in-process · no Sandbox (${pg.reason})`;
 ---
 <DocsLayout current="/docs/platform/" toc={toc}>
   <DocHero eyebrow="Platform and limits" title="Platform and limits" agents={[['cactus', 50], ['penguin', 46], ['snail', 34], ['crab', 36]]}>
     <p class="lede">
-      Where LayerFS runs today, what it promises about your data, how parallel work behaves, and the edges you can hit.
+      Where LayerFS 2.0 runs across {hostCount} host operating systems, what it promises about your data, how concurrent
+      Workspaces behave, and the limits enforced in <code>{TAG}</code>.
     </p>
   </DocHero>
 
   <section>
-    <h2 id="platforms">Supported platforms</h2>
+    <h2 id="platforms"><span class="idea">01</span> Supported platforms</h2>
     <p>
-      Everything that opens a project's Store must share <b>one Linux kernel</b>, and the Store must sit on a
-      <b>local</b> ext4, xfs or btrfs filesystem. SQLite's locks, and LayerFS's own coordination between writers, only work
-      within one kernel, so LayerFS checks this when it opens the Store and refuses anything else as
-      <code>Unsupported</code>, before any write. There is no fallback route.
+      LayerFS 2.0 separates compute (<b>machines</b>) from storage (<b>Stores</b>). A single home in{' '}
+      <code>LAYERFS_ROOT</code> (default <code>~/.layerfs</code>) tracks every machine, Store, project, and Sandbox, and
+      routes each call once from the <code>layerfs</code> CLI, <code>@layerfs/node</code> (Node 22+), or{' '}
+      <code>@layerfs/mcp</code> (local stdio) without automatic retries.
     </p>
-    <Figure caption="Your process and every Sandbox daemon open the same Store on one Linux host. From anywhere else, Store calls fail Unsupported.">
+    <Figure caption="Where LayerFS 2.0 executes calls across macOS, Linux, and Windows, and how each host reaches SQLite and PostgreSQL Stores.">
       <WhereItRuns />
     </Figure>
     <div class="table"><table>
-      <thead><tr><th>You need</th><th>Details</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Host OS</th>
+          <th>Platform</th>
+          <th>How</th>
+          <th>Sandbox &amp; kernel</th>
+          <th>SQLite Store</th>
+          <th>PostgreSQL Store</th>
+        </tr>
+      </thead>
       <tbody>
-        <tr><td>Linux</td><td>Store calls (<code>fs</code>, <code>branch</code>, <code>project</code>) run in your own process.</td></tr>
-        <tr><td>macOS or Windows, through the worker</td><td><a href="/docs/sdk/integration/#runtime-platforms"><code>@layerfs/runtime</code></a> keeps one long-lived Linux worker per LayerFS home (a <code>layerfs-worker</code> container on macOS, a Node process in a WSL2 distribution on Windows). A process whose <code>LAYERFS_WORKER_ENDPOINT</code> names it sends its Store calls there, so the rule above still holds. The route is open to any integration; <a href="/docs/integrations/dsh/">LayerFS × DSH</a> sets it up for you.</td></tr>
-        <tr><td>Local filesystem</td><td>ext4, xfs or btrfs for the Store. NFS, virtiofs and bind mounts from macOS are refused.</td></tr>
-        <tr><td>Docker Engine</td><td>Sandboxes are containers. <code>LAYERFS_DOCKER</code> names the socket, <code>/var/run/docker.sock</code> by default.</td></tr>
-        <tr><td>Node 20+</td><td>The SDK is three packages, <code>@layerfs/agent</code>, <code>@layerfs/runtime</code> and <code>@layerfs/backend</code>, linked from the LayerFS checkout's <code>api/</code> folder, not npm. See <a href="/docs/sdk/">SDK reference</a>.</td></tr>
-        <tr><td>A native addon</td><td>Built for the host that loads it, with the pinned Rust toolchain.</td></tr>
+        {rows.map((r) => (
+          <tr>
+            <td>{r.hostLabel}</td>
+            <td class="whitespace-nowrap"><code>{r.platform}</code></td>
+            <td class="whitespace-nowrap">{r.how === 'built_in' ? 'built-in' : 'created'}</td>
+            <td class="whitespace-nowrap">{fmtKernel(r)}</td>
+            <td class="whitespace-nowrap">{fmtSqlite(r.sqlite)}</td>
+            <td>{fmtPg(r.postgresql)}</td>
+          </tr>
+        ))}
       </tbody>
     </table></div>
-    <Code code={build} lang="bash" theme="github-light" />
-    <p>
-      Store formats change between versions, and an older Store is refused rather than migrated: start a fresh project
-      with the new version.
-    </p>
-  </section>
-
-  <section>
-    <h2 id="durability">Durability</h2>
-    <p>
-      The Store runs one profile, <b>Disposable</b>: SQLite in WAL mode with <code>synchronous=OFF</code>. LayerFS never
-      waits for the disk to confirm a write, which keeps every Commit short.
-    </p>
-    <p class="note warn">
-      <b>Durability is not claimed.</b> A crash of LayerFS itself loses nothing it reported as committed, but an
-      operating-system crash or power loss can lose recent history or damage the Store. A durable profile exists in the
-      code but is turned off for now. Keep anything you can't afford to lose somewhere else as well, for example by
-      pushing Git from inside a Workspace.
-    </p>
-  </section>
-
-  <section>
-    <h2 id="concurrency">Concurrency model</h2>
-    <p>
-      One project, one Store file, one writer at a time, with short holds. Agents' tool calls are separated by model
-      thinking time, so two Commits at the same instant are rare; LayerFS keeps them correct rather than racing them.
-      The <a href="/docs/concepts/#project">Store diagram</a> shows the shape.
+    <p class="font-mono text-[12.5px] text-muted">
+      Matrix generated from <code>control/SUPPORT.json</code> (see also{' '}
+      <a href="/architecture/#home-machines-sandboxes">Architecture: Home, machines, and Sandboxes</a>).
     </p>
     <ul>
-      <li><b>Reads never wait.</b> They read a committed snapshot beside the writer.</li>
-      <li><b>Writes take turns.</b> Heavy work (building and encoding the new tree) runs side by side; only the short step that checks the head, merges and publishes is one at a time. A write waits its turn instead of failing.</li>
-      <li><b>Same Branch, many writers.</b> Each write merges with the head it meets: different paths both land, the same path is refused with <code>Conflict</code>. See <a href="/docs/concepts/#merge">Merge and conflicts</a>.</li>
-      <li><b>Sandbox starts take turns.</b> <code>sandbox.create</code> and <code>sandbox.close</code> take the project's lock; a mount takes only its own Sandbox's lock; exec, status, Commit and unmount take neither. A lock another process holds is waited for up to 60 seconds, then refused <code>Busy</code>.</li>
-      <li><b>Keep each Workspace sequential.</b> Parallel agents each mount their own Workspaces, in a Sandbox the mount names, each holding up to 16; keep each agent's calls on its Workspace one after another. One process can make up to six calls to one Sandbox at once.</li>
-      <li><b>Nothing is retried.</b> Every call is attempted once and answers its exact outcome. On <code>Unknown</code> or <code>Failed</code>, look before you act again.</li>
+      <li>
+        <b>macOS:</b> built-in <code>macos-host</code> runs <code>process</code> Sandboxes and <code>--host</code>{' '}
+        mounts as your user over loopback NFSv3, opening local SQLite Stores directly; built-in <code>docker</code> and
+        created <code>apple-container</code> and <code>lima</code> VMs run Linux <code>namespaces</code> Sandboxes over
+        FUSE and reach SQLite Stores through the machine's worker. Created VM platforms accept{' '}
+        {vmOptions.map((o, i) => (
+          <>
+            <code>--{o.name.replace(/_/g, '-')}</code>
+            {i < vmOptions.length - 1 ? ', ' : ''}
+          </>
+        ))}{' '}
+        on <code>machine create</code>.
+      </li>
+      <li>
+        <b>Linux:</b> built-in <code>linux-host</code> runs <code>namespaces</code> Sandboxes over FUSE (requiring root)
+        or unprivileged <code>workspace mount --host</code> mounts via setuid <code>fusermount3</code>; built-in{' '}
+        <code>docker</code> runs <code>namespaces</code> Sandboxes inside its worker container and routes SQLite Store
+        calls through that worker.
+      </li>
+      <li>
+        <b>Windows:</b> no native Sandbox backend exists. SQLite Store calls route through a WSL2 worker on the built-in
+        host entry, while PostgreSQL Store calls run in-process without a Sandbox.
+      </li>
+      <li>
+        <b>SQLite filesystem &amp; permissions:</b> direct SQLite access requires a real, user-owned <code>0700</code>{' '}
+        Store directory on a local filesystem within one kernel — Linux <code>ext4</code>, <code>xfs</code>, or{' '}
+        <code>btrfs</code>; macOS <code>apfs</code> or <code>hfs</code> — otherwise Store calls fail{' '}
+        <code>Unsupported</code> with no fallback. PostgreSQL Stores dial a URL directly from any attached machine.
+      </li>
+      <li>
+        <b>Packaging &amp; 1.1.0 compatibility:</b> <code>{TAG}</code> is a source-only pre-release; Linux artifacts
+        require <code>glibc 2.39</code> or later, npm packages (<code>@layerfs/node</code>, <code>@layerfs/cli</code>)
+        target Linux x64 only, and creating <code>docker</code> / VM machines requires the sealed Linux bundle at{' '}
+        <code>&lt;cache&gt;/layerfs/bundle/2.0.0/</code>. Homes and Stores from 1.1.0 are intentionally refused with no
+        automatic conversion.
+      </li>
     </ul>
   </section>
 
   <section>
-    <h2 id="limits">Limits</h2>
-    <p>No file, Workspace or Commit has a size cap of its own; disk space and the filesystem are the limits. These are the edges of single calls:</p>
+    <h2 id="durability"><span class="idea">02</span> Durability</h2>
+    <p>
+      LayerFS 2.0 replaces 1.1.0's <b>Disposable</b> profile (<code>synchronous=OFF</code>) with the <b>Normal</b>{' '}
+      profile: every SQLite Store opens in WAL mode with <code>synchronous=NORMAL</code> (any earlier record labeled{' '}
+      <code>disposable</code> reads as <code>normal</code>), and PostgreSQL Stores default to{' '}
+      <code>synchronous_commit=local</code>.
+    </p>
+    <p class="note warn">
+      <b>No power-loss guarantee is claimed.</b> The Normal profile was enabled ahead of its safety and performance gate,
+      and files written outside SQLite (install, move, restore, snapshot) are not synchronized. An operating-system crash
+      or power loss can lose recent commits since the last checkpoint or leave incomplete Store files. Keep data you
+      cannot rebuild in a remote Git repo, SQLite <code>backup.*</code> buckets, or PostgreSQL's own backups.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="concurrency"><span class="idea">03</span> Concurrency model</h2>
+    <p>
+      Whether backed by SQLite or PostgreSQL, each Store serializes only its short final publication step while keeping
+      reads and tree construction parallel. See <a href="/docs/concepts/#project">Concepts</a> and{' '}
+      <a href="/architecture/#commit-merge">Architecture: Commit and merge</a> for the transaction flow.
+    </p>
+    <ul>
+      <li>
+        <b>Reads never wait.</b> Snapshot reads (<code>file.*</code>, <code>commit.*</code>, and mounted Workspace
+        bases) run alongside the single writer without waiting for the publish lane.
+      </li>
+      <li>
+        <b>Heavy Commit work runs outside the lane.</b> Capture seals overlay generation <code>G</code> into{' '}
+        <code>G+1</code> with zero row copies, and object chunking/packing finishes before taking the publish lock. On
+        PostgreSQL, a Workspace Commit pipelines from 54 round trips down to 3.
+      </li>
+      <li>
+        <b>Automatic merge &amp; conflict handling.</b> <code>workspace.commit</code> merges automatically if the Branch
+        head moved (unless <code>--force</code>); overlapping post-capture writes fail <code>LiveConflict</code>, and text
+        conflicts install conflict markers on the base and block the next Commit until resolved.{' '}
+        <code>branch.publish</code> uses compare-and-set and refuses <code>Conflict</code> if <code>main</code> gained
+        Layers unless <code>--force</code> overwrites.
+      </li>
+      <li>
+        <b>Daemon capacity &amp; connections.</b> A Sandbox starts at most one daemon per Store, holding{' '}
+        <b>16 Workspaces by default</b> (configurable 1–256 via <code>sandbox.create --workspaces</code> or{' '}
+        <code>machine.update --workspaces</code>). Each caller process pools up to <b>6 control connections</b> of the
+        daemon's 8; waiting for a connection or entity lock times out after <b>60 s</b> with <code>Busy</code>. A
+        host-mode daemon (<code>--host</code>) exits automatically after <b>60 s</b> with no mounted Workspace.
+      </li>
+      <li>
+        <b>Single attempt, no retries.</b> Every call runs once with no transparent retry or replay. If a reply is lost
+        after sending, the call returns <code>Unknown</code> (or <code>Failed</code> / <code>Unavailable</code> with{' '}
+        <code>outcome: "unknown"</code> and <code>attempted: true</code>); inspect state or run <code>doctor</code>{' '}
+        before acting again.
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="limits"><span class="idea">04</span> Limits</h2>
+    <p>No file, Workspace, or Commit has an intrinsic byte cap; disk space and the host filesystem bound total size. Single-call and resource edges in <code>{TAG}</code>:</p>
     <div class="table"><table>
       <thead><tr><th>What</th><th>Limit</th></tr></thead>
       <tbody>
-        <tr><td>Project names</td><td>1 to 63 of <code>a-z 0-9 _ - .</code>, starting and ending with a letter or digit</td></tr>
-        <tr><td>Workspaces per Sandbox</td><td>16; another mount there is refused <code>Capacity</code>, so <code>sandbox.create</code> another. A mount never starts a Sandbox</td></tr>
-        <tr><td><code>LayerFS.init</code> time</td><td>300 s by default; pass a longer <code>timeout</code> for a large tree. There is no unlimited option</td></tr>
-        <tr><td>Commit and run messages</td><td>4096 bytes of UTF-8</td></tr>
-        <tr><td>File bodies</td><td>uncapped: a write's body travels in the call, in your process, and is written a record at a time</td></tr>
-        <tr><td><code>fs.read</code> window</td><td>2000 lines and 48 KiB per call; huge lines come back as a prefix</td></tr>
-        <tr><td>Pages</td><td>50 items by default, up to 1000</td></tr>
-        <tr><td><code>workspace.exec</code> output</td><td>returned whole, at any size; pass Writable sinks, or send long logs to a file in <code>/tmp</code> and read the end, to keep memory bounded</td></tr>
-        <tr><td><code>workspace.exec</code> time</td><td>no timeout of its own: wrap long commands, <code>timeout 110 npm test</code></td></tr>
-        <tr><td>Store growth</td><td>history is never deleted; there is no garbage collection yet</td></tr>
-        <tr><td>Restarts</td><td>if a Sandbox's container dies, its Workspaces and their uncommitted changes are gone</td></tr>
+        <tr><td>Resource names</td><td>1 to 63 of <code>a-z 0-9 _ - .</code>, starting and ending with a letter or digit (Windows device names and built-in <code>macos-host</code>, <code>linux-host</code>, <code>docker</code> reserved)</td></tr>
+        <tr><td>Workspaces per Store daemon</td><td>16 by default, configurable 1 to 256 via <code>--workspaces</code>; exceeding capacity refuses <code>Capacity</code></td></tr>
+        <tr><td><code>project.init</code> timeout</td><td>3,600,000 ms (1 hour) by default via <code>--timeout</code></td></tr>
+        <tr><td>Filesystem paths</td><td>Absolute, starting with <code>/</code>, up to 4,096 bytes and 256 components; no NUL, trailing <code>/</code>, <code>.</code>, or <code>..</code></td></tr>
+        <tr><td><code>file.read</code> &amp; <code>file.blame</code></td><td>Up to 2,000 lines and 48 KiB per call; long lines report <code>line_truncated</code></td></tr>
+        <tr><td>Paged queries</td><td><code>limit</code> 1 to 1,000 (100 by default), also capped early by reply byte budget with <code>next_cursor</code></td></tr>
+        <tr><td><code>workspace.exec</code> output</td><td>Delivered after exit (never live-streamed); up to 1 MiB per stream inline, longer streams return the <b>last 1 MiB</b> plus one spill file (<code>stdout_file</code> / <code>stderr_file</code>, read via <code>sandbox.files</code>)</td></tr>
+        <tr><td><code>workspace.exec</code> duration</td><td>No timeout; runs until exit or <code>workspace.cancel</code> (<code>SIGTERM</code>, then <code>SIGKILL</code> after 5 s)</td></tr>
+        <tr><td>Store growth &amp; compaction</td><td><code>store.compact</code> reclaims unreferenced history and pack bytes on both SQLite and PostgreSQL in bounded memory</td></tr>
+        <tr><td>Restarts</td><td>If a Sandbox runtime or daemon exits, its mounted Workspaces and uncommitted overlay changes are lost</td></tr>
       </tbody>
     </table></div>
   </section>
 
   <section>
-    <h2 id="not-saved">What isn't saved</h2>
+    <h2 id="unsupported"><span class="idea">05</span> Unsupported &amp; known limits</h2>
     <p>
-      History is the filesystem: the files, folders, links and modes in a tree. It is not a snapshot of a running
-      machine.
+      Operations outside the platform matrix or not built in <code>{TAG}</code> fail upfront as{' '}
+      <code>Unsupported</code> or <code>InvalidInput</code> before modifying state:
+    </p>
+    <div class="table"><table>
+      <thead><tr><th>Boundary</th><th>Behavior in <code>{TAG}</code></th></tr></thead>
+      <tbody>
+        <tr><td>PostgreSQL backups</td><td><code>backup.*</code> is not built for PostgreSQL Stores (refused <code>InvalidInput</code>; use PostgreSQL's own backup tools)</td></tr>
+        <tr><td>Linux glibc &amp; npm packages</td><td>Linux artifacts require <code>glibc 2.39</code> or later; npm packages (<code>@layerfs/node</code>, <code>@layerfs/cli</code>) target Linux x64 only</td></tr>
+        <tr><td>macOS <code>--host --writeback</code></td><td>Refused <code>Unsupported</code> because loopback NFSv3 has no kernel writeback cache (Linux FUSE supports <code>--writeback</code>, default off)</td></tr>
+        <tr><td>Host mode as root or on Windows</td><td><code>workspace.mount --host</code> is refused <code>Unsupported</code> when run as <code>root</code> (uid 0) or on Windows</td></tr>
+        <tr><td>Linux <code>linux-host</code> Sandboxes</td><td><code>namespaces</code> Sandboxes require root for FUSE; unprivileged users mount with <code>--host</code> via setuid <code>fusermount3</code> or use <code>docker</code></td></tr>
+        <tr><td>Windows</td><td>No native Sandbox backend; SQLite Store calls route via WSL2 worker and PostgreSQL calls run in-process</td></tr>
+        <tr><td>Removed platforms</td><td>Firecracker, Microsandbox, and SSH machines were removed in 2.0 and refuse <code>Unsupported</code> (<code>machine.remove</code> clears old home records)</td></tr>
+        <tr><td>Sandbox images &amp; VM resize</td><td>Custom Docker images require <code>glibc 2.34+</code>, <code>libssl3</code>, and <code>bash</code>; resizing a VM with <code>machine.update</code> is not built yet</td></tr>
+      </tbody>
+    </table></div>
+    <p class="font-mono text-[12.5px] text-muted">
+      Full list pinned to <code>{TAG}</code>:{' '}
+      <a href={`${GH}/versioned/2.0.0/limitations.md`} target="_blank" rel="noopener">2.0.0 limitations</a> ·{' '}
+      <a href={`${GH}/versioned/2.0.0/machines-and-stores.md`} target="_blank" rel="noopener">Machines, Stores and backups</a> ·{' '}
+      <a href={`${GH}/release-notes/2.0.0/README.md`} target="_blank" rel="noopener">Release record</a>.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="not-saved"><span class="idea">06</span> What isn't saved</h2>
+    <p>
+      History stores committed filesystem trees — files, directories, symlinks, modes, and nanosecond timestamps — not
+      live machine state.
     </p>
     <ul>
-      <li><b>Processes, memory and sockets.</b> A dev server or a database running in a Sandbox isn't in any Commit. Forking a Branch gives you its files, not its processes.</li>
-      <li><b>Command output.</b> <code>workspace.exec</code> returns stdout and stderr to you; they aren't stored. Save what matters to a file in the Workspace, or in your own logs.</li>
-      <li><b>Uncommitted Workspace changes.</b> Nothing is saved until <code>workspace.commit</code>. Unmounting with <code>discard</code>, or losing the container, drops them.</li>
-      <li><b>Files outside the Workspace.</b> <code>/tmp</code> (also <code>HOME</code>) and the package caches there stay in the container's own writable layer, not the tree, until the container is deleted.</li>
-      <li><b>Runs without changes.</b> A step that changes nothing makes no Commit, and a message on <code>workspace.exec</code> creates no history.</li>
-      <li><b>Copy times.</b> <code>fs.cp</code> gives copies new timestamps; <code>fs.mv</code> keeps them.</li>
-      <li><b>Daemon logs.</b> A Sandbox's container and its logs (capped at two 10 MB files) go when it is closed, or when a stopped one is reclaimed; save them first if you trace (<code>backend.daemon.sandbox.get_log</code>).</li>
+      <li>
+        <b>Processes, memory, and sockets.</b> Background servers or databases running inside a Sandbox are never part
+        of a Commit. On Linux <code>namespaces</code>, commands run in an isolated network namespace and cgroup; on
+        macOS <code>macos-host</code>, a child that calls <code>setsid</code> escapes <code>workspace.cancel</code>.
+      </li>
+      <li>
+        <b>Command output &amp; spill files.</b> <code>workspace.exec</code> returns stdout and stderr in the reply (or
+        last 1 MiB plus <code>stdout_file</code> / <code>stderr_file</code>), not in Commit history. Spilled output
+        files are deleted when the Workspace unmounts.
+      </li>
+      <li>
+        <b>Uncommitted Workspace changes.</b> Nothing enters the Store until <code>workspace.commit</code>. Calling{' '}
+        <code>workspace.unmount --discard</code>, or losing the Sandbox daemon, drops uncommitted overlay changes.
+      </li>
+      <li>
+        <b>Files outside the Workspace.</b> Writes to <code>/tmp</code> or the Sandbox's private root stay outside the
+        project tree and are not committed.
+      </li>
+      <li>
+        <b>Runs without changes.</b> A Commit or <code>file.*</code> write that changes no tree entries creates no new
+        Commit (<code>unchanged: true</code>).
+      </li>
+      <li>
+        <b>Copy inode serials.</b> <code>file.cp</code> allocates new inode serials for copies (preserving hard-link
+        relationships within the copy); <code>file.mv</code> preserves existing inode serials.
+      </li>
+      <li>
+        <b>Daemon and worker logs.</b> <code>sandbox.log</code> and <code>machine.log</code> rotate at 16 MiB and are
+        removed when the Sandbox or machine run data is deleted; inspect them with <code>sandbox.log</code> or{' '}
+        <code>sandbox.files</code> before removal.
+      </li>
     </ul>
     <p class="note">
-      A command's exit doesn't prove everything it started has finished. A Commit saves the Workspace as it stands at
-      that moment, including what background processes have written so far.
+      A command exiting zero does not guarantee background children have finished writing.{' '}
+      <code>workspace.commit</code> captures the Workspace as it stands at the moment of capture.
     </p>
   </section>
 </DocsLayout>

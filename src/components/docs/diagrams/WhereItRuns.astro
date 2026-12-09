@@ -1,71 +1,181 @@
 ---
-// Platform and limits: where LayerFS runs. One Linux host (one kernel): your process,
-// Sandbox containers whose daemons each serve an agent's Workspaces, and the Store on a
-// local ext4/xfs/btrfs volume they all open. Outside it, crossed out: a macOS host, a
-// network filesystem and another machine, where Store calls fail Unsupported.
+// Platform and limits: where LayerFS 2.0 runs across macOS, Linux, and Windows,
+// routing each call from the caller through host processes, machine workers, or
+// Sandbox daemons to SQLite or PostgreSQL Stores.
 import { C } from './palette';
 
-const sandboxes = [
-  { x: 214, name: '1', agent: 'frog' },
-  { x: 334, name: '2', agent: 'bot' },
-];
-const away = [
-  { y: 52, name: 'macOS host', sub: 'Store over a VM boundary' },
-  { y: 122, name: 'network filesystem', sub: 'NFS, virtiofs, bind mounts' },
-  { y: 192, name: 'another machine', sub: 'a second kernel' },
-];
+const hosts = [
+  {
+    x: 16,
+    ok: true,
+    label: 'macOS',
+    sub: 'local & Linux VMs',
+    fill: C.greenPale,
+    stroke: C.green,
+    badgeFill: C.green,
+    badgeText: '✓',
+    titleColor: C.greenText,
+    cards: [
+      {
+        title: 'macos-host',
+        tag: 'built-in',
+        tagColor: C.blue,
+        line1: 'process Sandboxes · --host',
+        line2: 'loopback NFSv3 · direct SQLite',
+        dashed: false,
+      },
+      {
+        title: 'docker · lima · apple-container',
+        tag: '',
+        tagColor: C.blue,
+        line1: 'namespaces + FUSE in Linux VM',
+        line2: 'SQLite via machine worker',
+        dashed: false,
+      },
+    ],
+  },
+  {
+    x: 250,
+    ok: true,
+    label: 'Linux',
+    sub: 'x64 · glibc 2.39+',
+    fill: C.greenPale,
+    stroke: C.green,
+    badgeFill: C.green,
+    badgeText: '✓',
+    titleColor: C.greenText,
+    cards: [
+      {
+        title: 'linux-host',
+        tag: 'built-in',
+        tagColor: C.blue,
+        line1: 'namespaces (root) or --host',
+        line2: 'FUSE (fusermount3) · SQLite',
+        dashed: false,
+      },
+      {
+        title: 'docker',
+        tag: 'built-in',
+        tagColor: C.blue,
+        line1: 'namespaces + FUSE in worker',
+        line2: 'SQLite via worker · own netns',
+        dashed: false,
+      },
+    ],
+  },
+  {
+    x: 484,
+    ok: false,
+    label: 'Windows',
+    sub: 'no Sandbox',
+    fill: C.coralPale,
+    stroke: C.coral,
+    badgeFill: C.coral,
+    badgeText: '✕',
+    titleColor: C.coralText,
+    cards: [
+      {
+        title: 'no Sandbox backend',
+        tag: '',
+        tagColor: C.coralText,
+        line1: '--host & docker: Unsupported',
+        line2: 'apple-container & lima: macOS',
+        dashed: true,
+      },
+      {
+        title: 'Store calls only',
+        tag: '',
+        tagColor: C.blue,
+        line1: 'SQLite via WSL2 worker',
+        line2: 'PostgreSQL in caller process',
+        dashed: false,
+      },
+    ],
+  },
+] as const;
 ---
-<svg viewBox="0 0 720 286" role="img" aria-labelledby="wr-title wr-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
-  <title id="wr-title">Where LayerFS runs</title>
+<svg viewBox="0 0 720 360" role="img" aria-labelledby="wr-title wr-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
+  <title id="wr-title">Where LayerFS 2.0 runs</title>
   <desc id="wr-desc">
-    One Linux host, one kernel: your process with the SDK, Sandbox containers 1 and 2 each running a LayerFS daemon
-    for the Workspaces mounted there, and the Store on a local ext4, xfs or btrfs volume that all of them open directly, with Docker Engine
-    running the containers. Outside the host and crossed out: a macOS host, a network filesystem and another machine;
-    from there, Store calls fail Unsupported.
+    Calls from the layerfs CLI, @layerfs/node (Node 22+), and @layerfs/mcp read home records in LAYERFS_ROOT and
+    route across macOS, Linux, and Windows. macOS runs process Sandboxes or --host over loopback NFSv3 on macos-host,
+    plus Linux namespaces and FUSE inside docker, apple-container, and lima VMs. Linux runs namespaces Sandboxes
+    (as root) or unprivileged --host mounts over FUSE on linux-host, plus docker. Windows has no Sandbox backend and
+    routes SQLite Store calls through a WSL2 worker while PostgreSQL Store calls run in-process.
   </desc>
+  <defs>
+    <marker id="wr-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill={C.muted} />
+    </marker>
+    <marker id="wr-arrow-blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill={C.blue} />
+    </marker>
+  </defs>
 
-  {/* the Linux host */}
-  <rect x="16" y="16" width="452" height="254" fill={C.greenPale} stroke={C.green} stroke-width="1.4" />
-  <rect x="28" y="26" width="16" height="16" fill={C.green} />
-  <text x="36" y="38" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">✓</text>
-  <text x="52" y="38" font-size="12" fill={C.greenText} font-weight="600">one Linux host · one kernel</text>
+  {/* Caller bar */}
+  <rect x="16" y="16" width="688" height="46" fill={C.ink} />
+  <text x="30" y="35" font-size="10.5" letter-spacing="1" fill="#C9CFDA" font-weight="600">CALLER</text>
+  <text x="98" y="35" font-size="10.5" fill="#fff">layerfs CLI · @layerfs/node (Node 22+) · @layerfs/mcp (stdio)</text>
+  <text x="30" y="52" font-size="9.5" fill="#C9CFDA">Dispatcher reads home records (LAYERFS_ROOT) and routes each call once</text>
 
-  <rect x="32" y="60" width="164" height="76" fill={C.ink} />
-  <text x="46" y="84" font-size="12" fill="#fff" font-weight="600">your process</text>
-  <text x="46" y="100" font-size="10" fill="#C9CFDA">Node 20+ · @layerfs/agent</text>
-  <text x="46" y="122" font-size="10" fill="#C9CFDA">native addon</text>
+  {/* Arrows from caller to hosts */}
+  <line x1="126" y1="62" x2="126" y2="79" stroke={C.muted} stroke-width="1.4" marker-end="url(#wr-arrow)" />
+  <line x1="360" y1="62" x2="360" y2="79" stroke={C.muted} stroke-width="1.4" marker-end="url(#wr-arrow)" />
+  <line x1="594" y1="62" x2="594" y2="79" stroke={C.muted} stroke-width="1.4" marker-end="url(#wr-arrow)" />
 
-  {sandboxes.map(({ x, name, agent }) => (
+  {/* Three Host OS boxes */}
+  {hosts.map((h) => (
     <g>
-      <rect x={x} y="60" width="108" height="76" fill="#fff" stroke={C.ink} stroke-width="1.2" />
-      <rect x={x + 0.6} y="60.6" width="106.8" height="20" fill={C.termHead} />
-      <text x={x + 10} y="74" font-size="9.5" letter-spacing="0.8" fill={C.ink} font-weight="600">SANDBOX {name}</text>
-      <image href={`/agents/${agent}.png`} x={x + 10} y="88" width="26" height="26" style="image-rendering: pixelated" />
-      <text x={x + 42} y="100" font-size="9.5" fill={C.muted}>daemon</text>
-      <text x={x + 42} y="114" font-size="9.5" fill={C.muted}>Workspaces</text>
+      <rect x={h.x} y="82" width="220" height="172" fill={h.fill} stroke={h.stroke} stroke-width="1.3" />
+      <rect x={h.x + 10} y="91" width="15" height="15" fill={h.badgeFill} />
+      <text x={h.x + 17.5} y="102" font-size="10" fill="#fff" text-anchor="middle" font-weight="700">{h.badgeText}</text>
+      <text x={h.x + 32} y="102" font-size="11" fill={h.titleColor} font-weight="600">{h.label}</text>
+      <text x={h.x + 210} y="102" font-size="9" fill={C.muted} text-anchor="end">{h.sub}</text>
+
+      {h.cards.map((c, idx) => {
+        const cy = 114 + idx * 68;
+        return (
+          <g>
+            <rect
+              x={h.x + 10}
+              y={cy}
+              width="200"
+              height="60"
+              fill="#fff"
+              stroke={c.dashed ? C.coral : C.line}
+              stroke-dasharray={c.dashed ? '4 3' : undefined}
+            />
+            <text x={h.x + 18} y={cy + 18} font-size="9.2" fill={c.dashed ? C.coralText : C.ink} font-weight="600">{c.title}</text>
+            {c.tag && (
+              <text x={h.x + 202} y={cy + 18} font-size="8.5" fill={c.tagColor} text-anchor="end">{c.tag}</text>
+            )}
+            <text x={h.x + 18} y={cy + 35} font-size="9" fill={C.ink2}>{c.line1}</text>
+            <text x={h.x + 18} y={cy + 50} font-size="9" fill={C.muted}>{c.line2}</text>
+          </g>
+        );
+      })}
     </g>
   ))}
-  <text x="214" y="154" font-size="10" fill={C.muted}>containers run by Docker Engine</text>
 
-  {/* the Store, opened by all three */}
-  <path d="M150 196 Q240 182 330 196 V244 Q240 258 150 244 Z" fill={C.bluePale} stroke={C.blue} stroke-width="1.4" />
-  <path d="M150 196 Q240 210 330 196" fill="none" stroke={C.blue} stroke-width="1.4" />
-  <text x="240" y="228" font-size="11" fill={C.blue} text-anchor="middle" font-weight="600">Store</text>
-  <text x="240" y="242" font-size="9.5" fill={C.blue} text-anchor="middle">local ext4 · xfs · btrfs</text>
-  <g stroke={C.blue} stroke-width="1.4" fill="none">
-    <path d="M114 138 C114 170 140 190 168 194" />
-    <path d="M268 138 V188" />
-    <path d="M388 138 C388 170 340 190 316 194" />
-  </g>
+  {/* Arrows from hosts to Stores */}
+  <line x1="110" y1="254" x2="110" y2="279" stroke={C.blue} stroke-width="1.4" marker-end="url(#wr-arrow-blue)" />
+  <path d="M290 254 V262 H210 V279" fill="none" stroke={C.blue} stroke-width="1.4" marker-end="url(#wr-arrow-blue)" />
+  <path d="M520 254 V270 H290 V279" fill="none" stroke={C.blue} stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#wr-arrow-blue)" />
+  <path d="M170 254 V266 H430 V279" fill="none" stroke={C.blue} stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#wr-arrow-blue)" />
+  <path d="M410 254 V262 H520 V279" fill="none" stroke={C.blue} stroke-width="1.4" marker-end="url(#wr-arrow-blue)" />
+  <line x1="620" y1="254" x2="620" y2="279" stroke={C.blue} stroke-width="1.4" marker-end="url(#wr-arrow-blue)" />
 
-  {/* not supported */}
-  {away.map(({ y, name, sub }) => (
-    <g>
-      <rect x="500" y={y} width="204" height="52" fill="#fff" stroke={C.coral} stroke-dasharray="4 3" />
-      <path d={`M512 ${y + 14}l12 12M524 ${y + 14}l-12 12`} stroke={C.coral} stroke-width="2" />
-      <text x="534" y={y + 22} font-size="11" fill={C.ink}>{name}</text>
-      <text x="534" y={y + 38} font-size="9.5" fill={C.muted}>{sub}</text>
-    </g>
-  ))}
-  <text x="500" y="268" font-size="10.5" fill={C.coralText}>Store calls fail Unsupported</text>
+  {/* SQLite Store */}
+  <rect x="16" y="282" width="336" height="62" fill={C.bluePale} stroke={C.blueLine} stroke-width="1.2" />
+  <text x="28" y="301" font-size="10.5" letter-spacing="0.8" fill={C.blue} font-weight="600">SQLITE STORE</text>
+  <text x="142" y="301" font-size="9.5" fill={C.ink2}>one store.sqlite on one machine</text>
+  <text x="28" y="318" font-size="9" fill={C.muted}>0700 local dir (APFS/HFS or ext4/xfs/btrfs)</text>
+  <text x="28" y="333" font-size="9" fill={C.muted}>Normal WAL · store.move between machines · backup.*</text>
+
+  {/* PostgreSQL Store */}
+  <rect x="368" y="282" width="336" height="62" fill={C.bluePale} stroke={C.blueLine} stroke-width="1.2" />
+  <text x="380" y="301" font-size="10.5" letter-spacing="0.8" fill={C.blue} font-weight="600">POSTGRESQL STORE</text>
+  <text x="518" y="301" font-size="9.5" fill={C.ink2}>shared URL across machines</text>
+  <text x="380" y="318" font-size="9" fill={C.muted}>Caller connects directly (54 -&gt; 3 commit round trips)</text>
+  <text x="380" y="333" font-size="9" fill={C.muted}>store.compact ok · no backup.* (use PostgreSQL tools)</text>
 </svg>
