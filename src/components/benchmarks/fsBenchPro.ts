@@ -60,7 +60,7 @@ export interface Release {
   breakBefore?: string;
 }
 
-const REPO = 'https://github.com/Ephemeral-AI-Lab/layerfs/blob/main/release-notes';
+const REPO = 'https://github.com/Ephemeral-AI-Lab/layerfs/blob/v1.1.0/docs/release-notes';
 const s = (ns: string) => (ns === '' ? null : Number(ns) / 1e9);
 
 function proofs(version: string) {
