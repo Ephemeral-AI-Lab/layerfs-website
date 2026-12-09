@@ -9,6 +9,9 @@ import { join, relative, sep } from 'node:path';
 
 const SITE = 'https://layerfs.ai';
 const DIST = new URL('../dist/', import.meta.url).pathname;
+const NAV_TS = readFileSync(new URL('../src/components/nav.ts', import.meta.url), 'utf8');
+const VERSION = NAV_TS.match(/export const VERSION = '([^']+)'/)?.[1];
+if (!VERSION) throw new Error('seo.mjs: could not read VERSION from src/components/nav.ts');
 // Not pages for readers: the social preview's render source and the 404 page.
 const SKIP = new Set(['/github-preview/', '/404/']);
 
@@ -111,7 +114,7 @@ writeFileSync(
 
 > ${home.description}
 
-LayerFS (${home.html.match(/title="Releases"[^>]*>(v\d+\.\d+\.\d+[^\s<]*)/)?.[1] || 'v0'}), MIT-licensed, source at https://github.com/Ephemeral-AI-Lab/layerfs.
+LayerFS (${VERSION}), MIT-licensed, source at https://github.com/Ephemeral-AI-Lab/layerfs.
 It runs natively on macOS (process Sandboxes or --host over loopback NFS, plus docker, apple-container, and lima VMs)
 and Linux (namespaces Sandboxes or --host over FUSE, plus docker), and routes SQLite Store calls on Windows through
 a WSL2 worker (no Sandbox on Windows). Front ends are the native layerfs CLI, @layerfs/node (Node 22+), and

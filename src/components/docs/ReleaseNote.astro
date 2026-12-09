@@ -1,19 +1,17 @@
 ---
-// Pre-release banner shown on SDK pages while VERSION or the vendored SDK ref targets an -rc release.
-import { GITHUB, VERSION } from '../nav';
-import { SDK_SOURCE } from './sdk-data';
+// Pre-release banner shown on SDK pages while VERSION targets an -rc release.
+import { GITHUB, PREVIOUS, VERSION } from '../nav';
 
 const { onMigration = false } = Astro.props as { onMigration?: boolean };
-const ref = VERSION.includes('-rc') ? VERSION : SDK_SOURCE.ref;
-const show = VERSION.includes('-rc') || (VERSION === 'v1.1.0' && SDK_SOURCE.ref.includes('-rc'));
+const show = VERSION.includes('-rc');
 ---
 {show && (
   <p class="note warn">
-    <b>Pre-release ({ref}).</b> These pages document the LayerFS 2.0 call surface from{' '}
-    <code>{ref}</code> (source-only; not published to npm yet).{!onMigration && (
+    <b>Pre-release ({VERSION}).</b> These pages document the LayerFS 2.0 call surface from{' '}
+    <code>{VERSION}</code>.{!onMigration && (
       <>
-        {' '}Upgrading from 1.1.0? See <a href="/docs/migration/">Coming from 1.1.0</a> or{' '}
-        <a href={`${GITHUB}/releases/tag/v1.1.0`} target="_blank" rel="noopener">v1.1.0 on GitHub</a>.
+        {' '}Upgrading from {PREVIOUS}? See <a href="/docs/migration/">Coming from {PREVIOUS.replace(/^v/, '')}</a> or{' '}
+        <a href={`${GITHUB}/releases/tag/${PREVIOUS}`} target="_blank" rel="noopener">{PREVIOUS} on GitHub</a>.
       </>
     )}
   </p>
