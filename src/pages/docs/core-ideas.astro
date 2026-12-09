@@ -1,7 +1,5 @@
 ---
-import Base from '../../layouts/Base.astro';
-import CoreIdeasPage from '../../components/docs/CoreIdeasPage.astro';
+// Why LayerFS is now the Benefits section of the Introduction; its #idea-<id> anchors are kept.
+import Redirect from '../../components/docs/Redirect.astro';
 ---
-<Base title="Core ideas · LayerFS docs" description="The ideas behind LayerFS, one at a time, each with its animated card.">
-  <CoreIdeasPage />
-</Base>
+<Redirect target="/docs/introduction/" hashes={{ '': '/docs/introduction/#benefits' }} />

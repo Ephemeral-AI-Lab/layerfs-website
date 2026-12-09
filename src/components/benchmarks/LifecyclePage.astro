@@ -1,0 +1,429 @@
+---
+// fs-workspace-lifecycle 2.0 page: an Overview tab plus one tab per suite (branch-count,
+// history-depth, concurrent-commits, repeat-cycles). Every chart uses the same four phase
+// colours (Mount, Exec, Commit, Unmount) on linear millisecond scales. A SQLite | PostgreSQL
+// switch swaps every number. Tabs and the switch are radio inputs styled with :has(); a small
+// script keeps the tab in the URL hash. Same frame as StoragePage.
+import BenchShell from './BenchShell.astro';
+import { WORKSPACE, WORKSPACE_CASE_DESC, type WorkspaceBackendData, type WorkspaceSuiteId, type CycleRow } from './workspace';
+import { PHASES, total, ms } from './timing';
+
+const backends: WorkspaceBackendData[] = [WORKSPACE.sqlite, WORKSPACE.postgresql];
+const sq = WORKSPACE.sqlite;
+
+type SuiteId = Extract<WorkspaceSuiteId, 'branch-count' | 'history-depth' | 'concurrent-commits' | 'repeat-cycles'>;
+const SUITES: { id: SuiteId; question: string; unit?: string }[] = [
+  { id: 'branch-count', question: 'Does a Workspace get slower as the project gets more Branches?', unit: 'Branches in the project' },
+  { id: 'history-depth', question: 'Does a Workspace get slower as the Branch’s history gets deeper?', unit: 'Commits of history' },
+  { id: 'concurrent-commits', question: 'What happens when several Workspaces commit at the same moment?' },
+  { id: 'repeat-cycles', question: 'What does a warm, repeated mount → edit → commit → unmount cycle cost?' },
+];
+const TABS = [{ id: 'overview', tab: 'Overview' }, ...SUITES.map((s) => ({ id: s.id, tab: s.id }))];
+
+const W1C = '#2F5BB5';
+const W2C = '#B8502C';
+
+// Is every phase of a case flat across sizes, per the report's own "Grows with size?" column?
+const grows = (b: WorkspaceBackendData, id: SuiteId, c: string) =>
+  b.suites[id].bySizeRows.filter((r) => r.Case === c).some((r) => (r['Grows with size?'] ?? '').trim().toLowerCase() !== 'no');
+const rowsOf = (b: WorkspaceBackendData, id: SuiteId, c: string) => b.suites[id].rows.filter((r) => r.case === c);
+const cycles = (b: WorkspaceBackendData, c: string) => b.suites['repeat-cycles'].cycles.find((t) => t.case === c)!.rows;
+const allPassed = backends.every((b) => SUITES.every((s) => b.suites[s.id].failedRows.length === 0 && b.suites[s.id].rows.every((r) => !r.failed)));
+
+const css = [
+  '.lc [data-panel]{display:none}',
+  ...TABS.map((t) => `.lc:has(#lc-t-${t.id}:checked) [data-panel="${t.id}"]{display:block}`),
+  '.lc:not(:has(#lc-b-postgresql:checked)) [data-b="postgresql"]{display:none}',
+  '.lc:has(#lc-b-postgresql:checked) [data-b="sqlite"]{display:none}',
+].join('\n');
+
+const tabLabel =
+  'block cursor-pointer border-b-2 border-transparent px-1 pt-2 pb-2.5 font-mono text-[13px] whitespace-nowrap text-muted select-none hover:text-ink peer-checked:border-ink peer-checked:font-semibold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-blue';
+const segLabel =
+  'block cursor-pointer rounded-[5px] px-3 py-1 font-mono text-[12.5px] text-muted select-none peer-checked:bg-white peer-checked:text-ink peer-checked:shadow-[0_1px_2px_rgba(30,37,51,0.12)] peer-focus-visible:outline-2 peer-focus-visible:outline-blue';
+const h3 = 'm-0 mb-3 font-mono text-[12px] font-medium tracking-[0.1em] text-faint uppercase';
+const card = 'rounded-card border border-line bg-white p-5';
+const th = 'px-3 py-2 text-right font-medium';
+const td = 'px-3 py-2 text-right';
+
+// Line chart of cycle totals (W1 vs W2), linear ms.
+function cycleChart(w1: CycleRow[], w2: CycleRow[]) {
+  const W = 960, H = 250, L = 40, R = 14, T = 18, B = 30;
+  const t1 = w1.map(total), t2 = w2.map(total);
+  const raw = Math.max(...t1, ...t2);
+  const step = raw > 120 ? 50 : raw > 60 ? 20 : 10;
+  const top = Math.ceil(raw / step) * step;
+  const n = Math.max(w1.length, w2.length);
+  const x = (i: number) => L + (i / (n - 1)) * (W - L - R);
+  const y = (v: number) => T + (1 - v / top) * (H - T - B);
+  const line = (t: number[]) => t.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
+  return { W, H, L, R, T, B, t1, t2, x, y, line, ticks, n };
+}
+---
+<BenchShell title="fs-workspace-lifecycle" crumb="fs-workspace-lifecycle">
+  <Fragment slot="lede">
+    Does a Workspace get slower as the project grows? Four suites time the four CLI calls of a Workspace as Branches,
+    history depth, parallel Commits and repeated cycles grow.
+  </Fragment>
+
+  <Fragment set:html={`<style>${css}</style>`} />
+
+  <div class="lc">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <dl class="m-0 grid max-w-[760px] flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-card border border-line bg-white px-4 py-3 text-[13.5px] leading-snug sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)]">
+        {PHASES.map((p) => (
+          <>
+            <dt class="flex items-center gap-1.5 font-mono text-[12px] text-ink"><span class="size-2.5 rounded-[2px]" style={`background:${p.color}`}></span>{p.name}</dt>
+            <dd class="m-0 text-muted">{p.what}</dd>
+          </>
+        ))}
+      </dl>
+      <div class="flex flex-col items-end gap-2">
+        <div role="radiogroup" aria-label="Backend" class="inline-flex rounded-ui border border-line bg-tab p-0.5">
+          {backends.map((b, i) => (
+            <span class="contents">
+              <input type="radio" name="lc-b" id={`lc-b-${b.backend}`} class="peer sr-only" checked={i === 0} />
+              <label for={`lc-b-${b.backend}`} class={segLabel}>{b.label}</label>
+            </span>
+          ))}
+        </div>
+        <p class="m-0 text-right font-mono text-[11.5px] leading-relaxed text-faint">
+          <code>main @ {sq.layerfsCommit.slice(0, 10)}</code> · x86_64 WSL2<br />one sample per row ·{' '}
+          <a href={sq.lifecycleTreeUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">fs-workspace-lifecycle ↗</a>
+        </p>
+      </div>
+    </div>
+
+    <p data-b="postgresql" class="m-0 mt-3 rounded-ui border border-dashed border-[#D9A441] bg-[#FDF6E6] px-3.5 py-2 text-[13.5px] leading-relaxed text-[#7A5410]">
+      The PostgreSQL Store is PostgreSQL 17.12 in its own Docker container (4 CPUs, 4 GB,{' '}
+      <code>synchronous_commit=local</code>), so Mount and Commit include those round trips.
+    </p>
+
+    <div role="tablist" aria-label="Lifecycle suites" class="scrollbars mt-5 flex gap-5 overflow-x-auto border-b border-line">
+      {TABS.map((t, i) => (
+        <span class="contents">
+          <input type="radio" name="lc-t" id={`lc-t-${t.id}`} value={t.id} class="peer sr-only" checked={i === 0} />
+          <label for={`lc-t-${t.id}`} class={tabLabel}>{t.tab}</label>
+        </span>
+      ))}
+    </div>
+
+    {/* Overview */}
+    <section data-panel="overview" class="pt-6">
+      {backends.map((b) => {
+        const b2 = rowsOf(b, 'branch-count', 'B2');
+        const h1 = rowsOf(b, 'history-depth', 'H1');
+        const k = b.suites['concurrent-commits'].concurrentRows;
+        const kMax = k[k.length - 1];
+        const w1 = cycles(b, 'W1');
+        const flat = (id: SuiteId, cs: string[]) => cs.every((c) => !grows(b, id, c));
+        const tiles = [
+          { tab: 'branch-count', big: flat('branch-count', ['B2', 'B4']) ? 'Flat' : 'Grows', what: `mount ${ms(b2[0].mountMs)} → ${ms(b2[b2.length - 1].mountMs)} ms`, sub: `${b2[0].size.replace('N=', '')} → ${b2[b2.length - 1].size.replace('N=', '')} Branches` },
+          { tab: 'history-depth', big: flat('history-depth', ['H1', 'H2']) ? 'Flat' : 'Grows', what: `mount ${ms(h1[0].mountMs)} → ${ms(h1[h1.length - 1].mountMs)} ms`, sub: `${h1[0].size.replace('D=', '')} → ${h1[h1.length - 1].size.replace('D=', '')} Commits deep` },
+          { tab: 'concurrent-commits', big: `${ms(kMax.slowestMs)} ms`, what: `slowest of ${kMax.k} Commits at once`, sub: `one Commit alone: ${ms(kMax.aloneMs)} ms` },
+          { tab: 'repeat-cycles', big: `${ms(total(w1[w1.length - 1]))} ms`, what: 'a warm full cycle', sub: `the first, cold cycle: ${ms(total(w1[0]))} ms` },
+        ];
+        const pairs = [
+          { label: 'branch-count · B2', rows: [b2[0], b2[b2.length - 1]] },
+          { label: 'history-depth · H1', rows: [h1[0], h1[h1.length - 1]] },
+        ];
+        const top = Math.max(...pairs.flatMap((p) => p.rows.map(total)));
+        return (
+          <div data-b={b.backend}>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {tiles.map((t) => (
+                <label for={`lc-t-${t.tab}`} class="cursor-pointer rounded-card border border-line bg-white px-5 py-4 transition-colors hover:border-blue">
+                  <p class="m-0 font-mono text-[11px] tracking-[0.04em] text-faint">{t.tab}</p>
+                  <p class="m-0 mt-1 font-mono text-[26px] leading-tight font-semibold text-ink tabular-nums">{t.big}</p>
+                  <p class="m-0 mt-1 text-[14px] text-ink-2">{t.what}</p>
+                  <p class="m-0 mt-1 font-mono text-[11.5px] text-faint">{t.sub}</p>
+                </label>
+              ))}
+            </div>
+
+            <div class:list={[card, 'mt-4']}>
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 class={h3}>Smallest vs largest project, one full cycle</h3>
+                <span class="font-mono text-[11px] text-faint">same scale · equal bars = no slowdown</span>
+              </div>
+              <div class="space-y-4">
+                {pairs.map((p) => (
+                  <div>
+                    <p class="m-0 mb-1 font-mono text-[11px] font-semibold tracking-[0.06em] text-ink-2 uppercase">{p.label}</p>
+                    {p.rows.map((r) => (
+                      <div class="grid grid-cols-[64px_minmax(0,1fr)_64px] items-center gap-x-3 py-[3px]">
+                        <span class="font-mono text-[12px] text-ink-2">{r.size}</span>
+                        <span class="flex h-3.5 overflow-hidden rounded-[2px] bg-[#F7F5F0]">
+                          {PHASES.map((ph) => r[ph.key] != null && <span title={`${ph.name} ${ms(r[ph.key])} ms`} style={`width:${(r[ph.key]! / top) * 100}%;background:${ph.color}`}></span>)}
+                        </span>
+                        <span class="text-right font-mono text-[12px] font-semibold text-ink tabular-nums">{ms(total(r))} ms</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+      {allPassed && <p class="m-0 mt-4 font-mono text-[12px] text-green-text">✓ Every row passed on both backends: no timeouts or failures.</p>}
+    </section>
+
+    {/* One panel per suite */}
+    {SUITES.map((s) => (
+      <section data-panel={s.id} class="pt-6">
+        <p class="m-0 text-[17px] font-medium text-ink">{s.question}</p>
+
+        {backends.map((b) => {
+          const suite = b.suites[s.id];
+          const cases = [...new Set(suite.rows.map((r) => r.case))];
+          return (
+            <div data-b={b.backend} class="mt-4 space-y-4">
+              {/* Stacked bars per size: branch-count, history-depth */}
+              {(s.id === 'branch-count' || s.id === 'history-depth') && (() => {
+                const top = Math.max(...suite.rows.map(total));
+                return (
+                  <div class={card}>
+                    <div class="space-y-6">
+                      {cases.map((c) => {
+                        const g = grows(b, s.id, c);
+                        return (
+                          <div>
+                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                              <p class="m-0 font-mono text-[13px] font-semibold text-ink">{c} <span class="font-normal text-muted">· {WORKSPACE_CASE_DESC[c]}</span></p>
+                              <span class:list={['font-mono text-[11.5px]', g ? 'text-coral-text' : 'text-green-text']}>grows with size: {g ? 'yes' : 'no'}</span>
+                            </div>
+                            <div class="mt-2 space-y-1">
+                              {rowsOf(b, s.id, c).map((r) => (
+                                <div class="grid grid-cols-[64px_minmax(0,1fr)_64px] items-center gap-x-3 md:grid-cols-[64px_minmax(0,1fr)_64px_330px]">
+                                  <span class="font-mono text-[12px] text-ink-2">{r.size}</span>
+                                  <span class="flex h-4 overflow-hidden rounded-[2px] bg-[#F7F5F0]">
+                                    {PHASES.map((ph) => r[ph.key] != null && <span title={`${ph.name} ${ms(r[ph.key])} ms`} style={`width:${(r[ph.key]! / top) * 100}%;background:${ph.color}`}></span>)}
+                                  </span>
+                                  <span class="text-right font-mono text-[12px] font-semibold text-ink tabular-nums">{ms(total(r))} ms</span>
+                                  <span class="hidden truncate font-mono text-[11px] whitespace-nowrap text-faint tabular-nums md:block">
+                                    {PHASES.filter((ph) => r[ph.key] != null).map((ph) => `${ph.name.toLowerCase()} ${ms(r[ph.key])}`).join(' · ')}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <p class="m-0 mt-4 text-[13px] text-muted">
+                      Sizes: {s.unit}. Every bar uses the same scale, so a slowdown would show as a longer bar. Building the
+                      project before the timers start is not counted (see the notes).
+                    </p>
+                  </div>
+                );
+              })()}
+
+              {/* Range per K: concurrent-commits */}
+              {s.id === 'concurrent-commits' && (() => {
+                const kr = suite.concurrentRows;
+                const top = Math.max(...kr.flatMap((r) => [r.slowestMs, r.aloneMs])) * 1.06;
+                const pos = (v: number) => `${(v / top) * 100}%`;
+                return (
+                  <div class={card}>
+                    <div class="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-[11px] text-faint">
+                      <span class="inline-flex items-center gap-1.5"><span class="h-3 w-0.5 bg-ink"></span>one Commit alone</span>
+                      <span class="inline-flex items-center gap-1.5"><span class="h-1.5 w-6 rounded-full" style="background:#2E7D5B"></span>fastest → slowest of K at once</span>
+                    </div>
+                    <div class="space-y-3">
+                      {kr.map((r) => (
+                        <div class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-3 md:grid-cols-[44px_minmax(0,1fr)_330px]">
+                          <span class="font-mono text-[13px] font-semibold text-ink">K={r.k}</span>
+                          <span class="relative h-6 rounded-[2px] bg-[#F7F5F0]">
+                            <span class="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full" style={`left:${pos(Math.min(r.fastestMs, r.slowestMs))};width:${((r.slowestMs - r.fastestMs) / top) * 100}%;background:#2E7D5B`}></span>
+                            <span class="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white" style={`left:${pos(r.fastestMs)};background:#2E7D5B`} title={`fastest ${ms(r.fastestMs)} ms`}></span>
+                            <span class="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white" style={`left:${pos(r.slowestMs)};background:#2E7D5B`} title={`slowest ${ms(r.slowestMs)} ms`}></span>
+                            <span class="absolute inset-y-0.5 w-0.5 -translate-x-1/2 bg-ink" style={`left:${pos(r.aloneMs)}`} title={`alone ${ms(r.aloneMs)} ms`}></span>
+                          </span>
+                          <span class="col-start-2 font-mono text-[11.5px] text-ink-2 tabular-nums md:col-start-auto md:whitespace-nowrap">
+                            {ms(r.fastestMs)}–<b>{ms(r.slowestMs)}</b> ms · alone {ms(r.aloneMs)} · <span class="text-coral-text">+{ms(r.extraWaitMs)} ms wait ({r.ratio})</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <p class="m-0 mt-4 text-[13px] text-muted">
+                      K Workspaces on K Branches call Commit at the same moment. Commits queue for the Store, so the
+                      slowest one waits longer as K grows. "Extra wait" is the slowest Commit minus one Commit alone.
+                    </p>
+                  </div>
+                );
+              })()}
+
+              {/* Cycle-by-cycle line: repeat-cycles */}
+              {s.id === 'repeat-cycles' && (() => {
+                const w1 = cycles(b, 'W1'), w2 = cycles(b, 'W2');
+                const g = cycleChart(w1, w2);
+                const sum = (rs: CycleRow[]) => rs.reduce((n, r) => n + total(r), 0);
+                return (
+                  <div class={card}>
+                    <div class="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-[11px] text-faint">
+                      <span class="inline-flex items-center gap-1.5"><span class="h-0.5 w-5" style={`background:${W1C}`}></span>W1 · new Workspace every cycle</span>
+                      <span class="inline-flex items-center gap-1.5"><span class="h-0.5 w-5" style={`background:${W2C}`}></span>W2 · one Workspace kept open</span>
+                    </div>
+                    <svg viewBox={`0 0 ${g.W} ${g.H}`} class="block h-auto w-full" role="img" aria-label={`Time per cycle over 20 cycles on ${b.label}`}>
+                      {g.ticks.map((t) => (
+                        <g>
+                          <line x1={g.L} x2={g.W - g.R} y1={g.y(t)} y2={g.y(t)} stroke="#EDEAE3" />
+                          <text x={g.L - 6} y={g.y(t) + 3.5} text-anchor="end" font-size="10" fill="#9A968E" font-family="ui-monospace,monospace">{t}</text>
+                        </g>
+                      ))}
+                      {[1, 5, 10, 15, 20].filter((c) => c <= g.n).map((c) => (
+                        <text x={g.x(c - 1)} y={g.H - 10} text-anchor="middle" font-size="10" fill="#9A968E" font-family="ui-monospace,monospace">{c}</text>
+                      ))}
+                      <text x={g.W - g.R} y={g.H - 0} text-anchor="end" font-size="10" fill="#9A968E" font-family="ui-monospace,monospace">cycle</text>
+                      <text x={4} y={g.T - 4} font-size="10" fill="#9A968E" font-family="ui-monospace,monospace">ms</text>
+                      <polyline points={g.line(g.t2)} fill="none" stroke={W2C} stroke-width="2" />
+                      <polyline points={g.line(g.t1)} fill="none" stroke={W1C} stroke-width="2" />
+                      {g.t2.map((v, i) => <circle cx={g.x(i)} cy={g.y(v)} r="2.5" fill={W2C} />)}
+                      {g.t1.map((v, i) => <circle cx={g.x(i)} cy={g.y(v)} r="2.5" fill={W1C} />)}
+                      <text x={g.x(0) + 8} y={g.y(Math.max(g.t1[0], g.t2[0])) + 4} font-size="10.5" fill="#3B3A36" font-family="ui-monospace,monospace">cold first cycle: {ms(g.t1[0])} / {ms(g.t2[0])} ms</text>
+                    </svg>
+                    <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {[{ c: 'W1', rs: w1, col: W1C, what: 'mount, edit, commit, unmount on every cycle' }, { c: 'W2', rs: w2, col: W2C, what: 'mount once, 20 edit + commit steps, unmount at the end' }].map((x) => (
+                        <div class="rounded-ui border border-line-2 px-3.5 py-2.5">
+                          <p class="m-0 font-mono text-[12px] font-semibold" style={`color:${x.col}`}>{x.c} <span class="font-normal text-muted">· {x.what}</span></p>
+                          <p class="m-0 mt-1 font-mono text-[20px] font-semibold text-ink tabular-nums">{ms(sum(x.rs))} ms <span class="text-[12px] font-normal text-muted">for 20 cycles</span></p>
+                          <p class="m-0 font-mono text-[11.5px] text-faint tabular-nums">cycle 20: {ms(total(x.rs[x.rs.length - 1]))} ms · first: {ms(total(x.rs[0]))} ms</p>
+                        </div>
+                      ))}
+                    </div>
+                    <p class="m-0 mt-3 text-[13px] text-muted">
+                      Each point is one cycle's Mount + Exec + Commit + Unmount. W2 pays Mount only on cycle 1 and Unmount only on cycle 20.
+                    </p>
+                  </div>
+                );
+              })()}
+
+              {/* Table */}
+              <div class="rounded-card overflow-hidden border border-line bg-white">
+                <div class="scrollbars overflow-x-auto">
+                  {s.id === 'concurrent-commits' ? (
+                    <table class="w-full min-w-[640px] border-collapse text-[12.5px]">
+                      <thead>
+                        <tr class="border-b border-line bg-tab text-left font-mono text-[11px] text-faint">
+                          <th scope="col" class="px-4 py-2 font-medium">K</th>
+                          <th scope="col" class={th}>One Commit alone</th>
+                          <th scope="col" class={th}>Fastest</th>
+                          <th scope="col" class={th}>Slowest</th>
+                          <th scope="col" class={th}>Slowest extra wait</th>
+                          <th scope="col" class="px-4 py-2 text-right font-medium">÷ one Commit</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {suite.concurrentRows.map((r) => (
+                          <tr class="border-b border-line-2 font-mono tabular-nums last:border-0">
+                            <th scope="row" class="px-4 py-2 text-left font-semibold text-ink">{r.k}</th>
+                            <td class:list={[td, 'text-muted']}>{ms(r.aloneMs)}</td>
+                            <td class:list={[td, 'text-ink-2']}>{ms(r.fastestMs)}</td>
+                            <td class:list={[td, 'font-semibold text-ink']}>{ms(r.slowestMs)}</td>
+                            <td class:list={[td, 'text-coral-text']}>{ms(r.extraWaitMs)}</td>
+                            <td class="px-4 py-2 text-right text-faint">{r.ratio}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <table class="w-full min-w-[640px] border-collapse text-[12.5px]">
+                      <thead>
+                        <tr class="border-b border-line bg-tab text-left font-mono text-[11px] text-faint">
+                          <th scope="col" class="px-4 py-2 font-medium">Case</th>
+                          <th scope="col" class="px-3 py-2 font-medium">Size</th>
+                          {PHASES.map((p) => <th scope="col" class={th}>{p.name}</th>)}
+                          <th scope="col" class="px-4 py-2 text-right font-medium">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {suite.rows.map((r) => (
+                          <tr class="border-b border-line-2 font-mono tabular-nums last:border-0">
+                            <th scope="row" class="px-4 py-2 text-left font-semibold text-ink">{r.case}</th>
+                            <td class="px-3 py-2 text-muted">{r.size}</td>
+                            {PHASES.map((p) => <td class:list={[td, r[p.key] == null ? 'text-ghost' : 'text-ink-2']}>{ms(r[p.key])}</td>)}
+                            <td class="px-4 py-2 text-right font-semibold text-ink">{ms(total(r))}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+                <p class="m-0 border-t border-line-2 bg-[#FAF9F6] px-4 py-1.5 font-mono text-[11px] text-faint">milliseconds · one sample per row</p>
+              </div>
+
+              {s.id === 'repeat-cycles' && (
+                <details class="group rounded-card border border-line bg-white">
+                  <summary class="cursor-pointer list-none px-5 py-3 font-mono text-[12.5px] text-ink-2">
+                    <span class="inline-block transition-transform group-open:rotate-90">▸</span> Every cycle (W1 and W2)
+                  </summary>
+                  <div class="grid grid-cols-1 gap-4 border-t border-line-2 p-4 md:grid-cols-2">
+                    {['W1', 'W2'].map((c) => (
+                      <div class="scrollbars overflow-x-auto">
+                        <p class="m-0 mb-1 font-mono text-[12px] font-semibold text-ink">{c}</p>
+                        <table class="w-full border-collapse font-mono text-[12px] tabular-nums">
+                          <thead>
+                            <tr class="border-b border-line text-faint">
+                              <th scope="col" class="py-1 pr-2 text-left font-medium">#</th>
+                              {PHASES.map((p) => <th scope="col" class="px-2 py-1 text-right font-medium">{p.name}</th>)}
+                              <th scope="col" class="py-1 pl-2 text-right font-medium">Total</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {cycles(b, c).map((r) => (
+                              <tr class="border-b border-line-2 last:border-0">
+                                <td class="py-0.5 pr-2 text-faint">{r.cycle}</td>
+                                {PHASES.map((p) => <td class:list={['px-2 py-0.5 text-right', r[p.key] == null ? 'text-ghost' : 'text-ink-2']}>{ms(r[p.key])}</td>)}
+                                <td class="py-0.5 pl-2 text-right font-semibold text-ink">{ms(total(r))}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+
+              <details class="group rounded-card border border-line bg-white">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-3 font-mono text-[12.5px] text-ink-2">
+                  <span><span class="inline-block transition-transform group-open:rotate-90">▸</span> Notes from the report ({suite.observations.length + suite.limitations.length})</span>
+                  <a href={suite.reportUrl} target="_blank" rel="noopener" class="text-[11.5px] text-blue no-underline hover:underline">{b.label} report ↗</a>
+                </summary>
+                <div class="border-t border-line-2 px-5 py-3 text-[13px] leading-relaxed text-muted">
+                  <ul class="m-0 list-disc space-y-1 pl-4">
+                    {suite.observations.map((o) => <li>{o}</li>)}
+                  </ul>
+                  {suite.limitations.length > 0 && (
+                    <>
+                      <p class="m-0 mt-3 font-mono text-[11px] text-faint uppercase">Limits</p>
+                      <ul class="m-0 mt-1 list-disc space-y-1 pl-4">
+                        {suite.limitations.map((l) => <li>{l}</li>)}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              </details>
+            </div>
+          );
+        })}
+      </section>
+    ))}
+  </div>
+
+  <script is:inline>
+    (() => {
+      const pick = () => {
+        const el = document.getElementById('lc-t-' + location.hash.slice(1));
+        if (el) el.checked = true;
+      };
+      pick();
+      addEventListener('hashchange', pick);
+      document.querySelectorAll('input[name="lc-t"]').forEach((el) =>
+        el.addEventListener('change', () => history.replaceState(null, '', el.value === 'overview' ? location.pathname : '#' + el.value)),
+      );
+    })();
+  </script>
+</BenchShell>

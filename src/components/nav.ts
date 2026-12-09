@@ -15,7 +15,5 @@ export const RELEASES = '/releases/';
 export const pages: { label: string; short?: string; href: string }[] = [
   { label: 'Docs', href: '/docs/' },
   { label: 'Plugins', href: '/plugins/' },
-  { label: 'Architecture', short: 'Arch', href: '/architecture/' },
   { label: 'Benchmarks', short: 'Bench', href: '/benchmarks/' },
-  { label: 'Blog', href: '/blog/' },
 ];

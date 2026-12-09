@@ -1,7 +1,7 @@
 // After `astro build`: writes dist/sitemap.xml, dist/llms.txt and dist/llms-full.txt from the
 // built pages, so all three list exactly what the site serves and use each page's own <title>
 // and description. llms.txt (https://llmstxt.org) is a short index for language models;
-// llms-full.txt is the docs, architecture, benchmarks and releases as plain text. Pages marked
+// llms-full.txt is the docs, benchmarks and releases as plain text. Pages marked
 // noindex (placeholders) are left out of all three.
 // Usage: node scripts/seo.mjs (npm run build runs it).
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -79,35 +79,54 @@ writeFileSync(
     '\n</urlset>\n',
 );
 
+// The docs in sidebar order (src/components/docs/nav.ts): Quick start, Concepts, API, Others.
 const DOCS_ORDER = [
-  '/docs/',
-  '/docs/core-ideas/',
-  '/docs/concepts/',
-  '/docs/sdk/',
+  '/docs/introduction/',
+  '/docs/installation/',
+  '/docs/quickstart/',
+  '/docs/files-or-workspace/',
+  '/docs/concepts/home/',
+  '/docs/concepts/machine/',
+  '/docs/concepts/machine/host/',
+  '/docs/concepts/machine/docker/',
+  '/docs/concepts/machine/lima/',
+  '/docs/concepts/machine/apple-container/',
+  '/docs/concepts/sandbox/',
+  '/docs/concepts/workspace/',
+  '/docs/concepts/store/',
+  '/docs/concepts/store/sqlite/',
+  '/docs/concepts/store/postgresql/',
+  '/docs/concepts/store/cloudflare/',
+  '/docs/concepts/backup/',
+  '/docs/concepts/backup/r2/',
+  '/docs/concepts/backup/s3/',
+  '/docs/concepts/project/',
+  '/docs/concepts/branch/',
+  '/docs/concepts/commit/',
+  '/docs/concepts/file/',
+  '/docs/concepts/merging/',
+  '/docs/help/',
+  '/docs/platform/',
+  '/docs/migration/',
+  '/docs/compare/',
+  '/docs/sdk/cli/',
+  '/docs/sdk/home/',
+  '/docs/sdk/machine/',
+  '/docs/sdk/sandbox/',
+  '/docs/sdk/workspace/',
+  '/docs/sdk/store/',
+  '/docs/sdk/backup/',
   '/docs/sdk/project/',
   '/docs/sdk/branch/',
   '/docs/sdk/commit/',
   '/docs/sdk/file/',
-  '/docs/sdk/workspace/',
-  '/docs/sdk/sandbox/',
-  '/docs/sdk/home/',
-  '/docs/sdk/machine/',
-  '/docs/sdk/store/',
-  '/docs/sdk/backup/',
-  '/docs/sdk/cli/',
-  '/docs/migration/',
-  '/docs/platform/',
-  '/docs/integrations/',
-  '/docs/integrations/dsh/',
-  '/docs/help/',
-  '/docs/compare/',
 ];
 const docs = DOCS_ORDER.map((d) => all.find((p) => p.path === d)).filter(Boolean);
 const link = (p) => `- [${p.title}](${p.url})${p.description ? ': ' + p.description : ''}`;
 const home = all.find((p) => p.path === '/');
 
-const full = [...docs, ...by('/architecture/'), ...by('/benchmarks/'), ...by('/releases/')];
-const what = by('/releases/').length ? 'the docs, architecture, benchmarks and releases' : 'the docs, architecture and benchmarks';
+const full = [...docs, ...by('/benchmarks/'), ...by('/releases/')];
+const what = by('/releases/').length ? 'the docs, benchmarks and releases' : 'the docs and benchmarks';
 writeFileSync(
   join(DIST, 'llms.txt'),
   `# LayerFS
@@ -128,9 +147,9 @@ compaction, and instant bootstrap (dependencies come with every mount).
 
 ${docs.map(link).join('\n')}
 
-## Architecture and benchmarks
+## Benchmarks
 
-${[...by('/architecture/'), ...by('/benchmarks/')].map(link).join('\n')}
+${by('/benchmarks/').map(link).join('\n')}
 
 ## Optional
 

@@ -1,110 +1,103 @@
-// The docs sidebar: six sections, each one page (`href`) whose entries are the parts of
-// that page (`#anchor` links); SDK families and Integrations' entries are pages of their own.
-// Core ideas lists every idea in page3/ideas.ts, and SDK lists the 2.0 families from sdk-calls.ts.
-import { ideas } from '../main/page3/ideas';
-import { ADMIN_FAMILIES, WORK_FAMILIES, callAnchor } from './sdk-calls';
-import type { SdkFamily } from './sdk-data';
-import { integrations } from './integrations';
+// The docs navigation: two tabs (Docs, CLI Reference), each with its own
+// sidebar of sections. A section is a plain heading over page links; an item with `items` is a
+// folding group (Backups in Stores, each command family in CLI Reference). Links with a
+// `#anchor` point into a page and are left out of the previous / next order.
+import { callAnchor } from './sdk-calls';
+import { getFamily } from './sdk-data';
+import { FAMILY_ORDER, conceptHref, getConcept, kindHref, kindsOf } from './concepts/concepts';
 
-// An entry with `items` is a folder of its own (the SDK's families), drawn nested and
-// open on its own page. `group` draws a section sublabel above the entry in the sidebar.
-export type DocItem = { title: string; href?: string; group?: string; items?: DocItem[] };
-export type DocSection = { section: string; blurb: string; href?: string; items: DocItem[] };
+export type NavItem = { title: string; href?: string; items?: NavItem[] };
+export type NavSection = { title: string; items: NavItem[] };
+export type TabId = 'docs' | 'cli';
+export type NavTab = { id: TabId; label: string; href: string; sections: NavSection[] };
 
-// Entries of a one-page section: each title links to its part of the page.
-const parts = (href: string, items: [string, string][]): DocItem[] =>
-  items.map(([title, id]) => ({ title, href: `${href}#${id}` }));
-
-const familyItem = (f: SdkFamily, group?: string): DocItem => ({
-  title: f.id,
-  href: `/docs/sdk/${f.id}/`,
-  ...(group ? { group } : {}),
-  items: parts(
-    `/docs/sdk/${f.id}/`,
-    f.calls.map((c) => [c.method, callAnchor(f.id, c.method)]),
-  ),
-});
-
-// The anchor of an idea's section on the Core ideas page.
+// The anchor of an idea's section on the Introduction page.
 export const anchor = (id: string) => `idea-${id}`;
 
-export const sections: DocSection[] = [
+const concept = (id: string, title = getConcept(id)!.title): NavItem => ({ title, href: conceptHref(id) });
+// A concept's Overview page, then one page per platform or provider.
+const withKinds = (id: string): NavItem[] => [
+  concept(id, 'Overview'),
+  ...kindsOf(id).map((k) => ({ title: k.planned ? `${k.title} (planned)` : k.title, href: kindHref(k) })),
+];
+
+const docs: NavSection[] = [
   {
-    section: 'Core ideas',
-    blurb: 'The ideas behind LayerFS, one at a time.',
-    href: '/docs/core-ideas/',
-    items: parts('/docs/core-ideas/', ideas.map((i, k) => [`${k + 1}. ${i.title}`, anchor(i.id)])),
-  },
-  {
-    section: 'Concepts',
-    blurb: 'The words LayerFS uses, on one page.',
-    href: '/docs/concepts/',
-    items: parts('/docs/concepts/', [
-      ['Home, machines and Stores', 'home'],
-      ['Project and Store', 'project'],
-      ['Branch', 'branch'],
-      ['Commit and Layer', 'commit'],
-      ['Sandbox and Workspace', 'sandbox'],
-      ['Merge and conflicts', 'merge'],
-      ['History', 'history'],
-    ]),
-  },
-  {
-    section: 'SDK reference',
-    blurb: 'CLI, Node and MCP calls across all 10 families.',
-    href: '/docs/sdk/',
+    title: 'Getting started',
     items: [
-      { title: 'Overview', href: '/docs/sdk/' },
-      ...WORK_FAMILIES.map((f, idx) => familyItem(f, idx === 0 ? 'Work' : undefined)),
-      ...ADMIN_FAMILIES.map((f, idx) => familyItem(f, idx === 0 ? 'Admin' : undefined)),
-      { title: 'CLI', href: '/docs/sdk/cli/', group: 'Guides' },
-      { title: 'Coming from 1.1.0', href: '/docs/migration/' },
+      { title: 'Introduction', href: '/docs/introduction/' },
+      { title: 'Installation', href: '/docs/installation/' },
+      { title: 'Quickstart', href: '/docs/quickstart/' },
+      { title: 'Files or Workspace?', href: '/docs/files-or-workspace/' },
     ],
   },
+  { title: 'Home', items: [concept('home', 'Overview')] },
+  { title: 'Machines', items: withKinds('machine') },
+  { title: 'Sandboxes', items: [concept('sandbox', 'Overview'), concept('workspace')] },
+  { title: 'Stores', items: [...withKinds('store'), { title: 'Backups', items: withKinds('backup') }] },
   {
-    section: 'Platform and limits',
-    blurb: 'Where LayerFS runs, and what it does not do.',
-    href: '/docs/platform/',
-    items: parts('/docs/platform/', [
-      ['Supported platforms', 'platforms'],
-      ['Durability', 'durability'],
-      ['Concurrency model', 'concurrency'],
-      ['Limits', 'limits'],
-      ['Unsupported & known limits', 'unsupported'],
-      ["What isn't saved", 'not-saved'],
-    ]),
+    title: 'Version control',
+    items: ['project', 'branch', 'commit', 'file', 'merging'].map((id) => concept(id)),
   },
   {
-    section: 'Integrations',
-    blurb: 'LayerFS inside the tools agents already run in.',
-    href: '/docs/integrations/',
-    items: integrations.map((i) => ({ title: `LayerFS × ${i.name}`, href: i.href })),
-  },
-  {
-    section: 'Help',
-    blurb: 'Fixes, answers and definitions.',
-    href: '/docs/help/',
+    title: 'Help',
     items: [
-      ...parts('/docs/help/', [
-        ['Troubleshooting', 'troubleshooting'],
-        ['Diagnostics (doctor)', 'doctor'],
-        ['FAQ', 'faq'],
-        ['Glossary', 'glossary'],
-      ]),
-      // a page of its own, outside the six sections' reading order
+      { title: 'Troubleshooting', href: '/docs/help/#troubleshooting' },
+      { title: 'Doctor and logs', href: '/docs/help/#doctor' },
+      { title: 'FAQ', href: '/docs/help/#faq' },
+      { title: 'Glossary', href: '/docs/help/#glossary' },
+      { title: 'Platform and limits', href: '/docs/platform/' },
+      { title: 'Coming from 1.1.0', href: '/docs/migration/' },
       { title: 'How LayerFS compares', href: '/docs/compare/' },
     ],
   },
 ];
 
-// The written Docs pages in reading order, for the previous / next links: exclude anchor
-// links, section overview duplicates, and non-/docs/ routes such as /plugins/* pages.
-export const written = sections.flatMap((s) => {
-  const items = s.items.filter(
-    (i) => i.href && i.href.startsWith('/docs/') && !i.href.includes('#') && i.href !== s.href,
-  );
-  return s.href ? [{ title: s.section, href: s.href }, ...items] : items;
-}) as Required<DocItem>[];
+const cli: NavSection[] = [
+  {
+    title: 'The layerfs command',
+    items: [
+      { title: 'Overview', href: '/docs/sdk/cli/' },
+      { title: 'Command syntax', href: '/docs/sdk/cli/#syntax' },
+      { title: 'Switches and environment', href: '/docs/sdk/cli/#switches' },
+      { title: 'Output and exit codes', href: '/docs/sdk/cli/#exits' },
+    ],
+  },
+  {
+    title: 'Commands',
+    items: FAMILY_ORDER.map((id) => {
+      const f = getFamily(id);
+      if (!f) throw new Error(`nav.ts: missing family "${id}"`);
+      return {
+        title: id,
+        items: [
+          { title: 'All commands', href: `/docs/sdk/${id}/` },
+          ...f.calls.map((c) => ({ title: c.method.replace(/_/g, '-'), href: `/docs/sdk/${id}/#${callAnchor(id, c.method)}` })),
+        ],
+      };
+    }),
+  },
+];
 
-// Where a section's card on the docs home leads: its page, else its first written page.
-export const entry = (s: DocSection) => s.href ?? s.items.find((i) => i.href)?.href;
+export const tabs: NavTab[] = [
+  { id: 'docs', label: 'Docs', href: '/docs/introduction/', sections: docs },
+  { id: 'cli', label: 'CLI Reference', href: '/docs/sdk/cli/', sections: cli },
+];
+
+/** The tab a docs path belongs to. */
+export const tabOf = (path: string): NavTab =>
+  tabs.find((t) => t.id === (path.startsWith('/docs/sdk/') ? 'cli' : 'docs'))!;
+
+// Every page link with a title that stands on its own: "Overview" becomes its section's or
+// group's name ("Machines", "Backups"), and a family's "All commands" becomes "layerfs <family>".
+const flat = (items: NavItem[], owner: string): NavItem[] =>
+  items.flatMap((i) => [
+    { ...i, title: i.title === 'Overview' ? owner : i.title === 'All commands' ? `layerfs ${owner}` : i.title },
+    ...flat(i.items ?? [], i.title),
+  ]);
+
+/** A tab's pages in reading order, for the previous / next links: whole pages under /docs/ only. */
+export const written = (tab: NavTab) =>
+  tab.sections
+    .flatMap((s) => flat(s.items, s.title))
+    .filter((i): i is Required<Pick<NavItem, 'title' | 'href'>> => Boolean(i.href && i.href.startsWith('/docs/') && !i.href.includes('#')));

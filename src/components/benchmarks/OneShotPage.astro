@@ -1,0 +1,322 @@
+---
+// fs-workspace-one-shot 2.0 page: an Overview tab plus one tab per suite (large-file-edit,
+// tiny-files-read, tiny-files-write, git-status, directory-ops). Each row is one mount → exec →
+// commit → unmount, drawn as a bar split into the four phase colours on one linear scale per
+// suite; a row that ran out of time is a hatched bar to its time budget with a TIMEOUT chip.
+// A SQLite | PostgreSQL switch swaps every number. Same frame as LifecyclePage.
+import BenchShell from './BenchShell.astro';
+import Chip from './Chip.astro';
+import { WORKSPACE, WORKSPACE_CASE_DESC, type WorkspaceBackendData, type WorkspaceRow, type WorkspaceSuiteId } from './workspace';
+import { PHASES, total, ms, dur } from './timing';
+
+const backends: WorkspaceBackendData[] = [WORKSPACE.sqlite, WORKSPACE.postgresql];
+const sq = WORKSPACE.sqlite;
+
+type SuiteId = Extract<WorkspaceSuiteId, 'large-file-edit' | 'tiny-files-read' | 'tiny-files-write' | 'git-status' | 'directory-ops'>;
+const SUITES: { id: SuiteId; question: string; reading: string }[] = [
+  {
+    id: 'large-file-edit',
+    question: 'Does a small edit to a big file cost the whole file?',
+    reading:
+      'An edit written in place (E1, E2, E5) costs about the same on a 100 MiB file as on a 1 MiB one. An editor-style save (E3, E4) writes a whole new file and renames it over the old one, so Exec and Commit grow with the file.',
+  },
+  {
+    id: 'tiny-files-read',
+    question: 'How long does it take to stat, read or walk every file in a big tree?',
+    reading:
+      'Exec is the tool touching every file, so it grows with the file count. Commit stays flat, because reading changes nothing.',
+  },
+  {
+    id: 'tiny-files-write',
+    question: 'Does Commit cost follow what changed, or the size of the tree?',
+    reading:
+      'T4 changes the same 10 files in every tree, and its Commit stays small even at 100k files. Creating or deleting every file (T5, T6) is a change to every file, so it grows with the count.',
+  },
+  {
+    id: 'git-status',
+    question: 'How long does git status take in a Workspace?',
+    reading:
+      'git status checks every file in the checkout, so Exec grows with the file count. Commit records only Git’s refreshed index.',
+  },
+  {
+    id: 'directory-ops',
+    question: 'What do renaming, deleting and deeply nesting directories cost?',
+    reading:
+      'Renaming a 10,000-file directory is one metadata change. Deleting it touches every file, so Exec and Commit are both larger.',
+  },
+];
+const TABS = [{ id: 'overview', tab: 'Overview' }, ...SUITES.map((s) => ({ id: s.id, tab: s.id }))];
+
+const budgetMs = (r: WorkspaceRow) => {
+  const m = r.failureReason?.match(/timeout after (\d+(?:\.\d+)?)\s*s/i);
+  return m ? parseFloat(m[1]) * 1000 : null;
+};
+const row = (b: WorkspaceBackendData, s: SuiteId, c: string, size: string) => b.suites[s].rows.find((r) => r.case === c && r.size === size);
+// Phases the report marks "Grows with size? yes" for a case (only suites with a By size table).
+const growing = (b: WorkspaceBackendData, s: SuiteId, c: string) =>
+  b.suites[s].bySizeRows.filter((r) => r.Case === c && (r['Grows with size?'] ?? '').trim().toLowerCase() === 'yes').map((r) => r.Phase);
+const hasBySize = (b: WorkspaceBackendData, s: SuiteId) => b.suites[s].bySizeRows.length > 0;
+const NEAR_MS = 20000;
+const secs = (v: number | null) => (v == null ? 'its' : `${+(v / 1000).toFixed(1)} s`);
+
+const css = [
+  '.os [data-panel]{display:none}',
+  ...TABS.map((t) => `.os:has(#os-t-${t.id}:checked) [data-panel="${t.id}"]{display:block}`),
+  '.os:not(:has(#os-b-postgresql:checked)) [data-b="postgresql"]{display:none}',
+  '.os:has(#os-b-postgresql:checked) [data-b="sqlite"]{display:none}',
+].join('\n');
+
+const tabLabel =
+  'block cursor-pointer border-b-2 border-transparent px-1 pt-2 pb-2.5 font-mono text-[13px] whitespace-nowrap text-muted select-none hover:text-ink peer-checked:border-ink peer-checked:font-semibold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-blue';
+const segLabel =
+  'block cursor-pointer rounded-[5px] px-3 py-1 font-mono text-[12.5px] text-muted select-none peer-checked:bg-white peer-checked:text-ink peer-checked:shadow-[0_1px_2px_rgba(30,37,51,0.12)] peer-focus-visible:outline-2 peer-focus-visible:outline-blue';
+const h3 = 'm-0 mb-3 font-mono text-[12px] font-medium tracking-[0.1em] text-faint uppercase';
+const card = 'rounded-card border border-line bg-white p-5';
+const th = 'px-3 py-2 text-right font-medium';
+const td = 'px-3 py-2 text-right';
+const HATCH = 'background:repeating-linear-gradient(135deg,#F0BFAD 0 4px,#FBEAE3 4px 8px)';
+---
+<BenchShell title="fs-workspace-one-shot" crumb="fs-workspace-one-shot">
+  <Fragment slot="lede">
+    One mount → exec → commit → unmount on big files and big trees: large edits, 1k–100k tiny files, git status and
+    directory operations. Five suites; each row is one Workspace from start to finish.
+  </Fragment>
+
+  <Fragment set:html={`<style>${css}</style>`} />
+
+  <div class="os">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <dl class="m-0 grid max-w-[760px] flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-card border border-line bg-white px-4 py-3 text-[13.5px] leading-snug sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)]">
+        {PHASES.map((p) => (
+          <>
+            <dt class="flex items-center gap-1.5 font-mono text-[12px] text-ink"><span class="size-2.5 rounded-[2px]" style={`background:${p.color}`}></span>{p.name}</dt>
+            <dd class="m-0 text-muted">{p.what}</dd>
+          </>
+        ))}
+      </dl>
+      <div class="flex flex-col items-end gap-2">
+        <div role="radiogroup" aria-label="Backend" class="inline-flex rounded-ui border border-line bg-tab p-0.5">
+          {backends.map((b, i) => (
+            <span class="contents">
+              <input type="radio" name="os-b" id={`os-b-${b.backend}`} class="peer sr-only" checked={i === 0} />
+              <label for={`os-b-${b.backend}`} class={segLabel}>{b.label}</label>
+            </span>
+          ))}
+        </div>
+        <p class="m-0 text-right font-mono text-[11.5px] leading-relaxed text-faint">
+          <code>main @ {sq.layerfsCommit.slice(0, 10)}</code> · x86_64 WSL2<br />one sample per row ·{' '}
+          <a href={sq.oneShotTreeUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">fs-workspace-one-shot ↗</a>
+        </p>
+      </div>
+    </div>
+
+    <p data-b="postgresql" class="m-0 mt-3 rounded-ui border border-dashed border-[#D9A441] bg-[#FDF6E6] px-3.5 py-2 text-[13.5px] leading-relaxed text-[#7A5410]">
+      The PostgreSQL Store is PostgreSQL 17.12 in its own Docker container (4 CPUs, 4 GB,{' '}
+      <code>synchronous_commit=local</code>), so Mount and Commit include those round trips.
+    </p>
+
+    <div role="tablist" aria-label="One-shot suites" class="scrollbars mt-5 flex gap-5 overflow-x-auto border-b border-line">
+      {TABS.map((t, i) => (
+        <span class="contents">
+          <input type="radio" name="os-t" id={`os-t-${t.id}`} value={t.id} class="peer sr-only" checked={i === 0} />
+          <label for={`os-t-${t.id}`} class={tabLabel}>{t.tab}</label>
+        </span>
+      ))}
+    </div>
+
+    {/* Overview */}
+    <section data-panel="overview" class="pt-6">
+      {backends.map((b) => {
+        const e1 = row(b, 'large-file-edit', 'E1', '100 MiB')!;
+        const e3 = row(b, 'large-file-edit', 'E3', '100 MiB')!;
+        const t1 = row(b, 'tiny-files-read', 'T1', '100k')!;
+        const t4 = row(b, 'tiny-files-write', 'T4', '100k')!;
+        const t6 = row(b, 'tiny-files-write', 'T6', '100k')!;
+        const t7a = row(b, 'git-status', 'T7', '10k')!;
+        const t7b = row(b, 'git-status', 'T7', '100k')!;
+        const n1 = row(b, 'directory-ops', 'N1', '10k files')!;
+        const n2 = row(b, 'directory-ops', 'N2', '10k files')!;
+        const tiles = [
+          { tab: 'large-file-edit', big: dur(e1.commitMs!), what: 'Commit after a 4 KiB edit in a 100 MiB file', sub: `editor-style save (E3): ${dur(e3.commitMs!)}` },
+          { tab: 'tiny-files-read', big: dur(t1.execMs!), what: 'stat every file in a 100k-file tree', sub: `Commit afterwards: ${dur(t1.commitMs!)}` },
+          { tab: 'tiny-files-write', big: dur(t4.commitMs!), what: 'Commit after changing 10 files in a 100k-file tree', sub: `deleting all 100k (T6): ${dur(t6.commitMs!)}` },
+          { tab: 'git-status', big: dur(t7a.execMs!), what: 'git status on a 10k-file checkout', sub: t7b.failed ? `100k: timed out after ${secs(budgetMs(t7b))}` : `100k: ${dur(t7b.execMs!)}` },
+          { tab: 'directory-ops', big: dur(n1.execMs!), what: 'rename a 10,000-file directory', sub: `rm -rf it (N2): ${dur(n2.execMs!)}` },
+        ];
+        const stuck = SUITES.flatMap((s) => b.suites[s.id].rows.filter((r) => r.failed || (r.execMs ?? 0) >= NEAR_MS).map((r) => ({ s: s.id, r })));
+        return (
+          <div data-b={b.backend}>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+              {tiles.map((t) => (
+                <label for={`os-t-${t.tab}`} class="cursor-pointer rounded-card border border-line bg-white px-4 py-4 transition-colors hover:border-blue">
+                  <p class="m-0 font-mono text-[11px] tracking-[0.04em] text-faint">{t.tab}</p>
+                  <p class="m-0 mt-1 font-mono text-[24px] leading-tight font-semibold text-ink tabular-nums">{t.big}</p>
+                  <p class="m-0 mt-1 text-[13.5px] leading-snug text-ink-2">{t.what}</p>
+                  <p class="m-0 mt-1 font-mono text-[11.5px] text-faint">{t.sub}</p>
+                </label>
+              ))}
+            </div>
+
+            <div class:list={[card, 'mt-4']}>
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 class={h3}>Rows that timed out or came close</h3>
+                <span class="font-mono text-[11px] text-faint">25 s Exec budget at 100k files</span>
+              </div>
+              {stuck.length === 0 ? (
+                <p class="m-0 text-[13.5px] text-muted">None: every row finished well inside its budget.</p>
+              ) : (
+                <ul class="m-0 list-none space-y-2 p-0">
+                  {stuck.map(({ s, r }) => (
+                    <li class="grid grid-cols-1 gap-x-3 gap-y-0.5 md:grid-cols-[150px_110px_minmax(0,1fr)]">
+                      <label for={`os-t-${s}`} class="cursor-pointer font-mono text-[12px] text-blue hover:underline">{s}</label>
+                      <span class="font-mono text-[12px] font-semibold text-ink">{r.case} · {r.size}</span>
+                      <span class="text-[13px] text-muted">
+                        {r.failed ? (
+                          <><Chip result="TIMEOUT" /> Exec did not finish within its {secs(budgetMs(r))} budget.</>
+                        ) : (
+                          <>Finished, with Exec at <b class="text-ink-2">{dur(r.execMs!)}</b> of the 25 s budget{r.commitMs! >= 1000 && <> and Commit {dur(r.commitMs!)}</>}.</>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+
+    {/* One panel per suite */}
+    {SUITES.map((s) => (
+      <section data-panel={s.id} class="pt-6">
+        <p class="m-0 text-[17px] font-medium text-ink">{s.question}</p>
+        <p class="m-0 mt-1 max-w-[860px] text-[14px] leading-relaxed text-muted">{s.reading}</p>
+
+        {backends.map((b) => {
+          const suite = b.suites[s.id];
+          const cases = [...new Set(suite.rows.map((r) => r.case))];
+          const top = Math.max(...suite.rows.map((r) => (r.failed ? budgetMs(r) ?? 0 : total(r))));
+          return (
+            <div data-b={b.backend} class="mt-4 space-y-4">
+              <div class={card}>
+                <div class="space-y-6">
+                  {cases.map((c) => {
+                    const g = hasBySize(b, s.id) ? growing(b, s.id, c) : null;
+                    return (
+                      <div>
+                        <div class="flex flex-wrap items-baseline justify-between gap-2">
+                          <p class="m-0 font-mono text-[13px] font-semibold text-ink">{c} <span class="font-normal text-muted">· {WORKSPACE_CASE_DESC[c]}</span></p>
+                          {g && (
+                            <span class:list={['font-mono text-[11.5px]', g.length ? 'text-coral-text' : 'text-green-text']}>
+                              grows with size: {g.length ? g.join(', ') : 'no'}
+                            </span>
+                          )}
+                        </div>
+                        <div class="mt-2 space-y-1">
+                          {suite.rows.filter((r) => r.case === c).map((r) => (
+                            <div class="grid grid-cols-[72px_minmax(0,1fr)_76px] items-center gap-x-3 md:grid-cols-[72px_minmax(0,1fr)_76px_390px]">
+                              <span class="font-mono text-[12px] text-ink-2">{r.size}</span>
+                              {r.failed ? (
+                                <span class="flex h-4 overflow-hidden rounded-[2px] bg-[#F7F5F0]">
+                                  <span style={`width:${((budgetMs(r) ?? 0) / top) * 100}%;${HATCH}`} title={r.failureReason}></span>
+                                </span>
+                              ) : (
+                                <span class="flex h-4 overflow-hidden rounded-[2px] bg-[#F7F5F0]">
+                                  {PHASES.map((ph) => r[ph.key] != null && <span title={`${ph.name} ${ms(r[ph.key])} ms`} style={`width:${(r[ph.key]! / top) * 100}%;background:${ph.color}`}></span>)}
+                                </span>
+                              )}
+                              <span class="text-right font-mono text-[12px] font-semibold text-ink tabular-nums">
+                                {r.failed ? <Chip result="TIMEOUT" /> : dur(total(r))}
+                              </span>
+                              <span class="col-span-2 col-start-2 truncate font-mono text-[11px] whitespace-nowrap text-faint tabular-nums md:col-span-1 md:col-start-auto">
+                                {r.failed
+                                  ? `exec did not finish in ${secs(budgetMs(r))}`
+                                  : PHASES.filter((ph) => r[ph.key] != null).map((ph) => `${ph.name.toLowerCase()} ${ms(r[ph.key])}`).join(' · ')}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p class="m-0 mt-4 text-[13px] text-muted">
+                  One scale for the whole suite, in milliseconds, so long rows dwarf short ones; the numbers beside each bar
+                  are exact.{suite.rows.some((r) => r.failed) && <> A hatched bar ran out of time: it is drawn to the budget, not to a measured time.</>}
+                </p>
+              </div>
+
+              {/* Table */}
+              <div class="rounded-card overflow-hidden border border-line bg-white">
+                <div class="scrollbars overflow-x-auto">
+                  <table class="w-full min-w-[640px] border-collapse text-[12.5px]">
+                    <thead>
+                      <tr class="border-b border-line bg-tab text-left font-mono text-[11px] text-faint">
+                        <th scope="col" class="px-4 py-2 font-medium">Case</th>
+                        <th scope="col" class="px-3 py-2 font-medium">Size</th>
+                        {PHASES.map((p) => <th scope="col" class={th}>{p.name}</th>)}
+                        <th scope="col" class="px-4 py-2 text-right font-medium">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {suite.rows.map((r) => (
+                        <tr class:list={['border-b border-line-2 font-mono tabular-nums last:border-0', r.failed && 'bg-[#FDF3EF]']}>
+                          <th scope="row" class="px-4 py-2 text-left font-semibold text-ink">{r.case}</th>
+                          <td class="px-3 py-2 text-muted">{r.size}</td>
+                          {r.failed ? (
+                            <td colspan={5} class="px-3 py-2 text-left text-coral-text"><Chip result="TIMEOUT" /> {r.failureReason}</td>
+                          ) : (
+                            <>
+                              {PHASES.map((p) => <td class:list={[td, r[p.key] == null ? 'text-ghost' : 'text-ink-2']}>{ms(r[p.key])}</td>)}
+                              <td class="px-4 py-2 text-right font-semibold text-ink">{ms(total(r))}</td>
+                            </>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p class="m-0 border-t border-line-2 bg-[#FAF9F6] px-4 py-1.5 font-mono text-[11px] text-faint">milliseconds · one sample per row</p>
+              </div>
+
+              <details class="group rounded-card border border-line bg-white">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-3 font-mono text-[12.5px] text-ink-2">
+                  <span><span class="inline-block transition-transform group-open:rotate-90">▸</span> Notes from the report ({suite.observations.length + suite.limitations.length})</span>
+                  <a href={suite.reportUrl} target="_blank" rel="noopener" class="text-[11.5px] text-blue no-underline hover:underline">{b.label} report ↗</a>
+                </summary>
+                <div class="border-t border-line-2 px-5 py-3 text-[13px] leading-relaxed text-muted">
+                  <ul class="m-0 list-disc space-y-1 pl-4">
+                    {suite.observations.map((o) => <li>{o}</li>)}
+                  </ul>
+                  {suite.limitations.length > 0 && (
+                    <>
+                      <p class="m-0 mt-3 font-mono text-[11px] text-faint uppercase">Limits</p>
+                      <ul class="m-0 mt-1 list-disc space-y-1 pl-4">
+                        {suite.limitations.map((l) => <li>{l}</li>)}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              </details>
+            </div>
+          );
+        })}
+      </section>
+    ))}
+  </div>
+
+  <script is:inline>
+    (() => {
+      const pick = () => {
+        const el = document.getElementById('os-t-' + location.hash.slice(1));
+        if (el) el.checked = true;
+      };
+      pick();
+      addEventListener('hashchange', pick);
+      document.querySelectorAll('input[name="os-t"]').forEach((el) =>
+        el.addEventListener('change', () => history.replaceState(null, '', el.value === 'overview' ? location.pathname : '#' + el.value)),
+      );
+    })();
+  </script>
+</BenchShell>

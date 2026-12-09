@@ -1,22 +1,26 @@
 ---
-// Docs SDK reference: the native `layerfs` CLI (/docs/sdk/cli/), covering invocation rules,
-// flags, exit codes, end-to-end session example, and all calls generated from sdk-data.ts.
+// The `layerfs` command (/docs/sdk/cli/): invocation rules, flags, exit codes, an example
+// session, and the command families, each with its own page.
 import { Code } from 'astro:components';
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
-import SkillRef from './SkillRef.astro';
 import Example from './Example.astro';
 import {
-  ADMIN_FAMILIES,
-  GITHUB_TAG,
   PROGRESS_CALLS,
   QUIET_CALLS,
-  REPO_URL,
   WITH_CALLS,
-  WORK_FAMILIES,
-  formatInlineSdk,
 } from './sdk-calls';
-import { FAMILY_COUNT, TOTAL_CALLS } from './sdk-data';
+import { FAMILY_COUNT, TOTAL_CALLS, getFamily } from './sdk-data';
+import { FAMILY_ORDER, sectionOf } from './concepts/concepts';
+
+// The command families under the same headings as the Docs sidebar's sections.
+const familyGroups = FAMILY_ORDER.reduce<{ title: string; families: string[] }[]>((acc, id) => {
+  const title = sectionOf(id);
+  const last = acc[acc.length - 1];
+  if (last?.title === title) last.families.push(id);
+  else acc.push({ title, families: [id] });
+  return acc;
+}, []);
 import type { Example as ExampleData } from './examples';
 import type { CliStep } from './cli-examples';
 
@@ -26,7 +30,7 @@ const toc = [
   { id: 'switches', text: 'Global switches & env' },
   { id: 'exits', text: 'Output & exit codes' },
   { id: 'session', text: 'Example session' },
-  { id: 'commands', text: 'All commands' },
+  { id: 'commands', text: 'Commands by family' },
 ];
 
 const buildCli = `cargo +1.85.1 build --release --locked -p layerfs-cli
@@ -64,18 +68,17 @@ const cliSession: { example: ExampleData; cli: CliStep[] } = {
 };
 ---
 <DocsLayout current="/docs/sdk/cli/" toc={toc}>
-  <DocHero eyebrow="SDK reference · CLI" title="The layerfs command" agents={[['snail', 36], ['bot', 46]]}>
+  <DocHero eyebrow="CLI Reference" title="The layerfs command" agents={[['snail', 36], ['bot', 46]]}>
     <p class="lede">
-      Native Rust binary (<code>layerfs-cli</code>) exposing all <b>{TOTAL_CALLS} calls</b> across{' '}
-      <b>{FAMILY_COUNT} families</b>, plus <code>worker</code>, <code>help</code>, and <code>--version</code>.
+      One native binary with <b>{TOTAL_CALLS} commands</b> in <b>{FAMILY_COUNT} families</b>, plus{' '}
+      <code>worker</code>, <code>help</code> and <code>--version</code>.
     </p>
   </DocHero>
-  <SkillRef part="cli" />
 
   <section>
     <h2 id="layerfs">Overview &amp; build</h2>
     <p>
-      In LayerFS 2.0, <code>layerfs</code> is a standalone native binary rather than a Node wrapper. Each command
+      In LayerFS 2.0, <code>layerfs</code> is a standalone native binary. Each command
       parses arguments, applies any <code>--scope</code>, opens the home in <code>LAYERFS_ROOT</code> (default{' '}
       <code>~/.layerfs</code>), executes one call once, closes idle Stores, and exits. Every table call except the{' '}
       {QUIET_CALLS.length} quiet calls (<code>{QUIET_CALLS.map((c) => c.name).join(', ')}</code>) appends one{' '}
@@ -154,32 +157,29 @@ const cliSession: { example: ExampleData; cli: CliStep[] } = {
   </section>
 
   <section>
-    <h2 id="commands">All commands</h2>
-    <p>
-      Generated from the {TOTAL_CALLS} calls in <a href="/docs/sdk/"><code>sdk-data.ts</code></a> (<code>{GITHUB_TAG}</code>):
-    </p>
-    {[...WORK_FAMILIES, ...ADMIN_FAMILIES].map((f) => (
+    <h2 id="commands">Commands by family</h2>
+    <p>Every command is <code>layerfs &lt;family&gt; &lt;command&gt;</code>. Each family has its own page.</p>
+    {familyGroups.map((j) => (
       <>
-        <h3><a href={`/docs/sdk/${f.id}/`}><code>{f.id}</code></a> <span class="font-mono text-[12px] font-normal text-ghost">({f.callCount})</span></h3>
-        <div class="table"><table>
-          <thead><tr><th>Call</th><th>CLI syntax</th></tr></thead>
-          <tbody>
-            {f.calls.map((c) => (
-              <tr>
-                <td><a href={`/docs/sdk/${f.id}/#${c.anchor}`}><code>{c.name}</code></a></td>
-                <td class="font-mono text-[12.5px] text-ink-2"><code>{c.signatures.cli}</code></td>
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
+        <h3>{j.title}</h3>
+        <ul class="fam-list">
+          {j.families.map((id) => {
+            const f = getFamily(id)!;
+            return (
+              <li>
+                <a href={`/docs/sdk/${f.id}/`}><code>{f.id}</code></a>
+                <span>{f.calls.map((c) => c.method.replace(/_/g, '-')).join(' · ')}</span>
+              </li>
+            );
+          })}
+        </ul>
       </>
     ))}
   </section>
-
-  <p class="mt-8 font-mono text-[12.5px] text-muted">
-    Source:{' '}
-    <a href={`${REPO_URL}/blob/${GITHUB_TAG}/docs/architecture/api/front-ends/README.md`} target="_blank" rel="noopener">
-      <code>docs/architecture/api/front-ends/README.md</code> at {GITHUB_TAG} <span aria-hidden="true">↗</span>
-    </a>
-  </p>
 </DocsLayout>
+
+<style>
+  .fam-list { list-style: none; padding: 0; margin: 6px 0 14px; }
+  .fam-list li { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--color-line-2); font-size: 14px; color: var(--color-muted); }
+  .fam-list li span { font-family: var(--font-mono); font-size: 12.5px; }
+</style>

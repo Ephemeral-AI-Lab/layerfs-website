@@ -1,7 +1,5 @@
 ---
-import Base from '../../../layouts/Base.astro';
-import StoreCallsPage from '../../../components/benchmarks/StoreCallsPage.astro';
+// Old URL kept as a redirect; the page now lives at /benchmarks/fs-store-calls/
+import Redirect from '../../../components/benchmarks/Redirect.astro';
 ---
-<Base title="Store calls · Benchmarks · LayerFS" description="LayerFS 2.0 direct Store calls (branch-calls, history-reads, file-writes, file-reads) on SQLite and PostgreSQL.">
-  <StoreCallsPage />
-</Base>
+<Redirect target="/benchmarks/fs-store-calls/" />

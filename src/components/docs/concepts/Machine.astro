@@ -1,0 +1,84 @@
+---
+// Concept: Machines overview; each platform has its own page (kinds/Machine*.astro). Facts come from the vendored support matrix
+// (data/support/2.0.0/SUPPORT.json via support.ts) and the machine family (2.0).
+import { Code } from 'astro:components';
+import ConceptLayout from './ConceptLayout.astro';
+import { SUPPORT_MATRIX } from '../support';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'platforms', text: 'Platforms' },
+  { id: 'choose', text: 'Choosing one' },
+  { id: 'lifecycle', text: 'Starting and stopping' },
+];
+
+// One row per platform, one column per host OS, from the support matrix.
+const hosts = SUPPORT_MATRIX.hosts;
+const hostLabel = { macos: 'macOS', linux: 'Linux', windows: 'Windows' } as const;
+const platforms = ['host', 'docker', 'lima', 'apple-container'] as const;
+const cell = (host: string, platform: string) => {
+  const p = hosts.find((h) => h.host === host)?.platforms.find((x) => x.platform === platform);
+  if (!p) return '—';
+  if (p.backend) return `Sandboxes (${p.backend === 'process' ? 'processes, NFS' : 'namespaces, FUSE'})`;
+  if (p.sqlite) return 'SQLite Stores only';
+  return '—';
+};
+
+const code = `layerfs machine list --with live
+layerfs machine create vm lima --cpus 4 --memory 8G --disk 40G
+layerfs machine start vm
+layerfs sandbox create tests --machine vm
+layerfs machine stop vm`;
+---
+<ConceptLayout id="machine" toc={toc}>
+  <p slot="lede" class="lede">
+    A kernel where Sandboxes run and SQLite Stores live. Machines are the compute side; Stores are the storage side,
+    and the two are chosen separately.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      Every Sandbox runs on one machine, and every SQLite Store file sits on one machine. A PostgreSQL Store sits on no
+      machine: every machine dials it directly. Your <code>layerfs</code> command reaches a machine through its
+      platform: work for the host runs in your own process, and work inside a container or VM is handed, once, to a
+      small LayerFS process running there.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="platforms">Platforms</h2>
+    <p><code>host</code> and <code>docker</code> are built in; <code>lima</code> and <code>apple-container</code> machines are made with <code>machine create</code>.</p>
+    <div class="table"><table>
+      <thead><tr><th>Platform</th>{hosts.map((h) => <th>{hostLabel[h.host]}</th>)}</tr></thead>
+      <tbody>
+        {platforms.map((pl) => (
+          <tr>
+            <td><a href={`/docs/concepts/machine/${pl}/`}><code>{pl}</code></a></td>
+            {hosts.map((h) => <td class={cell(h.host, pl) === '—' ? 'text-ghost' : undefined}>{cell(h.host, pl)}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+    <p class="note">PostgreSQL Stores work from every platform. The full matrix, with limits: <a href="/docs/platform/">Platform and limits</a>.</p>
+  </section>
+
+  <section>
+    <h2 id="choose">Choosing one</h2>
+    <ul>
+      <li><a href="/docs/concepts/machine/host/"><b>host</b></a>: the quickest start. No Docker, no VM; Workspaces mount on this computer.</li>
+      <li><a href="/docs/concepts/machine/docker/"><b>docker</b></a>: Linux Sandboxes on a Mac without a VM of your own.</li>
+      <li><a href="/docs/concepts/machine/lima/"><b>lima</b></a> or <a href="/docs/concepts/machine/apple-container/"><b>apple-container</b></a>: a VM with fixed CPUs, memory and disk, kept apart from your Mac.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="lifecycle">Starting and stopping</h2>
+    <p>
+      Guest machines start and stop only when you say so: <code>machine start</code> and <code>machine stop</code>. No
+      other command starts a stopped machine. <code>machine log</code> and <code>machine doctor</code> read and check
+      the LayerFS process inside one.
+    </p>
+    <Code code={code} lang="bash" theme="github-light" />
+  </section>
+</ConceptLayout>

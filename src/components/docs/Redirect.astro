@@ -1,0 +1,22 @@
+---
+// A noindex page that sends an old docs URL to its new home. `hashes` maps an old #fragment
+// to a different target; any other fragment is kept on the target.
+const { target, hashes = {} } = Astro.props as { target: string; hashes?: Record<string, string> };
+const canonical = new URL(target, Astro.site).href;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+    <link rel="canonical" href={canonical} />
+    <title>Redirecting · LayerFS docs</title>
+    <script is:inline define:vars={{ target, hashes }}>
+      location.replace(hashes[location.hash] ?? target + location.search + location.hash);
+    </script>
+  </head>
+  <body>
+    <p>Moved to <a href={target}>{target}</a>.</p>
+  </body>
+</html>

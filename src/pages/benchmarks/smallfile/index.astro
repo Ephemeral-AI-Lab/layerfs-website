@@ -1,7 +1,5 @@
 ---
-import Base from '../../../layouts/Base.astro';
-import SmallfilePage from '../../../components/benchmarks/SmallfilePage.astro';
+// Old URL kept as a redirect; smallfile is now a tab of /benchmarks/fs-basic/
+import Redirect from '../../../components/benchmarks/Redirect.astro';
 ---
-<Base title="smallfile · Benchmarks · LayerFS" description="smallfile small-file create, read, stat, rename and delete rates on a LayerFS 2.0 Workspace (SQLite and PostgreSQL), plus the archived 1.0.0 run.">
-  <SmallfilePage />
-</Base>
+<Redirect target="/benchmarks/fs-basic/#smallfile" />

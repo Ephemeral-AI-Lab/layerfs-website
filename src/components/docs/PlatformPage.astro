@@ -5,7 +5,7 @@ import DocHero from './DocHero.astro';
 import Figure from './diagrams/Figure.astro';
 import WhereItRuns from './diagrams/WhereItRuns.astro';
 import { GITHUB, TAG } from '../nav';
-import { SUPPORT_MATRIX, supportRows } from '../architecture/support';
+import { SUPPORT_MATRIX, supportRows } from './support';
 
 const GH = `${GITHUB}/blob/${TAG}/docs`;
 
@@ -29,7 +29,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
   pg.sandbox ? 'in-process · Sandbox ok' : `in-process · no Sandbox (${pg.reason})`;
 ---
 <DocsLayout current="/docs/platform/" toc={toc}>
-  <DocHero eyebrow="Platform and limits" title="Platform and limits" agents={[['cactus', 50], ['penguin', 46], ['snail', 34], ['crab', 36]]}>
+  <DocHero eyebrow="Help" title="Platform and limits" agents={[['cactus', 50], ['penguin', 46], ['snail', 34], ['crab', 36]]}>
     <p class="lede">
       Where LayerFS 2.0 runs across {hostCount} host operating systems, what it promises about your data, how concurrent
       Workspaces behave, and the limits enforced in <code>{TAG}</code>.
@@ -41,8 +41,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
     <p>
       LayerFS 2.0 separates compute (<b>machines</b>) from storage (<b>Stores</b>). A single home in{' '}
       <code>LAYERFS_ROOT</code> (default <code>~/.layerfs</code>) tracks every machine, Store, project, and Sandbox, and
-      routes each call once from the <code>layerfs</code> CLI, <code>@layerfs/node</code> (Node 22+), or{' '}
-      <code>@layerfs/mcp</code> (local stdio) without automatic retries.
+      routes each <code>layerfs</code> command once, without automatic retries.
     </p>
     <Figure caption="Where LayerFS 2.0 executes calls across macOS, Linux, and Windows, and how each host reaches SQLite and PostgreSQL Stores.">
       <WhereItRuns />
@@ -73,7 +72,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
     </table></div>
     <p class="font-mono text-[12.5px] text-muted">
       Matrix generated from <code>control/SUPPORT.json</code> (routing table definitions; see also{' '}
-      <a href="/architecture/#home-machines-sandboxes">Architecture: Home, machines, and Sandboxes</a>).
+      <a href={`${GITHUB}/blob/${TAG}/docs/architecture/control/machines/README.md`} target="_blank" rel="noopener">Machines</a>).
     </p>
     <ul>
       <li>
@@ -109,8 +108,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
       </li>
       <li>
         <b>Packaging &amp; 1.1.0 compatibility:</b> <code>{TAG}</code> is a source-only pre-release; Linux artifacts
-        require <code>glibc 2.39</code> or later, npm packages (<code>@layerfs/node</code>, <code>@layerfs/cli</code>)
-        target Linux x64 only, and creating <code>docker</code> / VM machines requires the sealed Linux bundle at{' '}
+        require <code>glibc 2.39</code> or later, and creating <code>docker</code> / VM machines requires the sealed Linux bundle at{' '}
         <code>&lt;cache&gt;/layerfs/bundle/2.0.0/</code>. Homes and Stores from 1.1.0 are intentionally refused with no
         automatic conversion.
       </li>
@@ -137,8 +135,8 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
     <h2 id="concurrency"><span class="idea">03</span> Concurrency model</h2>
     <p>
       Whether backed by SQLite or PostgreSQL, each Store serializes only its short final publication step while keeping
-      reads and tree construction parallel. See <a href="/docs/concepts/#project">Concepts</a> and{' '}
-      <a href="/architecture/#commit-merge">Architecture: Commit and merge</a> for the transaction flow.
+      reads and tree construction parallel. See <a href="/docs/concepts/store/">Store</a> and{' '}
+      <a href={`${GITHUB}/blob/${TAG}/docs/architecture/flows/commit.md`} target="_blank" rel="noopener">the Commit flow</a> for the transaction.
     </p>
     <ul>
       <li>
@@ -206,7 +204,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
       <thead><tr><th>Boundary</th><th>Behavior in <code>{TAG}</code></th></tr></thead>
       <tbody>
         <tr><td>PostgreSQL backups</td><td><code>backup.*</code> is not built for PostgreSQL Stores (refused <code>InvalidInput</code>; use PostgreSQL's own backup tools)</td></tr>
-        <tr><td>Linux glibc &amp; npm packages</td><td>Linux artifacts require <code>glibc 2.39</code> or later; npm packages (<code>@layerfs/node</code>, <code>@layerfs/cli</code>) target Linux x64 only</td></tr>
+        <tr><td>Linux glibc</td><td>Linux artifacts require <code>glibc 2.39</code> or later</td></tr>
         <tr><td>macOS <code>--host --writeback</code></td><td>Refused <code>Unsupported</code> because loopback NFSv3 has no kernel writeback cache (Linux FUSE supports <code>--writeback</code>, default off)</td></tr>
         <tr><td>Host mode as root or on Windows</td><td><code>workspace.mount --host</code> is refused <code>Unsupported</code> when run as <code>root</code> (uid 0) or on Windows</td></tr>
         <tr><td>Linux <code>linux-host</code> Sandboxes</td><td><code>namespaces</code> Sandboxes require root for FUSE; unprivileged users mount with <code>--host</code> via setuid <code>fusermount3</code> or use <code>docker</code></td></tr>

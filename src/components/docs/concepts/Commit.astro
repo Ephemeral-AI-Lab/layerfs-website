@@ -1,0 +1,74 @@
+---
+// Concept: Commit and Layer. Facts follow docs/architecture/core/history, compare-and-merge/merge.md
+// and flows/commit.md (2.0).
+import { Code } from 'astro:components';
+import ConceptLayout from './ConceptLayout.astro';
+import Figure from '../diagrams/Figure.astro';
+import PublishOverwrite from '../diagrams/PublishOverwrite.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'layer', text: 'Layers on main' },
+  { id: 'meet', text: 'When two Commits meet' },
+  { id: 'history', text: 'Reading history' },
+];
+const history = `layerfs commit list shop/api cart --limit 20
+layerfs commit diff shop/api cart --from main --with patch
+layerfs file history shop/api cart /src/total.ts
+layerfs file blame shop/api cart /src/total.ts
+layerfs file read shop/api cart /src/total.ts --at 3f2a1b0c`;
+---
+<ConceptLayout id="commit" toc={toc}>
+  <p slot="lede" class="lede">
+    One saved change on a Branch, which never changes afterwards. A <b>Layer</b> is one published state on{' '}
+    <code>main</code>.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      A Commit records the whole file tree, its parent (two for a merge), its base Layer and a message. Each{' '}
+      <code>file</code> change, each <code>workspace commit</code> and each merge that is not a fast-forward adds one.
+    </p>
+    <ul>
+      <li><b>Messages.</b> <code>-m</code> takes up to 4096 bytes; <code>file</code> changes default to <code>"Apply filesystem changes"</code>.</li>
+      <li><b>No change, no Commit.</b> A change that leaves the tree identical answers <code>unchanged: true</code> with the current head.</li>
+      <li><b>Runs are not Commits.</b> <code>workspace exec</code> saves nothing; the <code>workspace commit</code> after it does.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="layer">Layers on main</h2>
+    <p>
+      <code>project init</code> writes the first Layer, <code>L0</code>; each <code>branch publish</code> adds the next.
+      Publishing a tree <code>main</code> already holds answers <code>unchanged: true</code>.
+    </p>
+    <Figure caption="cart forked from L1 while search published L2. branch publish refuses Conflict unless forced; merging main in first keeps both.">
+      <PublishOverwrite />
+    </Figure>
+  </section>
+
+  <section>
+    <h2 id="meet">When two Commits meet</h2>
+    <p>
+      Many writers can commit to one Branch at once. Each Commit merges with the head it meets: changes to different
+      paths land together, and the same lines changed on both sides refuse <code>Conflict</code>, with nothing
+      half-saved. How paths combine and how to resolve a conflict: <a href="/docs/concepts/merging/">Merging and
+      conflicts</a>.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="history">Reading history</h2>
+    <p>
+      Every Commit and Layer stays readable. <code>commit list</code>, <code>commit get</code> and{' '}
+      <code>commit diff</code> read Commits; <code>file history</code>, <code>file blame</code> and{' '}
+      <code>file read --at</code> read one path through time. None of them wait for writers.
+    </p>
+    <Code code={history} lang="bash" theme="github-light" />
+    <p class="note">
+      History holds committed files only: not running processes, memory, sockets, uncommitted Workspace changes or
+      command output, unless written to files before the Commit.
+    </p>
+  </section>
+</ConceptLayout>

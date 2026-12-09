@@ -13,7 +13,7 @@ export function getStaticPaths() {
 const { family } = Astro.props as { family: SdkFamily };
 ---
 <Base
-  title={`${family.id} · SDK reference · LayerFS docs`}
+  title={`${family.id} commands · LayerFS docs`}
   description={`LayerFS ${family.title} (${family.callCount} calls): ${family.shortDescription}`}
 >
   <SdkFamilyPage family={family} />

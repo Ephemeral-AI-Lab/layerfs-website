@@ -1,7 +1,5 @@
 ---
-import Base from '../../../layouts/Base.astro';
-import FsBenchPage from '../../../components/benchmarks/FsBenchPage.astro';
+// Old URL kept as a redirect; the page now lives at /benchmarks/
+import Redirect from '../../../components/benchmarks/Redirect.astro';
 ---
-<Base title="fs-bench · Benchmarks · LayerFS" description="LayerFS against Cloudflare Computer on Computer's own twelve-scenario filesystem benchmark, run unchanged on the same image.">
-  <FsBenchPage />
-</Base>
+<Redirect target="/benchmarks/" />

@@ -1,0 +1,45 @@
+---
+// Machine platform: docker. Facts from data/support/2.0.0/SUPPORT.json and the machine family (2.0).
+import { Code } from 'astro:components';
+import KindLayout from '../KindLayout.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'use', text: 'Using it' },
+  { id: 'settings', text: 'Settings' },
+];
+const code = `layerfs machine start docker
+layerfs sandbox create tests --machine docker
+layerfs store create ci --machine docker        # a SQLite Store inside it`;
+const settings = `layerfs machine update docker --docker unix:///var/run/docker.sock
+layerfs machine update docker --docker ""      # choose the socket again at the next start`;
+---
+<KindLayout concept="machine" id="docker" toc={toc}>
+  <p slot="lede" class="lede">
+    Docker's kernel: Docker Desktop's VM on macOS, or the Linux host itself. Built in on macOS and Linux.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      Sandboxes on <code>docker</code> run in Linux namespaces and a cgroup, with Workspaces over FUSE. It suits a Mac
+      where you want Linux Sandboxes without managing a VM of your own. Docker through WSL2 on Windows is not designed
+      yet.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="use">Using it</h2>
+    <p>Start it once; it runs until you stop it.</p>
+    <Code code={code} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="settings">Settings</h2>
+    <p>
+      <code>--docker</code> names the Docker Engine socket this machine, and every Docker read of the home, uses.{' '}
+      <code>--image</code> sets the image of the LayerFS container inside it.
+    </p>
+    <Code code={settings} lang="bash" theme="github-light" />
+  </section>
+</KindLayout>

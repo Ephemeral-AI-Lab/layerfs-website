@@ -1,0 +1,62 @@
+---
+// Concept: Home. Facts follow docs/architecture/glossary.md and the home family (2.0).
+import { Code } from 'astro:components';
+import ConceptLayout from './ConceptLayout.astro';
+import Figure from '../diagrams/Figure.astro';
+import MachinesStores from '../diagrams/MachinesStores.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'records', text: 'What it records' },
+  { id: 'doctors', text: 'Doctors and the call log' },
+];
+const code = `layerfs home get                  # the home and what this build would use
+layerfs home log --limit 20       # the last calls, with their outcome
+layerfs home doctor               # check records, workers and daemons`;
+const doctors = ['home', 'machine', 'store', 'project', 'sandbox', 'backup'];
+---
+<ConceptLayout id="home" toc={toc}>
+  <p slot="lede" class="lede">
+    The folder every <code>layerfs</code> command starts from. It keeps the records of every machine, Store, project,
+    Sandbox and backup bucket, so any later command finds them again.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      The home sits under <code>LAYERFS_ROOT</code> (default <code>~/.layerfs</code>): normally{' '}
+      <code>&lt;root&gt;/home</code>, or the root itself while it holds <code>layerfs.json</code>. There is one home per
+      computer user, and every program on the computer shares it. Only host processes read or write it; VMs and
+      containers never mount it.
+    </p>
+    <Figure caption="The home tracks compute (machines and Sandboxes) apart from storage (Stores and backups), with read-only doctors across both.">
+      <MachinesStores />
+    </Figure>
+    <p>
+      The first command creates the home; <code>layerfs home init --adopt</code> takes over a data folder that lacks{' '}
+      <code>layerfs.json</code>. A folder LayerFS does not recognize, or a 1.1.0 home, is refused with a{' '}
+      <code>fix</code> instead of being overwritten.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="records">What it records</h2>
+    <ul>
+      <li><b>Records</b> of machines, Stores, projects, Sandboxes and buckets, as JSON.</li>
+      <li><b>Locks and leases</b>, so two commands never run the same operation at once. A live owner makes the second one refuse <code>Busy</code>; an owner that died mid-way makes it refuse <code>Unresolved</code>.</li>
+      <li><b>Secrets</b>: PostgreSQL logins and bucket keys, never printed back.</li>
+      <li><b>Logs</b>: one call-log line per command, plus each worker's and daemon's log.</li>
+    </ul>
+    <p>Content never lives in the home. Files and history live in <a href="/docs/concepts/store/">Stores</a>.</p>
+  </section>
+
+  <section>
+    <h2 id="doctors">Doctors and the call log</h2>
+    <p>
+      Six read-only doctors ({doctors.map((d, i) => <>{i > 0 && ', '}<code>{d} doctor</code></>)}) inspect records,
+      workers, daemons, data and buckets without changing anything, and print a runnable <code>fix</code> where one
+      exists. <code>home log</code> reads the call log back, filtered by call, project, outcome or time.
+    </p>
+    <Code code={code} lang="bash" theme="github-light" />
+  </section>
+</ConceptLayout>

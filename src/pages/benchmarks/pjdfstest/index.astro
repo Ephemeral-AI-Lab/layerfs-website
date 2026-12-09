@@ -1,7 +1,5 @@
 ---
-import Base from '../../../layouts/Base.astro';
-import PjdfstestPage from '../../../components/benchmarks/PjdfstestPage.astro';
+// Old URL kept as a redirect; the page now lives at /benchmarks/
+import Redirect from '../../../components/benchmarks/Redirect.astro';
 ---
-<Base title="pjdfstest · Benchmarks · LayerFS" description="pjdfstest POSIX conformance on a LayerFS Workspace through the JS SDK, against the same Sandbox's own disk.">
-  <PjdfstestPage />
-</Base>
+<Redirect target="/benchmarks/" />

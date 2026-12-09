@@ -1,0 +1,69 @@
+---
+// Concept: Sandbox. Facts follow docs/architecture/control/sandboxes (2.0).
+import { Code } from 'astro:components';
+import ConceptLayout from './ConceptLayout.astro';
+import Figure from '../diagrams/Figure.astro';
+import SandboxWorkspace from '../diagrams/SandboxWorkspace.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'daemons', text: 'One daemon per Store' },
+  { id: 'lifecycle', text: 'Lifecycle' },
+  { id: 'host', text: 'No Sandbox: host mode' },
+];
+const code = `layerfs sandbox create tests                    # on the host machine
+layerfs sandbox create ci --machine docker --workspaces 32
+layerfs sandbox get tests --with stats
+layerfs sandbox remove tests                    # once no Workspace is mounted`;
+---
+<ConceptLayout id="sandbox" toc={toc}>
+  <p slot="lede" class="lede">
+    A named environment on a machine where <a href="/docs/concepts/workspace/">Workspaces</a> are mounted and programs
+    run. It belongs to no project.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      <code>sandbox create</code> makes one on a <a href="/docs/concepts/machine/">machine</a>: the <code>process</code>{' '}
+      backend on <code>macos-host</code>, or the <code>namespaces</code> backend on Linux machines (<code>linux-host</code>,{' '}
+      <code>docker</code>, <code>lima</code>, <code>apple-container</code>), where each Sandbox has its own mount, PID,
+      IPC, cgroup and network namespace.
+    </p>
+    <Figure caption="A named Sandbox runs one daemon per Store and mounts Workspaces over Branch heads. --host mounts without a Sandbox.">
+      <SandboxWorkspace />
+    </Figure>
+  </section>
+
+  <section>
+    <h2 id="daemons">One daemon per Store</h2>
+    <p>
+      A new Sandbox runs nothing. The first Workspace mounted from a Store starts one daemon for that Store, and it serves
+      every project of that Store mounted there: up to 16 Workspaces by default, set with <code>--workspaces</code>.
+      Many agents can share one Sandbox, each in its own Workspace.
+    </p>
+    <p>
+      The daemon shows each Workspace's folder, keeps its uncommitted changes and makes its Commits. Programs from{' '}
+      <code>workspace exec</code> run beside it in the Sandbox, never inside it.
+    </p>
+    <Code code={code} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="lifecycle">Lifecycle</h2>
+    <p>
+      A Sandbox stays up until <code>sandbox remove</code>; nothing closes it when idle. Removing one with a Workspace
+      still mounted refuses <code>InUse</code> unless <code>--force</code>. <code>sandbox files</code> and{' '}
+      <code>sandbox log</code> look inside without mounting anything.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="host">No Sandbox: host mode</h2>
+    <p>
+      On macOS and Linux (not Windows, not as root), <code>workspace mount … --host</code> mounts straight on this
+      computer as your user, in the built-in <code>host</code> environment, with no <code>sandbox create</code>. Its
+      daemon exits 60 seconds after its last Workspace unmounts.
+    </p>
+  </section>
+</ConceptLayout>

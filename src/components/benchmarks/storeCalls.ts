@@ -1,7 +1,7 @@
 // Build-time loader for the four fs-store-calls 2.0 suites (branch-calls, history-reads,
 // file-writes, file-reads). Reads both SQLite (via docker machine worker) and PostgreSQL
-// (in-process from CLI), keeping failed/timeout rows and noting the inverted Pairs table in
-// upstream file-writes reports alongside the forward ratios from Observations.
+// (in-process from CLI), keeping failed/timeout rows. Pair ratios are computed on the page
+// from the rows, so the reports' Pairs tables are not read.
 import {
   type Backend,
   BENCH_SOURCE,
@@ -11,7 +11,6 @@ import {
   findSection,
   isFailedCell,
   loadSuiteReports,
-  optSection,
   parseBySizeRows,
   parseFailedRows,
   parseOptNum,
@@ -30,18 +29,6 @@ export interface StoreCallRow {
   failureReason?: string;
 }
 
-export interface StoreCallPairRow {
-  pair: string;
-  firstLabel: string;
-  secondLabel: string;
-  firstMs: string;
-  secondMs: string;
-  reportRatio: string;
-  forwardRatio: string;
-  invertedInReport: boolean;
-  what: string;
-}
-
 export interface StoreCallsSuiteData {
   id: StoreCallsSuiteId;
   date: string;
@@ -53,7 +40,6 @@ export interface StoreCallsSuiteData {
   rows: StoreCallRow[];
   bySizeHeaders: string[];
   bySizeRows: Record<string, string>[];
-  pairs: StoreCallPairRow[];
   failedRows: FailedRow[];
   observations: string[];
   limitations: string[];
@@ -70,18 +56,6 @@ export interface StoreCallsBackendData {
 }
 
 const STORE_CALLS_SUITES: StoreCallsSuiteId[] = ['branch-calls', 'history-reads', 'file-writes', 'file-reads'];
-
-function parseForwardWriteRatios(observations: string[]): Record<string, string> {
-  const joined = observations.join('\n');
-  const out: Record<string, string> = {};
-  const mEdit = joined.match(/FW3[^)]*\).*?\((\d+\.\d+×)\)/);
-  const mRm = joined.match(/FW5[^)]*\).*?\((\d+\.\d+×)\)/);
-  const mMv = joined.match(/FW8[^)]*\).*?\((\d+\.\d+×)\)/);
-  if (mEdit) out['FW2 / FW3'] = mEdit[1];
-  if (mRm) out['FW4 / FW5'] = mRm[1];
-  if (mMv) out['FW7 / FW8'] = mMv[1];
-  return out;
-}
 
 function loadStoreCallsBackend(backend: Backend): StoreCallsBackendData {
   const batch = BENCH_SOURCE.batches[backend];
@@ -112,26 +86,6 @@ function loadStoreCallsBackend(backend: Backend): StoreCallsBackendData {
 
     const bySize = parseBySizeRows(rep);
     const observations = findSection(rep, 'Observations').bullets.map(stripMd);
-    const forwardWrite = id === 'file-writes' ? parseForwardWriteRatios(observations) : {};
-
-    const pairsSec = optSection(rep, 'Pairs');
-    const pairs: StoreCallPairRow[] = pairsSec?.tables[0]?.rows.map((r) => {
-      const pair = stripMd(r.Pair);
-      const [firstLabel, secondLabel] = pair.split('/').map((s) => s.trim());
-      const forward = forwardWrite[pair];
-      return {
-        pair: forward ? `${secondLabel} / ${firstLabel}` : pair,
-        firstLabel: forward ? secondLabel : firstLabel,
-        secondLabel: forward ? firstLabel : secondLabel,
-        firstMs: forward ? stripMd(r.Second) : stripMd(r.First),
-        secondMs: forward ? stripMd(r.First) : stripMd(r.Second),
-        reportRatio: stripMd(r.Ratio),
-        forwardRatio: forward ?? stripMd(r.Ratio),
-        invertedInReport: Boolean(forward),
-        what: stripMd(r['What it shows']),
-      };
-    }) ?? [];
-
     const storeLine = stripMd(rep.run.Store);
     const machineMatch = storeLine.match(/\(([^()]+(?:\([^)]*\)[^()]*)?)\)$/);
 
@@ -146,7 +100,6 @@ function loadStoreCallsBackend(backend: Backend): StoreCallsBackendData {
       rows,
       bySizeHeaders: bySize.headers,
       bySizeRows: bySize.rows,
-      pairs,
       failedRows,
       observations,
       limitations: findSection(rep, 'Limitations').bullets.map(stripMd),

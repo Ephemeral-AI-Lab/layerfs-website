@@ -1,0 +1,115 @@
+---
+// Docs Introduction (/docs/introduction/): what LayerFS is and how it fits together, the ideas
+// behind it (one section per idea in page3/ideas.ts, each with its card, kept at the
+// #idea-<id> anchors the home page links to), then where to start and what to read next.
+// The cards' figures are illustrative, not measurements.
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+import ArchitectureLoop from './diagrams/ArchitectureLoop.astro';
+import IdeaCard from './IdeaCard.astro';
+import IdeaProse from './IdeaProse.astro';
+import { ideas } from '../main/page3/ideas';
+import { anchor } from './nav';
+
+const toc = [
+  { id: 'architecture', text: 'Architecture' },
+  { id: 'benefits', text: 'Benefits' },
+  { id: 'try', text: 'Try LayerFS' },
+  { id: 'explore', text: 'Explore' },
+];
+const parts: [string, string, string][] = [
+  ['Home', '/docs/concepts/home/', 'records every machine, Store, project and Sandbox.'],
+  ['Machines', '/docs/concepts/machine/', 'host, docker, lima or apple-container: where Sandboxes run.'],
+  ['Sandboxes', '/docs/concepts/sandbox/', 'named environments that mount Branches as Workspaces.'],
+  ['Stores', '/docs/concepts/store/', 'SQLite or PostgreSQL: where committed history lives.'],
+  ['Version control', '/docs/concepts/project/', 'projects, Branches, Commits and files.'],
+];
+const firstSupporting = ideas.findIndex((i) => i.supporting);
+const label = (k: number) => (ideas[k].supporting ? `Supporting idea ${k - firstSupporting + 1}` : `Core idea ${k + 1}`);
+const start: [string, string, string][] = [
+  ['Installation', '/docs/installation/', 'One prompt for your coding agent builds and checks layerfs.'],
+  ['Quickstart', '/docs/quickstart/', 'Import a project, edit files, run a program, publish.'],
+  ['Files or Workspace?', '/docs/files-or-workspace/', 'The two ways to change a Branch, and when to use each.'],
+];
+const explore: [string, string, string][] = [
+  ['Machines', '/docs/concepts/machine/', 'Platforms, and what runs where.'],
+  ['Stores', '/docs/concepts/store/', 'SQLite, PostgreSQL and backups.'],
+  ['Branches', '/docs/concepts/branch/', 'Fork, merge and publish.'],
+  ['Merging and conflicts', '/docs/concepts/merging/', 'When changes meet, and how to resolve them.'],
+  ['CLI Reference', '/docs/sdk/cli/', 'Every layerfs command, option and answer.'],
+];
+---
+<DocsLayout current="/docs/introduction/" toc={toc}>
+  <DocHero eyebrow="Getting started" title="A filesystem for AI coding agents" agents={[['frog', 38], ['penguin', 44], ['snail', 34]]}>
+    <p class="lede">
+      LayerFS gives every agent a complete, writable folder over shared committed history. Agents work side by side on
+      Branches of the same project, every change is a Commit, and nothing is copied to start.
+    </p>
+  </DocHero>
+
+  <section>
+    <h2 id="architecture">Architecture</h2>
+    <p>
+      LayerFS keeps storage apart from compute. A <b>Store</b> keeps every Branch and Commit, and it is the only part
+      that has to last. Compute is disposable: on any <b>machine</b> of any computer, a <b>Sandbox</b> mounts a Branch as a
+      Workspace, an agent works and commits, and the Workspace goes away. Every computer that reaches the Store works on
+      the same projects, so agents on a laptop, in a container and on a cloud VM build on each other's Commits, and{' '}
+      <code>file</code> commands change a Branch straight in the Store with no mount at all.
+    </p>
+    <ArchitectureLoop />
+    <ul class="parts">
+      {parts.map(([t, href, text]) => <li><a href={href}><b>{t}</b></a> <span>{text}</span></li>)}
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="benefits">Benefits</h2>
+    <p class="note">The cards are the home page's. Their numbers and timings illustrate each idea; they are not measurements.</p>
+    {ideas.map((idea, k) => (
+      <div class="idea-block">
+        <h3 id={anchor(idea.id)}><span class="idea">{label(k)}</span> {idea.title}</h3>
+        <IdeaCard id={idea.id} n={idea.supporting ? k - firstSupporting + 1 : k + 1} />
+        <IdeaProse id={idea.id} />
+      </div>
+    ))}
+  </section>
+
+  <section>
+    <h2 id="try">Try LayerFS</h2>
+    <div class="cards">
+      {start.map(([t, href, text]) => <a class="card" href={href}><b>{t}</b><span>{text}</span></a>)}
+    </div>
+  </section>
+
+  <section>
+    <h2 id="explore">Explore</h2>
+    <div class="cards">
+      {explore.map(([t, href, text]) => <a class="card" href={href}><b>{t}</b><span>{text}</span></a>)}
+    </div>
+    <p class="font-mono text-[12.5px] text-muted">Questions? <a href="/docs/help/#faq">FAQ</a> · <a href="/docs/help/#troubleshooting">Troubleshooting</a></p>
+  </section>
+</DocsLayout>
+
+<script>
+  // SMIL ignores the CSS reduced-motion rule, so freeze each scene on its representative frame.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const svg of document.querySelectorAll<SVGSVGElement>('.idea-card svg[data-still]')) {
+      svg.setCurrentTime(Number(svg.dataset.still));
+      svg.pauseAnimations();
+    }
+  }
+</script>
+
+<style>
+  .parts { padding-left: 1.2em; }
+  .parts li { margin: 4px 0; color: var(--color-ink-2); }
+  .idea-block { margin-top: 28px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 10px 0 16px; }
+  .card {
+    display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--color-line);
+    border-radius: var(--radius-card); background: #fff; text-decoration: none; transition: border-color 0.15s;
+  }
+  .card:hover { border-color: var(--color-blue); }
+  .card b { color: var(--color-ink); font-weight: 600; }
+  .card span { font-size: 14px; line-height: 1.45; color: var(--color-muted); }
+</style>

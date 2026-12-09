@@ -1,78 +1,74 @@
 ---
-// One SDK family reference page (/docs/sdk/<family>/), driven entirely by sdk-data.ts.
+// One family page (/docs/sdk/<family>/), CLI only, driven entirely by sdk-data.ts.
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
-import SkillRef from './SkillRef.astro';
 import Method from './Method.astro';
-import { WORK_FAMILY_IDS, formatInlineSdk, type SkillPart } from './sdk-calls';
-import { SDK_SOURCE, type SdkFamily } from './sdk-data';
+import { formatInlineSdk } from './sdk-calls';
+import type { SdkFamily } from './sdk-data';
+import { conceptHref, getConcept } from './concepts/concepts';
 
 const { family } = Astro.props as { family: SdkFamily };
-const isWorkGroup = (WORK_FAMILY_IDS as readonly string[]).includes(family.id);
-const groupLabel = isWorkGroup ? 'Work' : 'Admin';
+const concept = getConcept(family.id);
+// The upstream summaries end ", within the SDK." — the docs no longer name the SDK.
+const summary = family.summary.replace(/,?\s*within the (\[SDK\]\([^)]*\)|SDK)(?=[.\s])/, '');
 const hasFamilyErrors = Boolean(family.familyErrorsNote || family.familyErrors.length > 0);
-const hasNext = family.familyErrors.some((r) => Boolean(r.next));
 
 const toc = [
-  { id: 'calls', text: 'Calls' },
-  ...family.calls.map((c) => ({ id: c.anchor, text: c.name })),
-  ...(hasFamilyErrors ? [{ id: 'family-errors', text: 'Family errors' }] : []),
+  { id: 'calls', text: 'Commands' },
+  ...family.calls.map((c) => ({ id: c.anchor, text: `${family.id} ${c.method.replace(/_/g, '-')}` })),
+  ...(hasFamilyErrors ? [{ id: 'family-errors', text: 'Errors' }] : []),
 ];
 ---
 <DocsLayout current={`/docs/sdk/${family.id}/`} toc={toc}>
-  <DocHero eyebrow={`SDK reference · ${groupLabel}`} title={family.title}>
-    <p class="lede"><Fragment set:html={formatInlineSdk(family.summary)} /></p>
-    <p class="m-0 mt-2 flex flex-wrap items-center gap-2 font-mono text-[12px]">
-      <span class="rounded-tag bg-blue-pale px-2 py-0.5 text-blue">{family.callCount} calls</span>
-      <span class="rounded-tag bg-[#F0EEE8] px-2 py-0.5 text-faint">MCP {family.mcpGroup}</span>
-      <span class="rounded-tag border border-line bg-white px-2 py-0.5 text-muted">{SDK_SOURCE.ref}</span>
-    </p>
+  <DocHero eyebrow="CLI Reference" title={`layerfs ${family.id}`}>
+    <p class="lede"><Fragment set:html={formatInlineSdk(summary)} /></p>
+    {concept && (
+      <p class="concept-link">What a {concept.title} is, and how it behaves: <a href={conceptHref(concept.id)}>{concept.title} concept →</a></p>
+    )}
   </DocHero>
-  <SkillRef part={family.id as SkillPart} />
 
   <section>
-    <h2 id="calls">Calls</h2>
-    <div class="table"><table>
-      <thead><tr><th>Call</th><th>MCP</th><th>CLI form</th></tr></thead>
-      <tbody>
-        {family.calls.map((c) => (
-          <tr>
-            <td><a href={`#${c.anchor}`}><code>{c.name}</code></a></td>
-            <td class="whitespace-nowrap font-mono text-[12.5px] text-muted">{c.mcp}</td>
-            <td class="font-mono text-[12.5px] text-ink-2"><code>{c.signatures.cli}</code></td>
-          </tr>
-        ))}
-      </tbody>
-    </table></div>
+    <h2 id="calls">Commands</h2>
+    <ul class="cmd-list">
+      {family.calls.map((c) => (
+        <li>
+          <a href={`#${c.anchor}`}><code>{family.id} {c.method.replace(/_/g, '-')}</code></a>
+          <span set:html={formatInlineSdk(c.summary)} />
+        </li>
+      ))}
+    </ul>
   </section>
 
   {family.calls.map((call) => <Method call={call} />)}
 
   {hasFamilyErrors && (
     <section>
-      <h2 id="family-errors">Family errors</h2>
+      <h2 id="family-errors">Errors</h2>
       {family.familyErrorsNote && <p set:html={formatInlineSdk(family.familyErrorsNote)} />}
       {family.familyErrors.length > 0 && (
-        <div class="table"><table>
-          <thead><tr><th>Refusal</th><th>When</th>{hasNext && <th>Next</th>}</tr></thead>
-          <tbody>
-            {family.familyErrors.map((r) => (
-              <tr>
-                <td class="whitespace-normal!" set:html={formatInlineSdk(r.code)} />
-                <td set:html={formatInlineSdk(r.when)} />
-                {hasNext && <td set:html={r.next ? formatInlineSdk(r.next) : '—'} />}
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
+        <details class="more">
+          <summary>Errors any {family.id} command can print ({family.familyErrors.length})</summary>
+          <div class="table"><table>
+            <tbody>
+              {family.familyErrors.map((r) => (
+                <tr>
+                  <td class="whitespace-normal!" set:html={formatInlineSdk(r.code)} />
+                  <td set:html={formatInlineSdk(r.next ? `${r.when}. ${r.next}` : r.when)} />
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        </details>
       )}
     </section>
   )}
 
-  <p class="mt-8 font-mono text-[12.5px] text-muted">
-    Source specification:{' '}
-    <a href={family.githubUrl} target="_blank" rel="noopener">
-      <code>{SDK_SOURCE.path}/{family.id}.md</code> at {SDK_SOURCE.ref} <span aria-hidden="true">↗</span>
-    </a>
-  </p>
 </DocsLayout>
+
+<style>
+  .concept-link { font-size: 15px; color: var(--color-muted); }
+  .cmd-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 2px; }
+  .cmd-list li { display: grid; grid-template-columns: minmax(150px, max-content) 1fr; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--color-line-2); font-size: 14.5px; color: var(--color-ink-2); }
+  .cmd-list li a { text-decoration: none; }
+  details.more > summary { cursor: pointer; font-family: var(--font-mono); font-size: 13px; color: var(--color-muted); }
+</style>

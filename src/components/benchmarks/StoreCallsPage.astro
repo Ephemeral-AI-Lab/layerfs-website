@@ -1,92 +1,315 @@
 ---
-// Store calls 2.0 page: branch-calls, history-reads, file-writes and file-reads across
-// SQLite (worker route) and PostgreSQL (CLI in-process), showing TIMEOUT rows and fixing
-// the inverted Pairs ratio direction on file-writes (with explicit note).
+// fs-store-calls 2.0 page: an Overview tab plus one tab per suite (branch-calls, history-reads,
+// file-writes, file-reads). Each row is one CLI call against the Store with no Workspace or
+// Sandbox, drawn as one bar on a linear millisecond scale; a call that ran out of time is a
+// hatched bar to its budget with a TIMEOUT chip. Growth suites show each case's expected and
+// measured shape side by side. Pair ratios are computed here from the rows, in the direction
+// "big case ÷ small case", rather than taken from the report's Pairs tables. A SQLite |
+// PostgreSQL switch swaps every number. Same frame as LifecyclePage and OneShotPage.
 import BenchShell from './BenchShell.astro';
 import Chip from './Chip.astro';
-import SuiteHeader from './SuiteHeader.astro';
-import BackendSwitch from './BackendSwitch.astro';
-import { SUITES } from './suites';
-import { STORE_CALLS, type StoreCallsSuiteId } from './storeCalls';
+import { STORE_CALLS, type StoreCallRow, type StoreCallsBackendData, type StoreCallsSuiteId } from './storeCalls';
+import { ms, dur } from './timing';
 
+const backends: StoreCallsBackendData[] = [STORE_CALLS.sqlite, STORE_CALLS.postgresql];
 const sq = STORE_CALLS.sqlite;
-const pg = STORE_CALLS.postgresql;
-const backends = [sq, pg] as const;
 
-const suiteMeta: { id: StoreCallsSuiteId; title: string; subtitle: string }[] = [
-  { id: 'branch-calls', title: 'branch-calls (B1, B3, B5, B6, B7)', subtitle: 'fork, publish, list (paginated), remove and get across N=1, 100, 1,000 Branches.' },
-  { id: 'history-reads', title: 'history-reads (H3–H8)', subtitle: 'commit list/diff/get and file history/read --at/blame across D=10, 100, 1,000 Commits.' },
-  { id: 'file-writes', title: 'file-writes (FW1–FW10)', subtitle: 'write, edit, rm, mkdir, mv, cp and 100-change apply on a 10k-file project (one Commit each).' },
-  { id: 'file-reads', title: 'file-reads (FR1–FR6)', subtitle: 'read, stat, list, glob and grep on 1k, 10k and 100k trees (15 s budget).' },
+const SUITES: { id: StoreCallsSuiteId; question: string; reading: string }[] = [
+  {
+    id: 'branch-calls',
+    question: 'Do Branch calls slow down as a project gets more Branches?',
+    reading: 'Fork, publish, remove and get touch one Branch, so they should stay flat. Listing every Branch should grow with N, one page per 100 Branches.',
+  },
+  {
+    id: 'history-reads',
+    question: 'Which history reads grow with history depth, and which stay flat?',
+    reading:
+      'Reading a file or a Commit at a point in history should not care how deep the history is. Listing Commits, diffing across them, and a hot file’s history or blame walk the Commits, so they grow.',
+  },
+  {
+    id: 'file-writes',
+    question: 'What does each kind of file write cost, made straight to a Branch with no Workspace?',
+    reading: 'Every call writes one Commit to a Branch in a 10,000-file project. Moving a folder is one metadata change; removing or copying one touches every file inside.',
+  },
+  {
+    id: 'file-reads',
+    question: 'How fast are reads, and what happens to tree-wide searches on big trees?',
+    reading: 'Reading, stating or listing one path stays fast. glob and grep walk the whole tree page by page, so they grow with it and hit the 15 s budget on the largest trees.',
+  },
 ];
+const TABS = [{ id: 'overview', tab: 'Overview' }, ...SUITES.map((s) => ({ id: s.id, tab: s.id }))];
+
+// Pairs that say something, as "small → big" with big ÷ small.
+const PAIRS: Partial<Record<StoreCallsSuiteId, { a: string; b: string; aWhat: string; bWhat: string }[]>> = {
+  'file-writes': [
+    { a: 'FW2', b: 'FW3', aWhat: 'edit a small file', bWhat: 'edit a 100 MiB file' },
+    { a: 'FW4', b: 'FW5', aWhat: 'rm one file', bWhat: 'rm a 1,000-file folder' },
+    { a: 'FW7', b: 'FW8', aWhat: 'mv one file', bWhat: 'mv a 1,000-file folder' },
+  ],
+  'file-reads': [{ a: 'FR1', b: 'FR2', aWhat: 'read a small file', bWhat: 'read 2,000 lines of a 100 MiB file' }],
+};
+
+const budgetMs = (r: StoreCallRow) => {
+  const m = r.failureReason?.match(/timeout after (\d+(?:\.\d+)?)\s*s/i);
+  return m ? parseFloat(m[1]) * 1000 : null;
+};
+const pagesAtTimeout = (r: StoreCallRow) => r.failureReason?.match(/across (\d+) page/)?.[1];
+const secs = (v: number | null) => (v == null ? 'its' : `${+(v / 1000).toFixed(1)} s`);
+const find = (b: StoreCallsBackendData, s: StoreCallsSuiteId, c: string, size?: string) =>
+  b.suites[s].rows.find((r) => r.case === c && (size === undefined || r.size === size))!;
+const bySize = (b: StoreCallsBackendData, s: StoreCallsSuiteId, c: string) => b.suites[s].bySizeRows.find((r) => r.Case === c);
+const barMs = (r: StoreCallRow) => (r.failed ? budgetMs(r) ?? 0 : r.callMs ?? 0);
+const calls = (rows: StoreCallRow[]) => [...new Set(rows.map((r) => r.case))];
+// The report's verdict against what the call is meant to do. Its rule is symmetric (largest
+// over 2× smallest), so a call that got faster at the largest size is told apart from growth.
+const verdict = (b: StoreCallsBackendData, s: StoreCallsSuiteId, c: string) => {
+  const bs = bySize(b, s, c);
+  if (!bs?.Expected) return null;
+  const expected = bs.Expected.trim();
+  const flatExpected = /^flat/i.test(expected);
+  const grows = (bs['Grows with size?'] ?? '').trim() === 'yes';
+  const rows = b.suites[s].rows.filter((r) => r.case === c && r.callMs != null);
+  const faster = grows && rows.length > 1 && rows[rows.length - 1].callMs! < rows[0].callMs!;
+  const said = faster ? 'faster at the largest size' : grows ? 'grew' : 'flat';
+  const tone = faster ? 'text-ink-2' : (flatExpected ? !grows : grows) ? 'text-green-text' : 'text-coral-text';
+  return { expected, flatExpected, said, tone };
+};
+
+const css = [
+  '.sc [data-panel]{display:none}',
+  ...TABS.map((t) => `.sc:has(#sc-t-${t.id}:checked) [data-panel="${t.id}"]{display:block}`),
+  '.sc:not(:has(#sc-b-postgresql:checked)) [data-b="postgresql"]{display:none}',
+  '.sc:has(#sc-b-postgresql:checked) [data-b="sqlite"]{display:none}',
+].join('\n');
+
+const tabLabel =
+  'block cursor-pointer border-b-2 border-transparent px-1 pt-2 pb-2.5 font-mono text-[13px] whitespace-nowrap text-muted select-none hover:text-ink peer-checked:border-ink peer-checked:font-semibold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-blue';
+const segLabel =
+  'block cursor-pointer rounded-[5px] px-3 py-1 font-mono text-[12.5px] text-muted select-none peer-checked:bg-white peer-checked:text-ink peer-checked:shadow-[0_1px_2px_rgba(30,37,51,0.12)] peer-focus-visible:outline-2 peer-focus-visible:outline-blue';
+const h3 = 'm-0 mb-3 font-mono text-[12px] font-medium tracking-[0.1em] text-faint uppercase';
+const card = 'rounded-card border border-line bg-white p-5';
+const CALL = '#1F7A80';
+const HATCH = 'background:repeating-linear-gradient(135deg,#F0BFAD 0 4px,#FBEAE3 4px 8px)';
 ---
-<BenchShell title="Store calls" crumb="Store calls">
+<BenchShell title="fs-store-calls" crumb="fs-store-calls">
   <Fragment slot="lede">
-    Direct CLI calls against a LayerFS 2.0 Store without mounting a Workspace or starting a Sandbox
-    (<code>c85cef5569</code>, <code>x86_64</code> WSL2). Each Call ms covers the full CLI process start
-    to exit, including every page for paginated list/glob/grep calls.
+    How fast are Branch, history and file calls made straight to the Store, with no Workspace mounted and no Sandbox?
+    Four suites; each row is one CLI call from process start to exit.
   </Fragment>
 
-  <SuiteHeader suite={SUITES['store-calls']} />
+  <Fragment set:html={`<style>${css}</style>`} />
 
-  <BackendSwitch
-    backends={[
-      { id: 'sqlite', label: 'SQLite · worker route (2026-12-02)', date: sq.date, commit: sq.layerfsCommit, machine: sq.machine, profile: sq.store, reportUrl: sq.suites['branch-calls'].reportUrl },
-      { id: 'postgresql', label: 'PostgreSQL · in-process (2026-12-03)', date: pg.date, commit: pg.layerfsCommit, machine: pg.machine, profile: pg.store, reportUrl: pg.suites['branch-calls'].reportUrl },
-    ]}
-    extraNote="Different execution routes: direct Store calls run in the CLI's own process against PostgreSQL, whereas on SQLite they route through the docker machine's worker. Glob/grep timeouts: FR5 & FR6 timed out at 100k on SQLite, and FR5 (10k & 100k) + FR6 (100k) timed out on PostgreSQL."
-  />
-
-  <div class="mt-8 space-y-6">
-    {suiteMeta.map((meta) => (
-      <section class="rounded-card border border-line bg-white p-4 sm:p-5">
-        <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <h2 class="m-0 font-mono text-[14.5px] font-semibold text-ink">{meta.title}</h2>
-            <p class="m-0 mt-0.5 text-[13px] text-muted">{meta.subtitle}</p>
-          </div>
-          <div class="flex gap-3 font-mono text-[11px]">
-            <a href={sq.suites[meta.id].reportUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">SQLite report ↗</a>
-            <a href={pg.suites[meta.id].reportUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">PG report ↗</a>
-          </div>
+  <div class="sc">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <dl class="m-0 grid max-w-[760px] flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-card border border-line bg-white px-4 py-3 text-[13.5px] leading-snug">
+        <dt class="flex items-center gap-1.5 font-mono text-[12px] text-ink"><span class="size-2.5 rounded-[2px]" style={`background:${CALL}`}></span>Call</dt>
+        <dd class="m-0 text-muted">One <code>layerfs</code> CLI call, start to exit. A call that returns pages (list, glob, grep) includes every page.</dd>
+        <dt class="flex items-center gap-1.5 font-mono text-[12px] text-ink"><span class="size-2.5 rounded-[2px]" style={HATCH}></span>Timeout</dt>
+        <dd class="m-0 text-muted">The call did not finish within its budget; the bar shows the budget, not a measured time.</dd>
+      </dl>
+      <div class="flex flex-col items-end gap-2">
+        <div role="radiogroup" aria-label="Backend" class="inline-flex rounded-ui border border-line bg-tab p-0.5">
+          {backends.map((b, i) => (
+            <span class="contents">
+              <input type="radio" name="sc-b" id={`sc-b-${b.backend}`} class="peer sr-only" checked={i === 0} />
+              <label for={`sc-b-${b.backend}`} class={segLabel}>{b.label}</label>
+            </span>
+          ))}
         </div>
+        <p class="m-0 text-right font-mono text-[11.5px] leading-relaxed text-faint">
+          <code>main @ {sq.layerfsCommit.slice(0, 10)}</code> · x86_64 WSL2<br />one sample per row ·{' '}
+          <a href={STORE_CALLS.treeUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">fs-store-calls ↗</a>
+        </p>
+      </div>
+    </div>
 
-        <div class="grid grid-cols-1 gap-4 xl:grid-cols-2" data-backend-grid data-mode="both">
-          {backends.map((b) => {
-            const s = b.suites[meta.id];
-            return (
-              <div data-backend-col={b.backend} class="rounded-ui border border-line-2 overflow-hidden">
-                <div class="flex items-center justify-between bg-tab px-3 py-1.5 font-mono text-[12px]">
-                  <span class="font-semibold text-ink">{b.label}</span>
-                  <span class={`text-[11px] ${s.failedRows.length ? 'text-coral-text' : 'text-green-text'}`}>{s.outcome}</span>
+    <p data-b="sqlite" class="m-0 mt-3 font-mono text-[12px] text-faint">SQLite: calls go through the <code>docker</code> machine’s worker to a SQLite Store (<code>normal</code> profile).</p>
+    <p data-b="postgresql" class="m-0 mt-3 rounded-ui border border-dashed border-[#D9A441] bg-[#FDF6E6] px-3.5 py-2 text-[13.5px] leading-relaxed text-[#7A5410]">
+      PostgreSQL takes a different route: each call runs in the CLI’s own process against PostgreSQL 17.12 in its own Docker
+      container (4 CPUs, 4 GB, <code>synchronous_commit=local</code>, so every Commit waits for the server’s disk sync). Read it
+      against SQLite for direction, not as a like-for-like race.
+    </p>
+
+    <div role="tablist" aria-label="Store call suites" class="scrollbars mt-5 flex gap-5 overflow-x-auto border-b border-line">
+      {TABS.map((t, i) => (
+        <span class="contents">
+          <input type="radio" name="sc-t" id={`sc-t-${t.id}`} value={t.id} class="peer sr-only" checked={i === 0} />
+          <label for={`sc-t-${t.id}`} class={tabLabel}>{t.tab}</label>
+        </span>
+      ))}
+    </div>
+
+    {/* Overview */}
+    <section data-panel="overview" class="pt-6">
+      {backends.map((b) => {
+        const fork = find(b, 'branch-calls', 'B1', 'N=1000');
+        const list = find(b, 'branch-calls', 'B5', 'N=1000');
+        const readAt = find(b, 'history-reads', 'H6', 'D=1000');
+        const blame = find(b, 'history-reads', 'H8', 'D=1000');
+        const mv = find(b, 'file-writes', 'FW8');
+        const big = find(b, 'file-writes', 'FW3');
+        const win = find(b, 'file-reads', 'FR2');
+        const glob = find(b, 'file-reads', 'FR5', '100k');
+        const tiles = [
+          { tab: 'branch-calls', big: dur(fork.callMs!), what: 'fork a Branch in a 1,000-Branch project', sub: `list all 1,000 (${list.pages} pages): ${dur(list.callMs!)}` },
+          { tab: 'history-reads', big: dur(readAt.callMs!), what: 'read a file as it was 1,000 Commits ago', sub: `blame across 1,000 Commits: ${dur(blame.callMs!)}` },
+          { tab: 'file-writes', big: dur(mv.callMs!), what: 'move a 1,000-file folder, as one Commit', sub: `edit inside a 100 MiB file: ${dur(big.callMs!)}` },
+          { tab: 'file-reads', big: dur(win.callMs!), what: 'read 2,000 lines of a 100 MiB file', sub: glob.failed ? `glob '**/*' at 100k: timed out after ${secs(budgetMs(glob))}` : `glob '**/*' at 100k: ${dur(glob.callMs!)}` },
+        ];
+        const failed = SUITES.flatMap((s) => b.suites[s.id].rows.filter((r) => r.failed).map((r) => ({ s: s.id, r })));
+        const shape = (['branch-calls', 'history-reads'] as const).flatMap((s) => b.suites[s].bySizeRows.map((r) => ({ s, c: r.Case, v: verdict(b, s, r.Case)! })));
+        return (
+          <div data-b={b.backend}>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {tiles.map((t) => (
+                <label for={`sc-t-${t.tab}`} class="cursor-pointer rounded-card border border-line bg-white px-5 py-4 transition-colors hover:border-blue">
+                  <p class="m-0 font-mono text-[11px] tracking-[0.04em] text-faint">{t.tab}</p>
+                  <p class="m-0 mt-1 font-mono text-[26px] leading-tight font-semibold text-ink tabular-nums">{t.big}</p>
+                  <p class="m-0 mt-1 text-[14px] leading-snug text-ink-2">{t.what}</p>
+                  <p class="m-0 mt-1 font-mono text-[11.5px] text-faint">{t.sub}</p>
+                </label>
+              ))}
+            </div>
+
+            <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div class={card}>
+                <h3 class={h3}>Does each call scale as designed?</h3>
+                <ul class="m-0 list-none space-y-1 p-0">
+                  {shape.map((x) => {
+                    const c = find(b, x.s, x.c);
+                    return (
+                      <li class="grid grid-cols-[40px_minmax(0,1fr)] items-baseline gap-x-3 sm:grid-cols-[40px_minmax(0,1fr)_auto]">
+                        <label for={`sc-t-${x.s}`} class="cursor-pointer font-mono text-[12px] font-semibold text-ink hover:underline">{x.c}</label>
+                        <span class="truncate font-mono text-[11.5px] text-muted" title={c.call}>{c.call}</span>
+                        <span class:list={['col-start-2 font-mono text-[11.5px] sm:col-start-auto sm:whitespace-nowrap', x.v.tone]}>
+                          {x.v.flatExpected ? 'flat' : 'grows'} expected · {x.v.said}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p class="m-0 mt-3 text-[12.5px] leading-snug text-muted">The report counts a call as growing when its largest size is over 2× its smallest and over 5 ms slower.</p>
+              </div>
+
+              <div class={card}>
+                <h3 class={h3}>Calls that timed out</h3>
+                {failed.length === 0 ? (
+                  <p class="m-0 text-[13.5px] text-muted">None: every call finished inside its budget.</p>
+                ) : (
+                  <ul class="m-0 list-none space-y-2 p-0">
+                    {failed.map(({ s, r }) => (
+                      <li class="text-[13px] leading-snug text-muted">
+                        <label for={`sc-t-${s}`} class="cursor-pointer font-mono text-[12px] font-semibold text-ink hover:underline">{r.case} · {r.size}</label>{' '}
+                        <Chip result="TIMEOUT" /> <code class="text-[11.5px]">{r.call}</code> did not finish within {secs(budgetMs(r))}
+                        {pagesAtTimeout(r) && <> (after {pagesAtTimeout(r)} pages)</>}.
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </section>
+
+    {/* One panel per suite */}
+    {SUITES.map((s) => (
+      <section data-panel={s.id} class="pt-6">
+        <p class="m-0 text-[17px] font-medium text-ink">{s.question}</p>
+        <p class="m-0 mt-1 max-w-[860px] text-[14px] leading-relaxed text-muted">{s.reading}</p>
+
+        {backends.map((b) => {
+          const suite = b.suites[s.id];
+          const counts = new Map(calls(suite.rows).map((c) => [c, suite.rows.filter((r) => r.case === c).length]));
+          const singles = suite.rows.filter((r) => counts.get(r.case) === 1);
+          const singleTop = singles.length ? Math.max(...singles.map(barMs)) : 0;
+          const mixed = singles.length > 0 && singles.length < suite.rows.length;
+          const pairs = PAIRS[s.id] ?? [];
+          return (
+            <div data-b={b.backend} class="mt-4 space-y-4">
+              {pairs.length > 0 && (
+                <div class:list={['grid grid-cols-1 gap-3', pairs.length > 1 && 'md:grid-cols-3']}>
+                  {pairs.map((p) => {
+                    const a = find(b, s.id, p.a), z = find(b, s.id, p.b);
+                    const ratio = z.callMs! / a.callMs!;
+                    return (
+                      <div class="rounded-card border border-line bg-white px-4 py-3.5">
+                        <p class="m-0 font-mono text-[11.5px] text-faint">{p.a} {p.aWhat} → {p.b} {p.bWhat}</p>
+                        <p class="m-0 mt-1 font-mono text-[22px] font-semibold text-ink tabular-nums">
+                          {ratio >= 10 ? Math.round(ratio) : ratio.toFixed(2)}×
+                          <span class="ml-1 text-[12px] font-normal text-muted">{dur(a.callMs!)} → {dur(z.callMs!)}</span>
+                        </p>
+                      </div>
+                    );
+                  })}
                 </div>
+              )}
 
+              <div class={card}>
+                <div class="space-y-5">
+                  {calls(suite.rows).map((c) => {
+                    const rows = suite.rows.filter((r) => r.case === c);
+                    const v = verdict(b, s.id, c);
+                    const top = rows.length > 1 ? Math.max(...rows.map(barMs)) : singleTop;
+                    return (
+                      <div>
+                        <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                          <p class="m-0 min-w-0 font-mono text-[13px] font-semibold text-ink">{c} <code class="font-normal text-muted break-all">{rows[0].call}</code></p>
+                          {v && <span class:list={['font-mono text-[11.5px]', v.tone]}>expected: {v.expected} · {v.said}</span>}
+                        </div>
+                        <div class="mt-1.5 space-y-1">
+                          {rows.map((r) => (
+                            <div class="grid grid-cols-[64px_minmax(0,1fr)_76px] items-center gap-x-3 md:grid-cols-[64px_minmax(0,1fr)_76px_150px]">
+                              <span class="font-mono text-[12px] text-ink-2">{r.size}</span>
+                              <span class="flex h-3.5 overflow-hidden rounded-[2px] bg-[#F7F5F0]">
+                                <span title={r.failed ? r.failureReason : `${ms(r.callMs)} ms`} style={`width:${Math.max((barMs(r) / top) * 100, 0.4)}%;${r.failed ? HATCH : `background:${CALL}`}`}></span>
+                              </span>
+                              <span class="text-right font-mono text-[12px] font-semibold text-ink tabular-nums">{r.failed ? <Chip result="TIMEOUT" /> : dur(r.callMs!)}</span>
+                              <span class="col-span-2 col-start-2 font-mono text-[11px] whitespace-nowrap text-faint tabular-nums md:col-span-1 md:col-start-auto">
+                                {r.failed ? `over ${secs(budgetMs(r))}${pagesAtTimeout(r) ? ` · ${pagesAtTimeout(r)} pages` : ''}` : r.pages != null && r.pages > 1 ? `${r.pages} pages` : ''}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p class="m-0 mt-4 text-[13px] text-muted">
+                  {singles.length === suite.rows.length
+                    ? 'One scale for every call in the suite; the exact times are beside each bar.'
+                    : mixed
+                      ? 'Calls measured at one size share one scale; a call measured at several sizes has its own, so its shape shows. The exact times are beside each bar.'
+                      : 'Each call has its own scale, so the shape across sizes shows: equal bars mean flat. The exact times are beside each bar.'}
+                </p>
+              </div>
+
+              {/* Table */}
+              <div class="rounded-card overflow-hidden border border-line bg-white">
                 <div class="scrollbars overflow-x-auto">
-                  <table class="w-full min-w-[480px] border-collapse font-mono text-[12px]">
+                  <table class="w-full min-w-[640px] border-collapse text-[12.5px]">
                     <thead>
-                      <tr class="border-b border-line-2 text-left text-[10.5px] text-faint">
-                        <th class="px-2.5 py-1.5 font-medium">Case</th>
-                        <th class="px-2.5 py-1.5 font-medium">Call</th>
-                        <th class="px-2.5 py-1.5 font-medium">Size</th>
-                        <th class="px-2.5 py-1.5 text-right font-medium">Call ms</th>
-                        <th class="px-2.5 py-1.5 text-right font-medium">Pages</th>
+                      <tr class="border-b border-line bg-tab text-left font-mono text-[11px] text-faint">
+                        <th scope="col" class="px-4 py-2 font-medium">Case</th>
+                        <th scope="col" class="px-3 py-2 font-medium">Call</th>
+                        <th scope="col" class="px-3 py-2 font-medium">Size</th>
+                        <th scope="col" class="px-3 py-2 text-right font-medium">Call ms</th>
+                        <th scope="col" class="px-4 py-2 text-right font-medium">Pages</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {s.rows.map((r) => (
-                        <tr class={`border-b border-line-2 last:border-0 tabular-nums ${r.failed ? 'bg-coral-pale/35' : ''}`}>
-                          <td class="px-2.5 py-1.5 font-semibold text-ink">{r.case}</td>
-                          <td class="px-2.5 py-1.5 text-[11px] text-muted"><code>{r.call}</code></td>
-                          <td class="px-2.5 py-1.5 text-ink-2">{r.size}</td>
+                      {suite.rows.map((r) => (
+                        <tr class:list={['border-b border-line-2 font-mono tabular-nums last:border-0', r.failed && 'bg-[#FDF3EF]']}>
+                          <th scope="row" class="px-4 py-2 text-left font-semibold text-ink">{r.case}</th>
+                          <td class="px-3 py-2 text-muted">{r.call}</td>
+                          <td class="px-3 py-2 text-muted">{r.size}</td>
                           {r.failed ? (
-                            <td colspan="2" class="px-2.5 py-1.5 text-right">
-                              <Chip result="TIMEOUT" title={r.failureReason} />
-                              <span class="ml-1.5 text-[10.5px] text-coral-text">{r.failureReason}</span>
-                            </td>
+                            <td colspan={2} class="px-3 py-2 text-right text-coral-text"><Chip result="TIMEOUT" /> {r.failureReason}</td>
                           ) : (
                             <>
-                              <td class="px-2.5 py-1.5 text-right font-semibold text-blue">{r.callMs!.toFixed(1)}</td>
-                              <td class="px-2.5 py-1.5 text-right text-muted">{r.pages}</td>
+                              <td class="px-3 py-2 text-right font-semibold text-ink">{ms(r.callMs)}</td>
+                              <td class="px-4 py-2 text-right text-faint">{r.pages ?? '—'}</td>
                             </>
                           )}
                         </tr>
@@ -94,73 +317,45 @@ const suiteMeta: { id: StoreCallsSuiteId; title: string; subtitle: string }[] = 
                     </tbody>
                   </table>
                 </div>
-
-                {s.pairs.length > 0 && (
-                  <div class="border-t border-line-2 bg-[#FAF9F6] p-3">
-                    <div class="flex flex-wrap items-baseline justify-between gap-2">
-                      <p class="m-0 font-mono text-[11px] font-semibold text-ink uppercase">Pairs (forward ratio)</p>
-                      {s.pairs.some((p) => p.invertedInReport) && (
-                        <span class="font-mono text-[10.5px] text-[#7A5410]">
-                          Note: upstream Pairs table inverted First÷Second ({s.pairs.map((p) => p.reportRatio).join(', ')}); forward ratios below come from report Observations
-                        </span>
-                      )}
-                    </div>
-                    <table class="mt-1.5 w-full border-collapse font-mono text-[11.5px] tabular-nums">
-                      <thead>
-                        <tr class="border-b border-line-2 text-left text-[10.5px] text-faint">
-                          <th class="py-1">Pair</th>
-                          <th class="py-1 text-right">Target ms</th>
-                          <th class="py-1 text-right">Base ms</th>
-                          <th class="py-1 text-right">Ratio</th>
-                          <th class="py-1 pl-2">What it compares</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {s.pairs.map((p) => (
-                          <tr class="border-b border-line-2 last:border-0">
-                            <td class="py-1 font-semibold text-ink">{p.pair}</td>
-                            <td class="py-1 text-right text-ink-2">{p.firstMs}</td>
-                            <td class="py-1 text-right text-muted">{p.secondMs}</td>
-                            <td class="py-1 text-right font-semibold text-blue">{p.forwardRatio}</td>
-                            <td class="py-1 pl-2 font-sans text-[11.5px] text-muted">{p.what}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {s.bySizeRows.length > 0 && (
-                  <div class="border-t border-line-2 bg-[#FAF9F6] p-3">
-                    <p class="m-0 mb-1.5 font-mono text-[10.5px] text-faint uppercase">By size (grows &gt; 2× and &gt; 5 ms)</p>
-                    <table class="w-full border-collapse font-mono text-[11px] tabular-nums">
-                      <thead>
-                        <tr class="border-b border-line-2 text-left text-faint">
-                          {s.bySizeHeaders.map((h) => <th class="py-1 pr-2 font-medium">{h}</th>)}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {s.bySizeRows.map((br) => (
-                          <tr class="border-b border-line-2 last:border-0">
-                            {s.bySizeHeaders.map((h) => (
-                              <td class={`py-1 pr-2 ${h === 'Case' ? 'font-semibold text-ink' : 'text-muted'}`}>{br[h]}</td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
               </div>
-            );
-          })}
-        </div>
+
+              <details class="group rounded-card border border-line bg-white">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-3 font-mono text-[12.5px] text-ink-2">
+                  <span><span class="inline-block transition-transform group-open:rotate-90">▸</span> Notes from the report ({suite.observations.length + suite.limitations.length})</span>
+                  <a href={suite.reportUrl} target="_blank" rel="noopener" class="text-[11.5px] text-blue no-underline hover:underline">{b.label} report ↗</a>
+                </summary>
+                <div class="border-t border-line-2 px-5 py-3 text-[13px] leading-relaxed text-muted">
+                  <ul class="m-0 list-disc space-y-1 pl-4">
+                    {suite.observations.map((o) => <li>{o}</li>)}
+                  </ul>
+                  {suite.limitations.length > 0 && (
+                    <>
+                      <p class="m-0 mt-3 font-mono text-[11px] text-faint uppercase">Limits</p>
+                      <ul class="m-0 mt-1 list-disc space-y-1 pl-4">
+                        {suite.limitations.map((l) => <li>{l}</li>)}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              </details>
+            </div>
+          );
+        })}
       </section>
     ))}
   </div>
 
-  <p class="m-0 mt-6 font-mono text-[12px] text-faint">
-    Source pinned to <code>adfa4f402</code>:{' '}
-    <a href={STORE_CALLS.treeUrl} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">fs-store-calls</a>.
-  </p>
+  <script is:inline>
+    (() => {
+      const pick = () => {
+        const el = document.getElementById('sc-t-' + location.hash.slice(1));
+        if (el) el.checked = true;
+      };
+      pick();
+      addEventListener('hashchange', pick);
+      document.querySelectorAll('input[name="sc-t"]').forEach((el) =>
+        el.addEventListener('change', () => history.replaceState(null, '', el.value === 'overview' ? location.pathname : '#' + el.value)),
+      );
+    })();
+  </script>
 </BenchShell>

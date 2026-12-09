@@ -1,0 +1,69 @@
+---
+// Concept: File. Facts follow the file family (2.0): reads at head or --at, one Commit per change,
+// no mount and no daemon.
+import { Code } from 'astro:components';
+import ConceptLayout from './ConceptLayout.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'reads', text: 'Reading' },
+  { id: 'changes', text: 'Changing' },
+  { id: 'when', text: 'Files or a Workspace' },
+];
+const reads = `layerfs file grep shop/api cart "total(" /src
+layerfs file read shop/api cart /src/total.ts --line 1 --limit 40
+layerfs file list shop/api main / --at 3f2a1b0c`;
+const writes = `printf '# notes\\n' | layerfs file write shop/api cart /notes.md -m "Add notes"
+layerfs file edit shop/api cart /src/total.ts \\
+  --old-string "* qty" --new-string "* quantity" -m "Rename qty"
+layerfs file mv shop/api cart /old.ts /new.ts`;
+---
+<ConceptLayout id="file" toc={toc}>
+  <p slot="lede" class="lede">
+    Read and change a Branch's files straight in the Store. Nothing is mounted, no Sandbox runs, and each change is one
+    Commit.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      <code>file</code> commands work on a Branch the way an editor tool would: read, list, search, write, edit, move.
+      They run where the Store's commands run, in your process or the Store machine's worker, so they need no{' '}
+      <a href="/docs/concepts/sandbox/">Sandbox</a> and start instantly. Paths are absolute, from the project's root.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="reads">Reading</h2>
+    <p>
+      Reads see the Branch's head, or a fixed Commit with <code>--at</code>. <code>read</code> returns a window of up to
+      2000 lines; <code>stat</code>, <code>list</code>, <code>glob</code> and <code>grep</code> look around;{' '}
+      <code>history</code> and <code>blame</code> look back.
+    </p>
+    <Code code={reads} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="changes">Changing</h2>
+    <p>
+      <code>write</code>, <code>edit</code>, <code>rm</code>, <code>mkdir</code>, <code>mv</code>, <code>cp</code> and{' '}
+      <code>apply</code> each add one Commit to the Branch, or answer <code>unchanged: true</code>. <code>apply</code>{' '}
+      makes several changes as one Commit, all or none. <code>--expected &lt;commit&gt;</code> refuses the change if the
+      Branch has moved.
+    </p>
+    <Code code={writes} lang="bash" theme="github-light" />
+    <p>
+      If someone else changed the same lines first, the change is refused <code>Conflict</code> and leaves nothing behind:
+      read the file again and redo it. See <a href="/docs/concepts/merging/">Merging and conflicts</a>.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="when">Files or a Workspace</h2>
+    <p>
+      Use <code>file</code> commands for reading and small edits. Anything that runs a program (tests, builds,{' '}
+      <code>git</code>, a package manager) needs a real folder: mount a <a href="/docs/concepts/workspace/">Workspace</a>.
+      The two compared side by side: <a href="/docs/files-or-workspace/">Files or Workspace?</a>
+    </p>
+  </section>
+</ConceptLayout>

@@ -1,7 +1,5 @@
 ---
-import Base from '../../../layouts/Base.astro';
-import DeltaboxPage from '../../../components/benchmarks/DeltaboxPage.astro';
+// Old URL kept as a redirect; the page now lives at /benchmarks/
+import Redirect from '../../../components/benchmarks/Redirect.astro';
 ---
-<Base title="vs deltabox-lite · Benchmarks · LayerFS" description="LayerFS 2.0 host-mode Workspaces compared against deltabox-lite 0.5.0 (+ Git for history) across storage T1–T5 and speed P1–P5.">
-  <DeltaboxPage />
-</Base>
+<Redirect target="/benchmarks/" />

@@ -1,0 +1,62 @@
+---
+// Backup providers: Cloudflare R2 and S3-compatible. Facts follow docs/architecture/control/backups
+// and the backup family (2.0; data/sdk/2.0.0/backup.md).
+import { Code } from 'astro:components';
+import KindLayout from '../KindLayout.astro';
+
+const { id } = Astro.props as { id: 'r2' | 's3' };
+const r2 = id === 'r2';
+const toc = [
+  { id: 'url', text: 'The bucket URL' },
+  { id: 'connect', text: 'Connecting' },
+  { id: 'use', text: 'Backing up and restoring' },
+];
+const connect = r2
+  ? `printf '%s' "$SECRET" | layerfs backup connect off r2://<account>/backups/shop \\
+  --access-key "$KEY_ID" --key-stdin`
+  : `printf '%s' "$SECRET" | layerfs backup connect lab http://minio.internal:9000/backups/shop \\
+  --access-key "$KEY_ID" --key-stdin`;
+const b = r2 ? 'off' : 'lab';
+const use = `layerfs backup create shop ${b} --progress
+layerfs backup list --bucket ${b}
+layerfs backup restore ${b} shop shop2
+layerfs backup doctor ${b}`;
+---
+<KindLayout concept="backup" id={id} toc={toc}>
+  <p slot="lede" class="lede">
+    {r2 ? 'Keep backups of SQLite Stores in a Cloudflare R2 bucket.' : 'Keep backups of SQLite Stores on any S3-compatible endpoint, such as MinIO.'}
+  </p>
+
+  <section>
+    <h2 id="url">The bucket URL</h2>
+    <div class="table"><table>
+      <thead><tr><th>URL</th><th>Region</th></tr></thead>
+      <tbody>
+        {r2
+          ? <tr><td><code>r2://&lt;account&gt;/&lt;bucket&gt;/&lt;prefix&gt;</code></td><td><code>auto</code></td></tr>
+          : <tr><td><code>http(s)://&lt;host:port&gt;/&lt;bucket&gt;/&lt;prefix&gt;</code></td><td><code>us-east-1</code></td></tr>}
+      </tbody>
+    </table></div>
+    {r2
+      ? <p>Add <code>?jurisdiction=eu</code> or <code>?jurisdiction=fedramp</code> for a bucket in one of R2's jurisdictions. The prefix is optional.</p>
+      : <p>Name the endpoint by its scheme, host and port. The prefix is optional.</p>}
+  </section>
+
+  <section>
+    <h2 id="connect">Connecting</h2>
+    <p>
+      The key is an access key id plus a secret. The secret comes on stdin with <code>--key-stdin</code> only, is kept in
+      the <a href="/docs/concepts/home/">home</a>, and is never printed back.
+    </p>
+    <Code code={connect} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="use">Backing up and restoring</h2>
+    <p>
+      One backup is one Store file with every project inside it, named after the Store unless <code>--file</code> says
+      otherwise. A restore brings it back as a new Store on the host.
+    </p>
+    <Code code={use} lang="bash" theme="github-light" />
+  </section>
+</KindLayout>

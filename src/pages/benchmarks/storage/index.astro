@@ -1,7 +1,5 @@
 ---
-import Base from '../../../layouts/Base.astro';
-import StoragePage from '../../../components/benchmarks/StoragePage.astro';
+// Old URL kept as a redirect; the page now lives at /benchmarks/fs-storage/
+import Redirect from '../../../components/benchmarks/Redirect.astro';
 ---
-<Base title="Storage · Benchmarks · LayerFS" description="LayerFS 2.0 Store bytes across dedupe, deltas, compression, history growth and store compact on SQLite and PostgreSQL.">
-  <StoragePage />
-</Base>
+<Redirect target="/benchmarks/fs-storage/" />

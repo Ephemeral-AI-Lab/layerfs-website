@@ -1,0 +1,25 @@
+---
+// A noindex page that sends an old benchmarks URL to its new home (the same pattern as
+// /changelog/). `hashes` maps an old #fragment to a different target, so a link such as
+// /benchmarks/workspace/#one-shot still lands on the right page. A target that carries its
+// own #fragment (a tab, such as /benchmarks/fs-basic/#fio) keeps it.
+const { target, hashes = {} } = Astro.props as { target: string; hashes?: Record<string, string> };
+const canonical = new URL(target.split('#')[0], Astro.site).href;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+    <link rel="canonical" href={canonical} />
+    <title>Redirecting · LayerFS benchmarks</title>
+    <script is:inline define:vars={{ target, hashes }}>
+      const to = hashes[location.hash] ?? (target.includes('#') ? target : target + location.hash);
+      location.replace(to);
+    </script>
+  </head>
+  <body>
+    <p>Moved to <a href={target}>{target}</a>.</p>
+  </body>
+</html>

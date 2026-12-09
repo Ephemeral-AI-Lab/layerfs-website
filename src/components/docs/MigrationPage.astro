@@ -1,108 +1,47 @@
 ---
-// Docs Migration guide (/docs/migration/): moving from LayerFS 1.1.0 to 2.0.0-rc.2.
-// Grounded in upstream docs/versioned/2.0.0/migration.md and sdk-data.ts REMOVED_CALLS.
+// Docs Migration guide (/docs/migration/): moving from LayerFS 1.1.0 to 2.0, CLI only.
+// Grounded in upstream docs/versioned/2.0.0/migration.md.
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
-import SkillRef from './SkillRef.astro';
-import { GITHUB_TAG, REPO_URL, formatInlineSdk } from './sdk-calls';
-import { REMOVED_CALLS } from './sdk-data';
+import { GITHUB_TAG, REPO_URL } from './sdk-calls';
 
 const toc = [
   { id: 'overview', text: 'What breaks at a glance' },
-  { id: 'packages', text: 'Packages & install' },
-  { id: 'client', text: 'Client, settings & homes' },
-  { id: 'methods', text: '1.1.0 methods in 2.0' },
-  { id: 'removed', text: 'Removed 2.0 preview names' },
+  { id: 'replaced', text: 'What replaces what' },
+  { id: 'methods', text: '1.1.0 methods as commands' },
   { id: 'behavior', text: 'Behavior shifts' },
 ];
 
-const packages: [string, string, string][] = [
-  [
-    '<code>@layerfs/agent</code>',
-    '<code>@layerfs/node</code> (<code>api/node</code>, Node 22+ ESM)',
-    '<b>Replaced.</b> One package over one native addon (<code>import layerfs from "@layerfs/node"</code>).',
-  ],
-  [
-    '<code>@layerfs/cli</code> (Node wrapper)',
-    'Native <code>layerfs</code> binary (<code>api/crates/layerfs-cli</code>)',
-    '<b>Replaced.</b> Standalone Rust binary exposing all table calls plus <code>worker</code>, <code>help</code>, and <code>--version</code>.',
-  ],
-  [
-    '<code>@layerfs/backend</code> (14 operator calls)',
-    '<code>workspace.status(workspace)</code> only',
-    '<b>Removed</b> (except <code>workspace.status</code>, folded into the main call table).',
-  ],
-  [
-    '<code>@layerfs/runtime</code> (worker manager, init jobs, sweeps)',
-    '<code>home</code>, <code>machine</code>, <code>store</code>, <code>project</code>, <code>sandbox</code> families',
-    '<b>Replaced in part / Removed.</b> Job registry and manual sweeps removed; <code>project.init</code> uses <code>on_progress</code>, and machines start/stop explicitly via <code>machine.start</code> / <code>machine.stop</code>.',
-  ],
-  [
-    '—',
-    '<code>@layerfs/mcp</code> (<code>api/mcp</code>, local stdio)',
-    '<b>New.</b> Exposes <code>work</code> and <code>admin</code> profiles over <code>@layerfs/node</code>.',
-  ],
-  [
-    '<code>plugins/*</code> (DSH, Pi, etc.)',
-    'Pinned to <code>v1.1.0</code>',
-    '<b>Not migrated yet.</b> Existing plugins still target 1.1.0 packages until updated.',
-  ],
+const replaced: [string, string][] = [
+  ['<code>@layerfs/agent</code>, <code>@layerfs/cli</code>', 'The native <code>layerfs</code> command, built from <code>api/</code>'],
+  ['<code>@layerfs/backend</code>, <code>@layerfs/runtime</code>', 'The <code>home</code>, <code>machine</code>, <code>store</code>, <code>project</code> and <code>sandbox</code> commands; <code>workspace status</code>'],
+  ['<code>LAYERFS_HOME</code>, <code>LAYERFS_STORE_PATH</code> and the other <code>LAYERFS_*</code> variables', '<code>LAYERFS_ROOT</code> (default <code>~/.layerfs</code>); everything else is a record made by <code>machine</code> and <code>store</code> commands'],
+  ['1.1.0 homes', 'Not converted: <code>mv &lt;home&gt; &lt;home&gt;.old &amp;&amp; layerfs home init</code>'],
+  ['Pre-2.0 Stores', 'Not converted: <code>layerfs store remove &lt;store&gt;</code> (SQLite) or <code>layerfs store disconnect &lt;store&gt;</code> (PostgreSQL)'],
+  ['Plugins (DSH, Pi)', 'Still on 1.1.0 until each is updated'],
 ];
 
-const constructors: [string, string, string][] = [
-  [
-    '<code>LayerFS.open(name)</code>',
-    '<code>client(&#123; root, scope &#125;)</code> or default export; pass <code>"&lt;store&gt;/&lt;project&gt;"</code> per call',
-    '<b>Replaced.</b> No per-project client instance; one Store holds multiple projects.',
-  ],
-  [
-    '<code>LayerFS.init(name, folder, timeoutMs)</code>',
-    '<code>store.create(store)</code> then <code>project.init("&lt;store&gt;/&lt;project&gt;", folder, &#123; timeout, on_progress &#125;)</code>',
-    '<b>Replaced.</b> <code>LayerFS.init</code> has no alias.',
-  ],
-  [
-    '<code>await layerfs.close()</code>',
-    'Synchronous <code>close()</code> at module level',
-    '<b>Changed.</b> Closes all idle Store handles held by this process.',
-  ],
-  [
-    '<code>LAYERFS_HOME</code>, <code>LAYERFS_STORE_PATH</code>, <code>LAYERFS_DOCKER</code>, <code>LAYERFS_IMAGE</code>, <code>LAYERFS_VOLUME</code>, <code>LAYERFS_DAEMON</code>, <code>LAYERFS_WORKER_ENDPOINT</code>, <code>LAYERFS_STORE_POLICY</code>',
-    '<code>LAYERFS_ROOT</code> (default <code>~/.layerfs</code>) + records created by <code>machine</code> / <code>store</code> calls',
-    '<b>Replaced.</b> 1.1.0 env vars are ignored; only <code>LAYERFS_ROOT</code> and trace/log tags are read.',
-  ],
-  [
-    '1.1.0 homes',
-    'Refused <code>Unsupported</code>',
-    '<b>Not converted.</b> Fix: <code>mv &lt;home&gt; &lt;home&gt;.old &amp;&amp; layerfs home init</code>.',
-  ],
-  [
-    'Pre-2.0 Stores',
-    'Refused <code>Unsupported</code>',
-    '<b>Not converted.</b> Remove a SQLite Store (<code>store remove &lt;store&gt;</code>) or disconnect a PostgreSQL Store (<code>store disconnect &lt;store&gt;</code>); follow the refusal\'s returned <code>fix</code>.',
-  ],
-];
-
-const methods: [string, string, string][] = [
-  ['<code>project.list_branches(pageSize?, pagePos?)</code>', '<code>branch.list(project, &#123; prefix, exclude_prefix, limit, cursor &#125;)</code>', 'Paging uses <code>limit</code> / <code>cursor</code>.'],
-  ['<code>project.list_sandboxes(pageSize?, pagePos?)</code>', '<code>sandbox.list(&#123; project, machine, limit, cursor &#125;)</code>', 'Sandboxes are named and bound to no project.'],
-  ['<code>fs.read(ref, path, startLine?, endLine?)</code>', '<code>file.read(project, branch, path, &#123; at, line, limit &#125;)</code>', 'Non-text files return <code>&#123; binary: true, size &#125;</code>.'],
-  ['<code>fs.list</code>, <code>fs.stat</code>', '<code>file.list</code>, <code>file.stat</code>', 'Take <code>(project, branch, path, &#123; at &#125;)</code>.'],
-  ['<code>fs.grep</code>, <code>fs.glob</code>', '<code>file.grep</code>, <code>file.glob</code>', 'Pattern comes before optional <code>path</code>; <code>grep</code> matches literal text.'],
-  ['<code>fs.blame(ref, path, fromLine?)</code>', '<code>file.blame(project, branch, path, &#123; at, line, limit &#125;)</code>', 'Returns line ranges and commit records.'],
-  ['<code>fs.diff_files(lRef, lPath, rRef, rPath)</code>', '<code>commit.diff(project, ref, &#123; from, path, with: ["patch"] &#125;)</code>', 'Compares one path across two refs; two-path diff dropped.'],
-  ['<code>fs.write</code>, <code>fs.edit</code>, <code>fs.apply</code>, <code>fs.mkdir</code>, <code>fs.rm</code>, <code>fs.cp</code>, <code>fs.mv</code>', '<code>file.*</code> equivalents', '<code>file.edit</code> uses required <code>old_string</code> / <code>new_string</code>; writing <code>main</code> refuses <code>InvalidInput</code>.'],
-  ['<code>branch.fork(name, fromRef?)</code>', '<code>branch.fork(project, name, from?, &#123; at &#125;)</code>', '<code>from</code> defaults to <code>main</code>; Commit pinning uses <code>at</code>.'],
-  ['<code>branch.list_commits(branch, ...)</code>', '<code>commit.list(project, branch, &#123; at, limit, cursor &#125;)</code>', 'Moved to the <code>commit</code> family.'],
-  ['<code>branch.diff_commits</code>, <code>branch.diff_branches</code>', '<code>commit.diff(project, ref, &#123; from, path, limit, cursor, with &#125;)</code>', 'Pass <code>with: ["patch"]</code> for line hunks.'],
-  ['<code>branch.merge(a, b, name, message?, units?)</code>', '<code>branch.merge(project, branch, from, &#123; into, units, expected, message &#125;)</code>', 'Merges <code>from</code> into <code>branch</code>, or into new <code>into</code>.'],
-  ['<code>branch.publish(branch, commit?)</code>', '<code>branch.publish(project, branch, &#123; at, expected, force &#125;)</code>', 'Refuses <code>Conflict</code> if <code>main</code> moved unless <code>force: true</code>.'],
-  ['<code>sandbox.create(&#123; image &#125;)</code>', '<code>sandbox.create(name, &#123; machine, image, workspaces &#125;)</code>', 'Named Sandbox on a machine; runs one daemon per Store.'],
-  ['<code>sandbox.list_workspaces(sandbox)</code>', '<code>sandbox.get(sandbox)</code> / <code>workspace.list(&#123; sandbox &#125;)</code>', 'Workspace list no longer pages inside a daemon.'],
-  ['<code>sandbox.close(sandbox)</code>', '<code>sandbox.remove(sandbox, &#123; force &#125;)</code>', 'Refuses <code>InUse</code> while mounted unless <code>force</code>.'],
-  ['<code>workspace.mount(sandbox, branch)</code>', '<code>workspace.mount(project, branch, &#123; sandbox, host, path, name &#125;)</code>', 'Pass <code>sandbox</code> or <code>host: true</code>; handle is <code>&lt;sandbox&gt;:&lt;name&gt;</code>.'],
-  ['<code>workspace.exec(ws, cmd, msg?, sinks?)</code>', '<code>workspace.exec(ws, cmd, &#123; cwd, env, stdin, stream, stdout, stderr, on_progress &#125;)</code>', 'Output capped at 1 MiB inline or spilled to <code>stdout_file</code>.'],
-  ['<code>workspace.commit</code>, <code>workspace.unmount</code>', '<code>workspace.commit(ws, &#123; message, expected, force &#125;)</code>, <code>workspace.unmount(ws, &#123; discard, force &#125;)</code>', 'Positional handle <code>&lt;sandbox&gt;:&lt;name&gt;</code> plus options object.'],
-  ['<code>backend.daemon.workspace.status(ws)</code>', '<code>workspace.status(ws, &#123; path &#125;)</code>', 'First-class call on <code>workspace</code>.'],
+const methods: [string, string][] = [
+  ['<code>project.list_branches(pageSize?, pagePos?)</code>', '<code>layerfs branch list</code>'],
+  ['<code>project.list_sandboxes(pageSize?, pagePos?)</code>', '<code>layerfs sandbox list</code>'],
+  ['<code>fs.read(ref, path, startLine?, endLine?)</code>', '<code>layerfs file read</code>'],
+  ['<code>fs.list</code>, <code>fs.stat</code>', '<code>layerfs file list</code>, <code>layerfs file stat</code>'],
+  ['<code>fs.grep</code>, <code>fs.glob</code>', '<code>layerfs file grep</code>, <code>layerfs file glob</code>'],
+  ['<code>fs.blame(ref, path, fromLine?)</code>', '<code>layerfs file blame</code>'],
+  ['<code>fs.diff_files(lRef, lPath, rRef, rPath)</code>', '<code>layerfs commit diff</code>'],
+  ['<code>fs.write</code>, <code>fs.edit</code>, <code>fs.apply</code>, <code>fs.mkdir</code>, <code>fs.rm</code>, <code>fs.cp</code>, <code>fs.mv</code>', '<code>layerfs file …</code>'],
+  ['<code>branch.fork(name, fromRef?)</code>', '<code>layerfs branch fork</code>'],
+  ['<code>branch.list_commits(branch, ...)</code>', '<code>layerfs commit list</code>'],
+  ['<code>branch.diff_commits</code>, <code>branch.diff_branches</code>', '<code>layerfs commit diff</code>'],
+  ['<code>branch.merge(a, b, name, message?, units?)</code>', '<code>layerfs branch merge</code>'],
+  ['<code>branch.publish(branch, commit?)</code>', '<code>layerfs branch publish</code>'],
+  ['<code>sandbox.create(&#123; image &#125;)</code>', '<code>layerfs sandbox create</code>'],
+  ['<code>sandbox.list_workspaces(sandbox)</code>', '<code>layerfs sandbox get</code>, <code>layerfs workspace list</code>'],
+  ['<code>sandbox.close(sandbox)</code>', '<code>layerfs sandbox remove</code>'],
+  ['<code>workspace.mount(sandbox, branch)</code>', '<code>layerfs workspace mount</code>'],
+  ['<code>workspace.exec(ws, cmd, msg?, sinks?)</code>', '<code>layerfs workspace exec</code>'],
+  ['<code>workspace.commit</code>, <code>workspace.unmount</code>', '<code>layerfs workspace commit</code>, <code>layerfs workspace unmount</code>'],
+  ['<code>backend.daemon.workspace.status(ws)</code>', '<code>layerfs workspace status</code>'],
 ];
 
 const behavior: [string, string][] = [
@@ -112,15 +51,15 @@ const behavior: [string, string][] = [
   ],
   [
     'Result casing & short/long forms',
-    'All result keys are <code>snake_case</code> (<code>exit_code</code>, <code>next_cursor</code>). Calls return compact short shapes by default; pass <code>--detail</code> or <code>&#123; detail: true &#125;</code> for full records.',
+    'All result keys are <code>snake_case</code> (<code>exit_code</code>, <code>next_cursor</code>). Calls return compact short shapes by default; pass <code>--detail</code> for full records.',
   ],
   [
     'Paging convention',
-    '<code>page_size</code> / <code>page_pos</code> / <code>has_more</code> are replaced everywhere by <code>limit</code> / <code>cursor</code> and <code>&#123; items, next_cursor &#125;</code>.',
+    '<code>page_size</code> / <code>page_pos</code> / <code>has_more</code> are replaced everywhere by <code>limit</code> / <code>cursor</code> and <code>items</code> / <code>next_cursor</code>.',
   ],
   [
     'Named Sandboxes & host mode',
-    'Sandboxes are named (no auto-generated numbers, no auto-close after 2 minutes) and shared across projects. For no container/VM, use <code>workspace.mount(..., &#123; host: true &#125;)</code> (exits 60 s after its last unmount).',
+    'Sandboxes are named (no auto-generated numbers, no auto-close after 2 minutes) and shared across projects. For no container/VM, use <code>layerfs workspace mount … --host</code> (exits 60 s after its last unmount).',
   ],
   [
     'Store durability profile',
@@ -133,18 +72,16 @@ const behavior: [string, string][] = [
 ];
 ---
 <DocsLayout current="/docs/migration/" toc={toc}>
-  <DocHero eyebrow="SDK reference · Migration" title="Coming from 1.1.0" agents={[['crab', 38], ['axolotl', 36]]}>
+  <DocHero eyebrow="Help" title="Coming from 1.1.0" agents={[['crab', 38], ['axolotl', 36]]}>
     <p class="lede">
-      Mapping 1.1.0 packages, settings, methods, and runtime behavior to LayerFS 2.0 (<code>{GITHUB_TAG}</code>).
+      What changes when you move from 1.1.0 to LayerFS 2.0 (<code>{GITHUB_TAG}</code>).
     </p>
   </DocHero>
-  <SkillRef part="migration" />
 
   <section>
     <h2 id="overview">What breaks at a glance</h2>
     <p>
-      LayerFS 2.0 is a clean break from 1.1.0: old homes, Stores, environment variables, and the 1.1 JavaScript
-      packages are not converted or aliased. Existing 1.1.0 documentation lives at the{' '}
+      LayerFS 2.0 is a clean break from 1.1.0: old homes, Stores, and environment variables are not converted or aliased. Existing 1.1.0 documentation lives at the{' '}
       <a href={`${REPO_URL}/tree/v1.1.0`} target="_blank" rel="noopener"><code>v1.1.0</code> tag on GitHub</a>.
     </p>
     <p class="note warn">
@@ -157,71 +94,26 @@ const behavior: [string, string][] = [
   </section>
 
   <section>
-    <h2 id="packages">Packages &amp; install</h2>
+    <h2 id="replaced">What replaces what</h2>
     <div class="table"><table>
-      <thead><tr><th>1.1.0 package</th><th>2.0 replacement</th><th>Status</th></tr></thead>
       <tbody>
-        {packages.map(([oldPkg, nowPkg, status]) => (
-          <tr>
-            <td class="whitespace-normal!" set:html={oldPkg} />
-            <td set:html={nowPkg} />
-            <td set:html={status} />
-          </tr>
+        {replaced.map(([was, now]) => (
+          <tr><td class="whitespace-normal!" set:html={was} /><td set:html={now} /></tr>
         ))}
       </tbody>
     </table></div>
   </section>
 
   <section>
-    <h2 id="client">Client, settings &amp; homes</h2>
-    <div class="table"><table>
-      <thead><tr><th>1.1.0</th><th>2.0</th><th>Change</th></tr></thead>
-      <tbody>
-        {constructors.map(([was, now, note]) => (
-          <tr>
-            <td class="whitespace-normal!" set:html={was} />
-            <td set:html={now} />
-            <td set:html={note} />
-          </tr>
-        ))}
-      </tbody>
-    </table></div>
-  </section>
-
-  <section>
-    <h2 id="methods">1.1.0 methods in 2.0</h2>
+    <h2 id="methods">1.1.0 methods as commands</h2>
     <p>
-      Every 2.0 call takes required positionals from the outside in (<code>&lt;store&gt;/&lt;project&gt;</code> first,
-      then Branch, path, or resource) and optional settings in a trailing options object (Node) or <code>--flags</code>{' '}
-      (CLI). Commit pinning uses <code>at</code> instead of mixing refs and commits.
+      Every command takes its required arguments from the outside in (<code>&lt;store&gt;/&lt;project&gt;</code> first,
+      then Branch, path or resource) and settings as <code>--flags</code>. Pin a Commit with <code>--at</code>.
     </p>
     <div class="table"><table>
-      <thead><tr><th>1.1.0 method</th><th>2.0 call</th><th>Notes</th></tr></thead>
       <tbody>
-        {methods.map(([was, now, note]) => (
-          <tr>
-            <td class="whitespace-normal!" set:html={was} />
-            <td set:html={now} />
-            <td set:html={note} />
-          </tr>
-        ))}
-      </tbody>
-    </table></div>
-  </section>
-
-  <section>
-    <h2 id="removed">Removed 2.0 preview names</h2>
-    <p>
-      In addition to 1.1.0 methods above, these earlier 2.0 preview names were frozen out with no alias:
-    </p>
-    <div class="table"><table>
-      <thead><tr><th>Removed</th><th>Use instead</th></tr></thead>
-      <tbody>
-        {REMOVED_CALLS.map((r) => (
-          <tr>
-            <td class="whitespace-normal!" set:html={formatInlineSdk(r.was)} />
-            <td set:html={formatInlineSdk(r.now)} />
-          </tr>
+        {methods.map(([was, now]) => (
+          <tr><td class="whitespace-normal!" set:html={was} /><td set:html={now} /></tr>
         ))}
       </tbody>
     </table></div>
@@ -229,17 +121,11 @@ const behavior: [string, string][] = [
 
   <section>
     <h2 id="behavior">Behavior shifts</h2>
-    <div class="table"><table>
-      <thead><tr><th>Topic</th><th>What changed in 2.0</th></tr></thead>
-      <tbody>
-        {behavior.map(([topic, desc]) => (
-          <tr>
-            <td class="whitespace-normal!"><b>{topic}</b></td>
-            <td set:html={desc} />
-          </tr>
-        ))}
-      </tbody>
-    </table></div>
+    <ul>
+      {behavior.map(([topic, desc]) => (
+        <li><b>{topic}.</b> <Fragment set:html={desc} /></li>
+      ))}
+    </ul>
     <p class="mt-6 font-mono text-[12.5px] text-muted">
       Full upstream migration notes:{' '}
       <a href={`${REPO_URL}/blob/${GITHUB_TAG}/docs/versioned/2.0.0/migration.md`} target="_blank" rel="noopener">

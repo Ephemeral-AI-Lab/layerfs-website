@@ -1,0 +1,53 @@
+---
+// Concept: Project. Facts follow docs/architecture/control/stores-and-projects/projects.md (2.0).
+import { Code } from 'astro:components';
+import ConceptLayout from './ConceptLayout.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'init', text: 'Importing a folder' },
+  { id: 'main', text: 'main and its Branches' },
+];
+const code = `layerfs store create shop
+layerfs project init shop/api /work/api --progress   # main @ L0
+layerfs project get shop/api
+layerfs project export shop/api ./api-copy --branch cart`;
+---
+<ConceptLayout id="project" toc={toc}>
+  <p slot="lede" class="lede">
+    One source tree inside a Store, always named <code>&lt;store&gt;/&lt;project&gt;</code>. It has one{' '}
+    <code>main</code> and any number of Branches.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      Both parts of the name are 1 to 63 characters of <code>a-z 0-9 _ . -</code>, starting and ending with a letter or
+      digit. One Store holds many projects; each keeps its own timeline, while file content is shared across them.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="init">Importing a folder</h2>
+    <p>
+      <code>project init</code> imports a folder on this computer once, into a Store that already exists (it never
+      creates one), and writes <code>main</code>'s first Layer, <code>L0</code>. It takes everything: source,{' '}
+      <code>.git</code> and its index, <code>node_modules</code>, build caches, symlinks and ignored files. Git ignore
+      rules do not filter LayerFS. A name that already exists is refused <code>Exists</code>.
+    </p>
+    <Code code={code} lang="bash" theme="github-light" />
+    <p>
+      <code>project export</code> writes a committed tree back out to a folder; <code>project hide-path</code> removes
+      one path from the project's whole history; <code>project delete</code> retires the project.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="main">main and its Branches</h2>
+    <p>
+      <code>main</code> is the project's line of published Layers. It is not a Branch: nothing writes to it or mounts it.
+      Work happens on <a href="/docs/concepts/branch/">Branches</a> forked from it, and reaches it only through{' '}
+      <code>branch publish</code>.
+    </p>
+  </section>
+</ConceptLayout>

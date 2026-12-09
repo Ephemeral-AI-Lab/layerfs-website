@@ -1,7 +1,17 @@
 ---
-import Base from '../../layouts/Base.astro';
-import ConceptsPage from '../../components/docs/ConceptsPage.astro';
+// The old Concepts overview is now the Introduction's Architecture section. Its old #anchors
+// go to the concept page that took each one over.
+import Redirect from '../../components/docs/Redirect.astro';
+
+const c = '/docs/concepts/';
+const hashes: Record<string, string> = {
+  '': '/docs/introduction/#architecture',
+  '#home': `${c}home/`, '#project': `${c}project/`, '#branch': `${c}branch/`, '#commit': `${c}commit/`,
+  '#history': `${c}commit/#history`, '#sandbox': `${c}sandbox/`, '#sandbox-container': `${c}sandbox/`,
+  '#workspace': `${c}workspace/`,
+  '#merge': `${c}merging/`, '#merge-commit': `${c}merging/#commits`, '#merge-commit-files': `${c}merging/#commit-files`,
+  '#merge-commit-lww': `${c}merging/#commit-lww`, '#merge-branch': `${c}merging/#branches`,
+  '#merge-branch-files': `${c}merging/#branch-files`, '#merge-branch-lww': `${c}merging/#branch-lww`,
+};
 ---
-<Base title="Concepts · LayerFS docs" description="Home, Machine, Backup, Doctor, Project, Store, Branch, Commit, Layer, Workspace, Sandbox, merge and history: the words LayerFS uses, on one page.">
-  <ConceptsPage />
-</Base>
+<Redirect target="/docs/introduction/#architecture" hashes={hashes} />

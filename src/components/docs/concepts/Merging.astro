@@ -1,0 +1,82 @@
+---
+// Concept: Merging and conflicts. Facts follow docs/architecture/core/compare-and-merge/merge.md
+// and flows/commit.md (2.0). The demos come from conflict-demos.ts.
+import ConceptLayout from './ConceptLayout.astro';
+import Figure from '../diagrams/Figure.astro';
+import TwoWriters from '../diagrams/TwoWriters.astro';
+import ConflictDemo from '../ConflictDemo.astro';
+
+const toc = [
+  { id: 'rules', text: 'How changes combine' },
+  { id: 'commits', text: 'Two Commits on one Branch' },
+  { id: 'branches', text: 'Merging Branches' },
+  { id: 'lww', text: 'Generated files: /.lww' },
+];
+---
+<ConceptLayout id="merging" toc={toc}>
+  <p slot="lede" class="lede">
+    Many agents can change one project at once. Changes to different paths always land together; this page covers what
+    happens when two changes touch the same path, and how to resolve a conflict.
+  </p>
+
+  <section>
+    <h2 id="rules">How changes combine</h2>
+    <p>
+      Changes meet in two places: when a <a href="/docs/concepts/commit/">Commit</a> lands on a Branch whose head moved,
+      and when you merge one <a href="/docs/concepts/branch/">Branch</a> into another. Both settle a path changed on
+      both sides the same way:
+    </p>
+    <ul>
+      <li>Only one side changed it: that side wins.</li>
+      <li>A <a href="#lww"><code>/.lww</code></a> rule matches: the newer modification time wins.</li>
+      <li>Both are text: a line merge; overlapping lines become a conflict.</li>
+      <li>One side is not text: ours, unmarked. One side deleted it: the kept text, inside markers.</li>
+    </ul>
+    <p>A conflict refuses <code>Conflict</code>, names the paths, and saves nothing half-done.</p>
+  </section>
+
+  <section>
+    <h2 id="commits">Two Commits on one Branch</h2>
+    <p>
+      Many writers can commit to one Branch at once. Each Commit merges with the head it meets. On a conflict the answer
+      carries the moved head and the paths. From a Workspace, the merge with marker blocks is written into its files,
+      ready to fix; a <code>file</code> change leaves nothing behind, so read the file again and redo the change.
+    </p>
+    <Figure caption="Both agents start from C1. Different files: the second Commit merges onto the first. The same lines: the second is refused.">
+      <TwoWriters />
+    </Figure>
+    <h3 id="commit-files">Resolve by fixing the files</h3>
+    <ConflictDemo kind="commit-edit" agent="bot" />
+    <h3 id="commit-lww">Resolve with <code>/.lww</code></h3>
+    <ConflictDemo kind="commit-lww" agent="bot" />
+  </section>
+
+  <section>
+    <h2 id="branches">Merging Branches</h2>
+    <p>
+      <code>branch merge &lt;project&gt; &lt;branch&gt; &lt;from&gt;</code> merges <code>from</code> into{' '}
+      <code>branch</code>, or into a new Branch with <code>--into</code>, leaving both sides alone. If{' '}
+      <code>branch</code> has nothing <code>from</code> lacks, it fast-forwards; otherwise it writes a merge Commit with
+      two parents. A conflict creates nothing.
+    </p>
+    <h3 id="branch-files">Resolve by making both sides agree</h3>
+    <p>Compare the two with <code>commit diff</code>, edit until both sides hold the same lines, and merge again.</p>
+    <ConflictDemo kind="merge-edit" agent="penguin" />
+    <h3 id="branch-lww">Resolve with <code>/.lww</code></h3>
+    <p><code>branch merge</code> reads <code>/.lww</code> from its first Branch.</p>
+    <ConflictDemo kind="merge-lww" agent="penguin" />
+  </section>
+
+  <section>
+    <h2 id="lww">Generated files: <code>/.lww</code></h2>
+    <p>
+      For files tools rewrite whole (build output, lockfiles, caches), list gitignore-style patterns in{' '}
+      <code>/.lww</code> at the project root. For a matching path the newer version is kept, and the older one is listed
+      under <code>overwritten</code> in the answer. Use it only for files you can regenerate, never for hand-written code.
+    </p>
+    <p class="note">
+      Publishing is different: <code>branch publish</code> refuses if <code>main</code> gained Layers since the Branch
+      forked. See <a href="/docs/concepts/branch/#publish">Publishing to main</a>.
+    </p>
+  </section>
+</ConceptLayout>

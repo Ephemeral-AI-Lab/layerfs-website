@@ -1,0 +1,71 @@
+---
+// Concept: Workspace. Facts follow docs/architecture/control/sandboxes/daemon-channel-and-exec.md,
+// engine/daemon and flows/workspace.md (2.0).
+import { Code } from 'astro:components';
+import ConceptLayout from './ConceptLayout.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'session', text: 'Mount, run, commit, unmount' },
+  { id: 'exec', text: 'Running commands' },
+  { id: 'commit', text: 'Committing' },
+];
+const code = `layerfs workspace mount shop/api cart --sandbox tests
+# {"workspace":"tests:cart","path":"/layerfs/workspaces/cart"}
+layerfs workspace exec tests:cart 'npm install && npm test'
+layerfs workspace status tests:cart
+layerfs workspace commit tests:cart -m "Fix cart total"
+layerfs workspace unmount tests:cart
+
+# On this computer, without a Sandbox:
+layerfs workspace mount shop/api cart --host     # → "host:cart"`;
+---
+<ConceptLayout id="workspace" toc={toc}>
+  <p slot="lede" class="lede">
+    A <a href="/docs/concepts/branch/">Branch</a> mounted as a real, writable folder, where tests, builds,{' '}
+    <code>git</code> and any other program run.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      A Workspace lives in a <a href="/docs/concepts/sandbox/">Sandbox</a> (or on this computer with <code>--host</code>)
+      and is named <code>&lt;sandbox&gt;:&lt;name&gt;</code>. It shows the whole tree, <code>.git</code>,{' '}
+      <code>node_modules</code> and ignored files included, over FUSE on Linux or loopback NFSv3 on macOS. Each Workspace
+      has one agent; <code>main</code> cannot be mounted.
+    </p>
+    <ul>
+      <li><b>Mounting is cheap.</b> Nothing is scanned or copied: the daemon opens the Branch's head and an empty overlay for your changes.</li>
+      <li><b>Changes stay local until committed.</b> Edits go to the overlay; other agents see them only after <code>workspace commit</code>.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="session">Mount, run, commit, unmount</h2>
+    <Code code={code} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="exec">Running commands</h2>
+    <p>
+      <code>workspace exec</code> runs one <code>bash -c</code> command in the Workspace and answers its{' '}
+      <code>exit_code</code> and output: up to 1 MiB per stream inline, longer output spilled to a file it names.{' '}
+      <code>--stream</code> prints output as it comes; <code>workspace cancel</code> stops a run. Any other process that
+      can see the folder works through ordinary file calls too.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="commit">Committing</h2>
+    <p>
+      <code>workspace commit</code> turns everything changed so far into one Commit; nothing commits or unmounts on its
+      own. <code>workspace status</code> and <code>workspace changes</code> show what is uncommitted and whether the Branch
+      moved. If another writer changed the same lines, the commit is refused and the merge, with marker blocks, is written
+      into the Workspace to fix (<a href="/docs/concepts/merging/">Merging and conflicts</a>).
+    </p>
+    <p>
+      <code>workspace unmount</code> drops the overlay and keeps every Commit. Uncommitted changes refuse{' '}
+      <code>Dirty</code> unless <code>--discard</code>.
+    </p>
+  </section>
+</ConceptLayout>

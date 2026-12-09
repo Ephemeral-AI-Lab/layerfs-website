@@ -1,0 +1,82 @@
+---
+// Installation: what LayerFS needs, the install prompt for a coding agent, the same steps by
+// hand, and the doctors that check the result. Facts follow install-prompt.ts (the v2.0.0
+// setup guides) and data/support/2.0.0/SUPPORT.json.
+import { Code } from 'astro:components';
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+import CopyPrompt from './CopyPrompt.astro';
+import { prompt as installPrompt } from './install-prompt';
+import { GITHUB, TAG } from '../nav';
+
+const toc = [
+  { id: 'requirements', text: 'Requirements' },
+  { id: 'agent', text: 'Install with your agent' },
+  { id: 'by-hand', text: 'Install by hand' },
+  { id: 'check', text: 'Check the install' },
+];
+const build = `git clone --branch ${TAG} ${GITHUB}.git layerfs && cd layerfs
+cargo +1.85.1 build --release --locked -p layerfs-cli -p layerfs-daemon
+# On Linux, also build and seal the runtime bundle: tools/linux_bundle.py`;
+const init = `export LAYERFS_ROOT=~/.layerfs   # the default; set it only to move the home
+layerfs home init`;
+const check = `layerfs home doctor
+layerfs store create shop && layerfs store doctor shop
+# each → {"ok":true,…}; anything else names the problem and a fix`;
+---
+<DocsLayout current="/docs/installation/" toc={toc}>
+  <DocHero eyebrow="Getting started" title="Installation" agents={[['crab', 36], ['sprout', 42]]}>
+    <p class="lede">
+      LayerFS {TAG} is a pre-release built from source. Let your coding agent do it with one prompt, or follow the
+      same steps by hand.
+    </p>
+  </DocHero>
+
+  <section>
+    <h2 id="requirements">Requirements</h2>
+    <table>
+      <thead><tr><th>This computer</th><th>Works</th><th>Workspaces on this computer</th></tr></thead>
+      <tbody>
+        <tr><td>macOS</td><td>Yes</td><td>Loopback NFS, as your user</td></tr>
+        <tr><td>Linux</td><td>Yes</td><td>FUSE through setuid <code>fusermount3</code>, never as root</td></tr>
+        <tr><td>Windows</td><td>Inside WSL2, as Linux</td><td>No Sandboxes on native Windows</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><b>Cargo 1.85.1</b>, plus OpenSSL development headers on Linux.</li>
+      <li>
+        <b>A local filesystem you own</b> for SQLite Stores: ext4, xfs or btrfs on Linux; APFS or HFS+ on macOS.
+      </li>
+      <li>
+        <b>Docker or a VM only if you want one.</b> Host mode needs neither; see <a href="/docs/concepts/machine/">Machines</a>.
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="agent">Install with your agent</h2>
+    <p>
+      Paste this into your coding agent. It reads the setup guides, checks the requirements, builds{' '}
+      <code>layerfs</code>, imports your project and works on a Branch of its own. It stops and reports if a step fails.
+    </p>
+    <CopyPrompt prompt={installPrompt} label="Install prompt for your agent" bodyClass="max-h-[260px]" />
+  </section>
+
+  <section>
+    <h2 id="by-hand">Install by hand</h2>
+    <p>Build the command and the daemon from the {TAG} tag:</p>
+    <Code code={build} lang="bash" theme="github-light" />
+    <p>
+      Put <code>target/release/layerfs</code> on your <code>PATH</code>, then create the{' '}
+      <a href="/docs/concepts/home/">home</a>:
+    </p>
+    <Code code={init} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="check">Check the install</h2>
+    <p>Each doctor reads its part and answers whether it is healthy. Every command prints one JSON answer.</p>
+    <Code code={check} lang="bash" theme="github-light" />
+    <p>Next: the <a href="/docs/quickstart/">Quickstart</a> imports a project and walks through both kinds of work.</p>
+  </section>
+</DocsLayout>

@@ -1,0 +1,50 @@
+---
+// Store backend: PostgreSQL. Facts follow docs/architecture/control/stores-and-projects
+// (sqlite-and-postgresql.md) and the store family (2.0).
+import { Code } from 'astro:components';
+import KindLayout from '../KindLayout.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'connect', text: 'Connecting' },
+  { id: 'attach', text: 'Sharing it with machines' },
+  { id: 'backups', text: 'Backups' },
+];
+const connect = `printf '%s' "$PASSWORD" | layerfs store connect team postgres://db.internal:5432/lfs --password-stdin`;
+const attach = `layerfs store attach team --machine docker   # Sandboxes on docker can mount it too
+layerfs store attach team --machine vm`;
+---
+<KindLayout concept="store" id="postgresql" toc={toc}>
+  <p slot="lede" class="lede">
+    A Store in a PostgreSQL database you run. It sits on no machine: every machine dials it directly, so Sandboxes on
+    several machines can work on the same projects.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      The Store is a schema in your database. A Workspace commit reaches it in as few as three round trips, and it
+      commits with <code>synchronous_commit=local</code> by default. It works from every platform.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="connect">Connecting</h2>
+    <p>
+      LayerFS dials the URL exactly as given and never rewrites it, so the host name must resolve from wherever it is
+      used. The password comes on stdin and is kept in the <a href="/docs/concepts/home/">home</a>.
+    </p>
+    <Code code={connect} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="attach">Sharing it with machines</h2>
+    <p>Attach it to each machine whose Sandboxes should mount its projects. There is nothing to move.</p>
+    <Code code={attach} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="backups">Backups</h2>
+    <p>Back it up with PostgreSQL's own tools. LayerFS <a href="/docs/concepts/backup/">backups</a> take SQLite Stores only.</p>
+  </section>
+</KindLayout>

@@ -1,0 +1,57 @@
+---
+// Concept: Backups overview; each provider has its own page (kinds/BackupProvider.astro). Facts follow docs/architecture/control/backups
+// and the backup family (2.0; data/sdk/2.0.0/backup.md).
+import { Code } from 'astro:components';
+import ConceptLayout from './ConceptLayout.astro';
+
+const toc = [
+  { id: 'what', text: 'What it is' },
+  { id: 'providers', text: 'Providers' },
+  { id: 'how', text: 'How a backup moves' },
+];
+const use = `layerfs backup create shop off --progress      # one Store file, every project inside
+layerfs backup list --bucket off               # the Store files on the bucket
+layerfs backup restore off shop shop2          # back as a new Store on the host
+layerfs backup doctor off`;
+---
+<ConceptLayout id="backup" toc={toc}>
+  <p slot="lede" class="lede">
+    A consistent copy of a <a href="/docs/concepts/store/sqlite/">SQLite Store</a>, with every project inside it, kept
+    in a Cloudflare R2 or S3-compatible bucket.
+  </p>
+
+  <section>
+    <h2 id="what">What it is</h2>
+    <p>
+      <code>backup connect</code> registers a bucket under a name and keeps its key in the{' '}
+      <a href="/docs/concepts/home/">home</a>, never printed back. <code>backup create</code> writes one Store file to it
+      (named after the Store unless <code>--file</code> says otherwise); <code>backup restore</code> brings one back as a
+      new Store on the host machine; <code>backup doctor</code> checks a bucket and its files.
+    </p>
+    <Code code={use} lang="bash" theme="github-light" />
+    <p class="note">Backups take SQLite Stores. Back up a PostgreSQL Store with PostgreSQL's own tools.</p>
+  </section>
+
+  <section>
+    <h2 id="providers">Providers</h2>
+    <p>
+      The bucket's URL names the provider, the bucket and an optional prefix. Either way the key is an access key id
+      plus a secret, and the secret comes on stdin with <code>--key-stdin</code> only.
+    </p>
+    <div class="table"><table>
+      <thead><tr><th>Provider</th><th>URL</th><th>Region</th></tr></thead>
+      <tbody>
+        <tr><td><a href="/docs/concepts/backup/r2/">Cloudflare R2</a></td><td><code>r2://&lt;account&gt;/&lt;bucket&gt;/&lt;prefix&gt;</code></td><td><code>auto</code></td></tr>
+        <tr><td><a href="/docs/concepts/backup/s3/">S3-compatible</a></td><td><code>http(s)://&lt;host:port&gt;/&lt;bucket&gt;/&lt;prefix&gt;</code></td><td><code>us-east-1</code></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2 id="how">How a backup moves</h2>
+    <p>
+      The snapshot is staged on the Store's machine, then its bytes travel through your own process to the bucket.
+      Machines never hold bucket keys.
+    </p>
+  </section>
+</ConceptLayout>

@@ -1,7 +1,5 @@
 ---
-import Base from '../../../layouts/Base.astro';
-import FsxPage from '../../../components/benchmarks/FsxPage.astro';
+// Old URL kept as a redirect; the page now lives at /benchmarks/
+import Redirect from '../../../components/benchmarks/Redirect.astro';
 ---
-<Base title="fsx · Benchmarks · LayerFS" description="xfstests' fsx through the JS SDK: every byte of millions of random reads, writes, mapped I/O and truncates checked on a LayerFS Workspace.">
-  <FsxPage />
-</Base>
+<Redirect target="/benchmarks/" />
