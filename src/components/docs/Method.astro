@@ -1,36 +1,122 @@
 ---
-// One SDK call in the reference: its heading (an anchor named after the call), the call
-// in both forms side by side (the SDK's positional signature and the layerfs command that
-// makes it, from cli-calls.ts), what it returns and the refusals worth handling, then its
-// notes and its examples (examples.ts), zero to three per call, each as an SDK script with a
-// terminal below it playing the same steps as layerfs commands (CallExample.astro).
-import { callAnchor, callName } from './sdk-calls';
-import { cliForms } from './cli-calls';
+// One SDK call block driven by sdk-data.ts: heading, MCP profile badge, summary, CLI/Node
+// signatures, argument/return/refusal/extra tables, and examples.
+import { Code } from 'astro:components';
+import Example from './Example.astro';
 import CallExample from './CallExample.astro';
 import { opExamples } from './examples';
+import { consoleToExample, formatInlineSdk } from './sdk-calls';
+import { SDK_SOURCE, type SdkCall } from './sdk-data';
 
-// `name` is family.method, such as "workspace.mount" or "LayerFS.init"; the heading shows
-// it as written in code (callName).
-const { name, sig, returns, refuses } = Astro.props as { name: string; sig: string; returns: string; refuses?: string };
-const dot = name.lastIndexOf('.');
-const [family, method] = [name.slice(0, dot), name.slice(dot + 1)];
-const id = callAnchor(family, method);
-const examples = opExamples[name] ?? [];
-const cli = cliForms[name];
+const { call } = Astro.props as { call: SdkCall };
+const hasNext = call.refuses.some((r) => Boolean(r.next));
+const hasProgress = call.args.some((a) => a.name === 'on_progress');
+const isQuiet = call.returns.some((r) => r.form === 'call' && /writes no call-log line/i.test(r.keys));
+const parsedExamples = call.examples.map((ex, idx) => ({
+  raw: ex,
+  term: ex.lang === 'console' ? consoleToExample(`${call.name}${call.examples.length > 1 ? ` (${idx + 1})` : ''}`, ex.code) : null,
+}));
+const paired = opExamples[call.name] ?? [];
 ---
-<section>
-  <h3 id={id}><code>{callName(family, method)}</code></h3>
+<section class="border-t border-line-2 pt-2 first:border-t-0 first:pt-0">
+  <h3 id={call.anchor} class="flex flex-wrap items-center gap-2">
+    <code>{call.name}</code>
+    <span class={`rounded-tag px-1.5 py-px font-mono text-[11px] font-medium ${call.mcp === 'work' ? 'bg-blue-pale text-blue' : 'bg-[#F0EEE8] text-faint'}`}>
+      MCP {call.mcp}
+    </span>
+    {hasProgress && (
+      <span class="rounded-tag bg-[#E3F2EA] px-1.5 py-px font-mono text-[11px] font-medium text-green-text">
+        progress
+      </span>
+    )}
+    {isQuiet && (
+      <span class="rounded-tag border border-line bg-white px-1.5 py-px font-mono text-[11px] text-ghost">
+        no call log
+      </span>
+    )}
+  </h3>
+
+  <p><Fragment set:html={formatInlineSdk(call.summary)} /></p>
+
   <div class="forms">
-    <div class="form"><span>SDK</span><p class="sig">{sig}</p></div>
     <div class="form">
       <span>CLI</span>
-      {cli
-        ? <p class="sig">{cli}</p>
-        : <p class="sig none">no command: every <a href="#layerfs">layerfs</a> command opens the project and closes it</p>}
+      <p class="sig">{call.signatures.cli}</p>
+    </div>
+    <div class="form">
+      <span>NODE</span>
+      {call.signatures.node
+        ? <p class="sig">{call.signatures.node}</p>
+        : <p class="sig none">CLI only in {SDK_SOURCE.ref}</p>}
     </div>
   </div>
-  <p class="returns"><span>Returns</span><Fragment set:html={returns} /></p>
-  {refuses && <p class="returns"><span>Refuses</span><Fragment set:html={refuses} /></p>}
-  <slot />
-  {examples.map((example) => <CallExample name={name} example={example} />)}
+
+  {call.args.length > 0 && (
+    <div class="table"><table>
+      <thead><tr><th>Argument</th><th>Kind</th><th>Rule</th></tr></thead>
+      <tbody>
+        {call.args.map((a) => (
+          <tr>
+            <td>
+              <code>{a.name}</code>
+              {a.optional && <span class="ml-1.5 font-mono text-[11px] text-ghost">optional</span>}
+            </td>
+            <td class="whitespace-nowrap"><code>{a.kind}</code></td>
+            <td set:html={formatInlineSdk(a.rule)} />
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  )}
+
+  <div class="table"><table>
+    <thead><tr><th>Answer</th><th>Keys</th></tr></thead>
+    <tbody>
+      {call.returns.map((r) => (
+        <tr>
+          <td set:html={formatInlineSdk(r.form)} />
+          <td set:html={formatInlineSdk(r.keys)} />
+        </tr>
+      ))}
+    </tbody>
+  </table></div>
+
+  {call.refuses.length > 0 && (
+    <div class="table"><table>
+      <thead><tr><th>Refusal</th><th>When</th>{hasNext && <th>Next</th>}</tr></thead>
+      <tbody>
+        {call.refuses.map((r) => (
+          <tr>
+            <td class="whitespace-normal!" set:html={formatInlineSdk(r.code)} />
+            <td set:html={formatInlineSdk(r.when)} />
+            {hasNext && <td set:html={r.next ? formatInlineSdk(r.next) : '—'} />}
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  )}
+
+  {call.extraTables.map((t) => (
+    <div class="table"><table>
+      <thead>
+        <tr>{t.headers.map((h) => <th>{h}</th>)}</tr>
+      </thead>
+      <tbody>
+        {t.rows.map((row) => (
+          <tr>
+            {row.map((cell, cIdx) => (
+              <td class={cIdx === 0 ? 'whitespace-normal!' : undefined} set:html={formatInlineSdk(cell)} />
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  ))}
+
+  {parsedExamples.map(({ raw, term }) => (
+    term
+      ? <Example example={term.example} cli={term.cli} label="layerfs" />
+      : <Code code={raw.code} lang={raw.lang} theme="github-light" />
+  ))}
+  {paired.map((example) => <CallExample name={call.name} example={example} />)}
 </section>

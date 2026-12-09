@@ -1,7 +1,11 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import SdkOverviewPage from '../../../components/docs/SdkOverviewPage.astro';
+import { FAMILY_COUNT, TOTAL_CALLS } from '../../../components/docs/sdk-data';
 ---
-<Base title="SDK reference · LayerFS docs" description="The LayerFS JavaScript SDK: three packages, @layerfs/agent, @layerfs/runtime and @layerfs/backend, where their calls run and how to install them.">
+<Base
+  title="SDK reference · LayerFS docs"
+  description={`LayerFS 2.0 SDK reference: ${TOTAL_CALLS} calls across ${FAMILY_COUNT} families, exposed via the layerfs CLI, @layerfs/node (Node 22+), and @layerfs/mcp.`}
+>
   <SdkOverviewPage />
 </Base>
