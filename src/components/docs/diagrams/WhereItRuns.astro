@@ -1,13 +1,10 @@
 ---
-// Platform and limits: where LayerFS 2.0 runs across macOS, Linux, and Windows,
-// routing each call from the caller through host processes, machine workers, or
-// Sandbox daemons to SQLite or PostgreSQL Stores.
+// Where LayerFS 2.0 runs across macOS, Linux, and Windows.
 import { C } from './palette';
 
 const hosts = [
   {
     x: 16,
-    ok: true,
     label: 'macOS',
     sub: 'local & Linux VMs',
     fill: C.greenPale,
@@ -36,9 +33,8 @@ const hosts = [
   },
   {
     x: 250,
-    ok: true,
     label: 'Linux',
-    sub: 'x64 · glibc 2.39+',
+    sub: 'glibc 2.39+ · npm: x64',
     fill: C.greenPale,
     stroke: C.green,
     badgeFill: C.green,
@@ -65,9 +61,8 @@ const hosts = [
   },
   {
     x: 484,
-    ok: false,
     label: 'Windows',
-    sub: 'no Sandbox',
+    sub: 'no Sandbox · table def',
     fill: C.coralPale,
     stroke: C.coral,
     badgeFill: C.coral,
@@ -79,15 +74,15 @@ const hosts = [
         tag: '',
         tagColor: C.coralText,
         line1: '--host & docker: Unsupported',
-        line2: 'apple-container & lima: macOS',
+        line2: 'no native Windows build in rc.2',
         dashed: true,
       },
       {
-        title: 'Store calls only',
+        title: 'Store routes (table def)',
         tag: '',
         tagColor: C.blue,
         line1: 'SQLite via WSL2 worker',
-        line2: 'PostgreSQL in caller process',
+        line2: 'PG in-process (when built)',
         dashed: false,
       },
     ],
@@ -100,8 +95,9 @@ const hosts = [
     Calls from the layerfs CLI, @layerfs/node (Node 22+), and @layerfs/mcp read home records in LAYERFS_ROOT and
     route across macOS, Linux, and Windows. macOS runs process Sandboxes or --host over loopback NFSv3 on macos-host,
     plus Linux namespaces and FUSE inside docker, apple-container, and lima VMs. Linux runs namespaces Sandboxes
-    (as root) or unprivileged --host mounts over FUSE on linux-host, plus docker. Windows has no Sandbox backend and
-    routes SQLite Store calls through a WSL2 worker while PostgreSQL Store calls run in-process.
+    (as root) or unprivileged --host mounts over FUSE on linux-host, plus docker. Windows has no native build or
+    Sandbox backend in v2.0.0-rc.2; its table row defines routing for SQLite via a WSL2 worker and PostgreSQL
+    in-process where built.
   </desc>
   <defs>
     <marker id="wr-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
@@ -176,6 +172,6 @@ const hosts = [
   <rect x="368" y="282" width="336" height="62" fill={C.bluePale} stroke={C.blueLine} stroke-width="1.2" />
   <text x="380" y="301" font-size="10.5" letter-spacing="0.8" fill={C.blue} font-weight="600">POSTGRESQL STORE</text>
   <text x="518" y="301" font-size="9.5" fill={C.ink2}>shared URL across machines</text>
-  <text x="380" y="318" font-size="9" fill={C.muted}>Caller connects directly (54 -&gt; 3 commit round trips)</text>
+  <text x="380" y="318" font-size="9" fill={C.muted}>Caller connects directly · single-writer lane</text>
   <text x="380" y="333" font-size="9" fill={C.muted}>store.compact ok · no backup.* (use PostgreSQL tools)</text>
 </svg>

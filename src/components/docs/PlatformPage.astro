@@ -1,8 +1,5 @@
 ---
-// Docs Platform and limits for LayerFS 2.0: support matrix generated from
-// data/support/2.0.0/SUPPORT.json (via ../architecture/support.ts), machine routes,
-// Normal durability profile, concurrency, single-call limits, and unsupported cases
-// aligned to upstream v2.0.0-rc.2 (ae1fa30241).
+// Docs Platform and limits, aligned to upstream v2.0.0-rc.2 (ae1fa30241).
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
 import Figure from './diagrams/Figure.astro';
@@ -76,7 +73,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
       </tbody>
     </table></div>
     <p class="font-mono text-[12.5px] text-muted">
-      Matrix generated from <code>control/SUPPORT.json</code> (see also{' '}
+      Matrix generated from <code>control/SUPPORT.json</code> (routing table definitions; see also{' '}
       <a href="/architecture/#home-machines-sandboxes">Architecture: Home, machines, and Sandboxes</a>).
     </p>
     <ul>
@@ -100,8 +97,10 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
         calls through that worker.
       </li>
       <li>
-        <b>Windows:</b> no native Sandbox backend exists. SQLite Store calls route through a WSL2 worker on the built-in
-        host entry, while PostgreSQL Store calls run in-process without a Sandbox.
+        <b>Windows:</b> <code>{TAG}</code> does not build natively for Windows yet and has no Sandbox backend. The
+        Windows rows in <code>control/SUPPORT.json</code> are routing definitions: SQLite Store calls route through a
+        WSL2 worker, and PostgreSQL <code>in_process</code> applies where a capable host build runs (such as inside
+        WSL2).
       </li>
       <li>
         <b>SQLite filesystem &amp; permissions:</b> direct SQLite access requires a real, user-owned <code>0700</code>{' '}
@@ -154,10 +153,13 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
       </li>
       <li>
         <b>Automatic merge &amp; conflict handling.</b> <code>workspace.commit</code> merges automatically if the Branch
-        head moved (unless <code>--force</code>); overlapping post-capture writes fail <code>LiveConflict</code>, and text
-        conflicts install conflict markers on the base and block the next Commit until resolved.{' '}
-        <code>branch.publish</code> uses compare-and-set and refuses <code>Conflict</code> if <code>main</code> gained
-        Layers unless <code>--force</code> overwrites.
+        head moved (unless <code>--force</code>); post-capture writes that overlap entries changed by the merge are
+        refused <code>Busy</code>, and text conflicts install conflict markers on the base and block the next Commit
+        until resolved. <code>branch.publish</code> advances <code>main</code> cleanly when <code>main</code> is still
+        at the fork point, when <code>main</code> holds an earlier publication from this same Branch contained by the
+        Commit, or after merging <code>main</code> into the Branch (fast-forward); if <code>main</code> gained other
+        Layers, <code>branch.publish</code> refuses <code>Conflict</code> so independent work is not dropped — merge{' '}
+        <code>main</code> into the Branch first, or pass <code>--force</code> to overwrite those Layers.
       </li>
       <li>
         <b>Daemon capacity &amp; connections.</b> A Sandbox starts at most one daemon per Store, holding{' '}
@@ -185,7 +187,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
         <tr><td>Workspaces per Store daemon</td><td>16 by default, configurable 1 to 256 via <code>--workspaces</code>; exceeding capacity refuses <code>Capacity</code></td></tr>
         <tr><td><code>project.init</code> timeout</td><td>3,600,000 ms (1 hour) by default via <code>--timeout</code></td></tr>
         <tr><td>Filesystem paths</td><td>Absolute, starting with <code>/</code>, up to 4,096 bytes and 256 components; no NUL, trailing <code>/</code>, <code>.</code>, or <code>..</code></td></tr>
-        <tr><td><code>file.read</code> &amp; <code>file.blame</code></td><td>Up to 2,000 lines and 48 KiB per call; long lines report <code>line_truncated</code></td></tr>
+        <tr><td><code>file.read</code> &amp; <code>file.blame</code></td><td>Up to 2,000 lines and 48 KiB per call; <code>file.read</code> sets <code>line_truncated</code> when a line is cut, and <code>file.blame</code> sets <code>partial</code> when a line is cut or its history budget runs out</td></tr>
         <tr><td>Paged queries</td><td><code>limit</code> 1 to 1,000 (100 by default), also capped early by reply byte budget with <code>next_cursor</code></td></tr>
         <tr><td><code>workspace.exec</code> output</td><td>Delivered after exit (never live-streamed); up to 1 MiB per stream inline, longer streams return the <b>last 1 MiB</b> plus one spill file (<code>stdout_file</code> / <code>stderr_file</code>, read via <code>sandbox.files</code>)</td></tr>
         <tr><td><code>workspace.exec</code> duration</td><td>No timeout; runs until exit or <code>workspace.cancel</code> (<code>SIGTERM</code>, then <code>SIGKILL</code> after 5 s)</td></tr>
@@ -209,7 +211,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
         <tr><td>macOS <code>--host --writeback</code></td><td>Refused <code>Unsupported</code> because loopback NFSv3 has no kernel writeback cache (Linux FUSE supports <code>--writeback</code>, default off)</td></tr>
         <tr><td>Host mode as root or on Windows</td><td><code>workspace.mount --host</code> is refused <code>Unsupported</code> when run as <code>root</code> (uid 0) or on Windows</td></tr>
         <tr><td>Linux <code>linux-host</code> Sandboxes</td><td><code>namespaces</code> Sandboxes require root for FUSE; unprivileged users mount with <code>--host</code> via setuid <code>fusermount3</code> or use <code>docker</code></td></tr>
-        <tr><td>Windows</td><td>No native Sandbox backend; SQLite Store calls route via WSL2 worker and PostgreSQL calls run in-process</td></tr>
+        <tr><td>Windows</td><td>No native build or Sandbox backend in <code>{TAG}</code> (table rows are routing definitions: SQLite via WSL2 worker; PostgreSQL in-process where built)</td></tr>
         <tr><td>Removed platforms</td><td>Firecracker, Microsandbox, and SSH machines were removed in 2.0 and refuse <code>Unsupported</code> (<code>machine.remove</code> clears old home records)</td></tr>
         <tr><td>Sandbox images &amp; VM resize</td><td>Custom Docker images require <code>glibc 2.34+</code>, <code>libssl3</code>, and <code>bash</code>; resizing a VM with <code>machine.update</code> is not built yet</td></tr>
       </tbody>
