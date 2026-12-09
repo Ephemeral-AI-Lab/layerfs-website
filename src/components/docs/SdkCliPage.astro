@@ -1,0 +1,187 @@
+---
+// Docs SDK reference: the native `layerfs` CLI (/docs/sdk/cli/), covering invocation rules,
+// flags, exit codes, end-to-end session example, and all calls generated from sdk-data.ts.
+import { Code } from 'astro:components';
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+import ReleaseNote from './ReleaseNote.astro';
+import SkillRef from './SkillRef.astro';
+import Example from './Example.astro';
+import {
+  ADMIN_FAMILIES,
+  GITHUB_TAG,
+  PROGRESS_CALLS,
+  QUIET_CALLS,
+  REPO_URL,
+  WITH_CALLS,
+  WORK_FAMILIES,
+  formatInlineSdk,
+} from './sdk-calls';
+import { FAMILY_COUNT, TOTAL_CALLS } from './sdk-data';
+import type { Example as ExampleData } from './examples';
+import type { CliStep } from './cli-examples';
+
+const toc = [
+  { id: 'layerfs', text: 'Overview & build' },
+  { id: 'syntax', text: 'Command syntax' },
+  { id: 'switches', text: 'Global switches & env' },
+  { id: 'exits', text: 'Output & exit codes' },
+  { id: 'session', text: 'Example session' },
+  { id: 'commands', text: 'All commands' },
+];
+
+const buildCli = `cargo +1.85.1 build --release --locked -p layerfs-cli
+./target/release/layerfs --version --json
+./target/release/layerfs help --json`;
+
+const cliSession: { example: ExampleData; cli: CliStep[] } = {
+  example: {
+    title: 'Store, project, Branch, edit, merge, publish',
+    steps: [
+      { say: 'Create a SQLite Store and initialize a project from a folder.' },
+      { say: 'Fork a Branch, write and edit files (stdin or flags).' },
+      { say: 'Publish the Branch to main and inspect commits.' },
+      { say: 'Refusals print JSON to stderr and exit 125.' },
+    ],
+  },
+  cli: [
+    {
+      cmd: 'export LAYERFS_ROOT=/tmp/demo\nlayerfs store create shop\nlayerfs project init shop/site "$SITE_DIR" --progress',
+      out: '{"ok":true}\n{"phase":"check","done":null,"total":null}\n{"phase":"install","done":null,"total":null}\n{"phase":"record","done":null,"total":null}\n{"commit":"328cf399…"}',
+    },
+    {
+      cmd: 'layerfs branch fork shop/site agent main\nprintf \'# notes\\n\' | layerfs file write shop/site agent /notes.md -m "add notes"\nlayerfs file edit shop/site agent /docs/a.txt --old-string two --new-string three -m "edit a"',
+      out: '{"commit":"328cf399…"}\n{"commit":"12876f06…"}\n{"commit":"129313f0…"}',
+    },
+    {
+      cmd: 'layerfs branch publish shop/site agent\nlayerfs commit list shop/site main',
+      out: '{"commit":"3290100c…"}\n{"items":[{"commit":"3290100c…","source_branch":"agent"},{"commit":"328cf399…"}]}',
+    },
+    {
+      cmd: 'layerfs file write shop/site main /x.txt',
+      out: '{"error":"InvalidInput","message":"main changes only through publish","fix":"layerfs branch fork shop/site work"}\nexit 125',
+    },
+  ],
+};
+---
+<DocsLayout current="/docs/sdk/cli/" toc={toc}>
+  <DocHero eyebrow="SDK reference · CLI" title="The layerfs command" agents={[['snail', 36], ['bot', 46]]}>
+    <p class="lede">
+      Native Rust binary (<code>layerfs-cli</code>) exposing all <b>{TOTAL_CALLS} calls</b> across{' '}
+      <b>{FAMILY_COUNT} families</b>, plus <code>worker</code>, <code>help</code>, and <code>--version</code>.
+    </p>
+  </DocHero>
+  <ReleaseNote />
+  <SkillRef part="cli" />
+
+  <section>
+    <h2 id="layerfs">Overview &amp; build</h2>
+    <p>
+      In LayerFS 2.0, <code>layerfs</code> is a standalone native binary rather than a Node wrapper. Each command
+      parses arguments, applies any <code>--scope</code>, opens the home in <code>LAYERFS_ROOT</code> (default{' '}
+      <code>~/.layerfs</code>), executes one call once, closes idle Stores, and exits. Every table call except the{' '}
+      {QUIET_CALLS.length} quiet calls (<code>{QUIET_CALLS.map((c) => c.name).join(', ')}</code>) appends one{' '}
+      <code>client: "cli"</code> line to the home's call log.
+    </p>
+    <Code code={buildCli} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="syntax">Command syntax</h2>
+    <div class="table"><table>
+      <thead><tr><th>Part</th><th>Rule</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Command name</td>
+          <td><code>layerfs &lt;family&gt; &lt;call&gt;</code>; underscores become hyphens (for example <code>layerfs machine load-image</code>, <code>layerfs home clear-log</code>).</td>
+        </tr>
+        <tr>
+          <td>Positionals</td>
+          <td>Required arguments first, then optional positionals in table order; <code>--</code> ends option parsing so later words are positional.</td>
+        </tr>
+        <tr>
+          <td>Options</td>
+          <td><code>--name value</code> or <code>--name=value</code> (hyphens map to underscores, e.g. <code>--old-string</code>). Boolean flags alone (<code>--force</code>) pass <code>true</code>; <code>--force=false</code> passes <code>false</code>.</td>
+        </tr>
+        <tr>
+          <td>Sizes &amp; commit messages</td>
+          <td>Size options accept binary units such as <code>64K</code>, <code>512M</code>, or <code>8G</code> (powers of 1024). <code>-m &lt;text&gt;</code> is shorthand for <code>--message</code>.</td>
+        </tr>
+        <tr>
+          <td>Content &amp; secrets</td>
+          <td><code>file write</code> and <code>file apply</code> read stdin or <code>--from &lt;file&gt;</code>; text options accept <code>--&lt;opt&gt;-from &lt;file&gt;</code>; secrets use <code>--password-stdin</code> (<code>store connect</code>) and <code>--key-stdin</code> (<code>backup connect</code>).</td>
+        </tr>
+        <tr>
+          <td>Discovery &amp; worker</td>
+          <td><code>layerfs help [&lt;family&gt; [&lt;call&gt;]]</code>, <code>layerfs help --json</code>, <code>layerfs --version [--json]</code>, and <code>layerfs worker</code> (outside the call table).</td>
+        </tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2 id="switches">Global switches &amp; environment</h2>
+    <div class="table"><table>
+      <thead><tr><th>Switch / variable</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>--text</code> / <code>--json</code></td><td>Human-readable text (default in a terminal) or single-line JSON (default when piped).</td></tr>
+        <tr><td><code>--detail</code></td><td>Returns the long answer form (every key in fixed order, plus <code>detail</code> on refusals).</td></tr>
+        <tr><td><code>--with a,b</code></td><td>Includes extra answer sections on the {WITH_CALLS.length} supported calls; unknown names exit <code>2</code>.</td></tr>
+        <tr><td><code>--progress</code></td><td>Streams progress events to stderr on the {PROGRESS_CALLS.length} progress calls (set <code>LAYERFS_PROGRESS_JSON=1</code> for JSON lines).</td></tr>
+        <tr><td><code>--stream</code></td><td>On <code>workspace exec</code>, writes command stdout/stderr as it arrives instead of printing result JSON.</td></tr>
+        <tr><td><code>--fail-on never|error</code></td><td>On any of the doctor calls, exits <code>1</code> when the report contains an <code>error</code> finding.</td></tr>
+        <tr><td><code>--scope &lt;folder&gt;</code></td><td>Confines calls with <code>--scope-project &lt;store&gt;/&lt;project&gt;</code> and optional <code>--scope-branch &lt;name&gt;</code>.</td></tr>
+        <tr><td><code>LAYERFS_ROOT</code></td><td>Root folder holding <code>home/</code> (default <code>~/.layerfs</code>).</td></tr>
+        <tr><td><code>LAYERFS_LOGS_TAG</code>, <code>LAYERFS_LOGS=0</code></td><td>Sets the call-log <code>tag</code> field, or disables appending CLI call-log lines.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2 id="exits">Output &amp; exit codes</h2>
+    <div class="table"><table>
+      <thead><tr><th>Exit</th><th>Meaning</th><th>Stream</th></tr></thead>
+      <tbody>
+        <tr><td><code>0</code></td><td>Call succeeded (<code>workspace exec</code> exits with the child command's exit code)</td><td>stdout: JSON line or <code>--text</code></td></tr>
+        <tr><td><code>1</code></td><td><code>&lt;family&gt; doctor --fail-on error</code> reported at least one error finding</td><td>stdout: doctor report</td></tr>
+        <tr><td><code>2</code></td><td>Invalid CLI syntax, missing positional, unknown flag, or invalid <code>--with</code></td><td>stderr: usage error (nothing opened)</td></tr>
+        <tr><td><code>125</code></td><td>LayerFS refused or failed the call</td><td>stderr: <code>&#123;"error","message","fix"?&#125;</code> JSON</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2 id="session">Example session</h2>
+    <Example example={cliSession.example} cli={cliSession.cli} label="layerfs" />
+  </section>
+
+  <section>
+    <h2 id="commands">All commands</h2>
+    <p>
+      Generated from the {TOTAL_CALLS} calls in <a href="/docs/sdk/"><code>sdk-data.ts</code></a> (<code>{GITHUB_TAG}</code>):
+    </p>
+    {[...WORK_FAMILIES, ...ADMIN_FAMILIES].map((f) => (
+      <>
+        <h3><a href={`/docs/sdk/${f.id}/`}><code>{f.id}</code></a> <span class="font-mono text-[12px] font-normal text-ghost">({f.callCount})</span></h3>
+        <div class="table"><table>
+          <thead><tr><th>Call</th><th>CLI syntax</th></tr></thead>
+          <tbody>
+            {f.calls.map((c) => (
+              <tr>
+                <td><a href={`/docs/sdk/${f.id}/#${c.anchor}`}><code>{c.name}</code></a></td>
+                <td class="font-mono text-[12.5px] text-ink-2"><code>{c.signatures.cli}</code></td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      </>
+    ))}
+  </section>
+
+  <p class="mt-8 font-mono text-[12.5px] text-muted">
+    Source:{' '}
+    <a href={`${REPO_URL}/blob/${GITHUB_TAG}/docs/architecture/api/front-ends/README.md`} target="_blank" rel="noopener">
+      <code>docs/architecture/api/front-ends/README.md</code> at {GITHUB_TAG} <span aria-hidden="true">↗</span>
+    </a>
+  </p>
+</DocsLayout>

@@ -11,8 +11,7 @@
 // (ConflictDemo.astro).
 // Outputs are examples with shortened ids, not recorded runs.
 // With `cli` (cli-examples.ts, one entry per step) the same session plays as layerfs
-// commands: a `$` prompt on each command line, shell highlighting, and refusal lines (the
-// JSON on stderr and `exit 125`) in red.
+// commands: a `$` prompt on each command line, shell highlighting, and refusal lines in red.
 import { Code } from 'astro:components';
 import Mark from '../Mark.astro';
 import type { Example } from './examples';
@@ -43,7 +42,8 @@ function promptsOf(text: string) {
     return { line, prompt };
   });
 }
-const failed = (line: string) => line.startsWith('{"code"') || line === 'exit 125';
+const failed = (line: string) =>
+  line.startsWith('{"code"') || line.startsWith('{"error"') || line.startsWith('layerfs: ') || line === 'exit 125';
 
 let k = 0;
 const steps = example.steps.map((sdk, i) => {
@@ -52,7 +52,7 @@ const steps = example.steps.map((sdk, i) => {
   const mark = cli ? '#' : '//';
   return {
     k: step.call ? k : undefined,
-    comment: step.call ? `${mark} ${k}. ${step.say}` : `${mark} ${step.say}`,
+    comment: step.say ? (step.call ? `${mark} ${k}. ${step.say}` : `${mark} ${step.say}`) : '',
     lines: step.call ? promptsOf(step.call) : [],
     out: step.out?.replaceAll('← ', ''),
   };
@@ -78,7 +78,7 @@ const steps = example.steps.map((sdk, i) => {
     </div>
     {steps.map((step) => (
       <div data-k={step.k}>
-        <div class="whitespace-pre-wrap text-ghost" data-t="c">{step.comment}</div>
+        {step.comment && <div class="whitespace-pre-wrap text-ghost" data-t="c">{step.comment}</div>}
         {step.lines.length > 0 && (cli ? (
           <div class="whitespace-pre-wrap break-words [&_code]:bg-transparent! [&_code]:p-0! [&_code]:text-[1em]!" data-t="in">
             {/* One prompt per command; a continued line is indented under it. */}

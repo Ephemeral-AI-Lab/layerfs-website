@@ -1,17 +1,29 @@
 // The docs sidebar: six sections, each one page (`href`) whose entries are the parts of
-// that page (`#anchor` links); Integrations' entries are pages of their own. A section or entry without `href` is not written yet and
-// shows "soon". Core ideas lists every idea in page3/ideas.ts, so a new idea appears here too.
+// that page (`#anchor` links); SDK families and Integrations' entries are pages of their own.
+// Core ideas lists every idea in page3/ideas.ts, and SDK lists the 2.0 families from sdk-calls.ts.
 import { ideas } from '../main/page3/ideas';
-import { callAnchor, calls, families } from './sdk-calls';
+import { ADMIN_FAMILIES, WORK_FAMILIES, callAnchor } from './sdk-calls';
+import type { SdkFamily } from './sdk-data';
 import { integrations } from './integrations';
+
 // An entry with `items` is a folder of its own (the SDK's families), drawn nested and
-// open on its section's page.
-export type DocItem = { title: string; href?: string; items?: DocItem[] };
+// open on its own page. `group` draws a section sublabel above the entry in the sidebar.
+export type DocItem = { title: string; href?: string; group?: string; items?: DocItem[] };
 export type DocSection = { section: string; blurb: string; href?: string; items: DocItem[] };
 
 // Entries of a one-page section: each title links to its part of the page.
 const parts = (href: string, items: [string, string][]): DocItem[] =>
   items.map(([title, id]) => ({ title, href: `${href}#${id}` }));
+
+const familyItem = (f: SdkFamily, group?: string): DocItem => ({
+  title: f.id,
+  href: `/docs/sdk/${f.id}/`,
+  ...(group ? { group } : {}),
+  items: parts(
+    `/docs/sdk/${f.id}/`,
+    f.calls.map((c) => [c.method, callAnchor(f.id, c.method)]),
+  ),
+});
 
 // The anchor of an idea's section on the Core ideas page.
 export const anchor = (id: string) => `idea-${id}`;
@@ -28,6 +40,7 @@ export const sections: DocSection[] = [
     blurb: 'The words LayerFS uses, on one page.',
     href: '/docs/concepts/',
     items: parts('/docs/concepts/', [
+      ['Home, machines and Stores', 'home'],
       ['Project and Store', 'project'],
       ['Branch', 'branch'],
       ['Commit and Layer', 'commit'],
@@ -38,24 +51,14 @@ export const sections: DocSection[] = [
   },
   {
     section: 'SDK reference',
-    blurb: 'The three JavaScript packages and every call in them.',
+    blurb: 'CLI, Node and MCP calls across all 10 families.',
     href: '/docs/sdk/',
     items: [
-      { title: 'Agent SDK', href: '/docs/sdk/agent/' },
-      ...families.map((f) => ({
-        title: f,
-        href: `/docs/sdk/agent/#${f}`,
-        items: parts('/docs/sdk/agent/', calls.filter(([cf]) => cf === f).map(([, m]) => [m, callAnchor(f, m)])),
-      })),
-      ...parts('/docs/sdk/agent/', [
-        ['layerfs command', 'layerfs'],
-        ['Errors and results', 'errors'],
-      ]),
-      { title: 'Integration SDK', href: '/docs/sdk/integration/' },
-      ...parts('/docs/sdk/integration/', [
-        ['@layerfs/runtime', 'runtime'],
-        ['@layerfs/backend', 'backend'],
-      ]),
+      { title: 'Overview', href: '/docs/sdk/' },
+      ...WORK_FAMILIES.map((f, idx) => familyItem(f, idx === 0 ? 'Work' : undefined)),
+      ...ADMIN_FAMILIES.map((f, idx) => familyItem(f, idx === 0 ? 'Admin' : undefined)),
+      { title: 'CLI', href: '/docs/sdk/cli/', group: 'Guides' },
+      { title: 'Coming from 1.1.0', href: '/docs/migration/' },
     ],
   },
   {
@@ -67,6 +70,7 @@ export const sections: DocSection[] = [
       ['Durability', 'durability'],
       ['Concurrency model', 'concurrency'],
       ['Limits', 'limits'],
+      ['Unsupported & known limits', 'unsupported'],
       ["What isn't saved", 'not-saved'],
     ]),
   },
@@ -83,6 +87,7 @@ export const sections: DocSection[] = [
     items: [
       ...parts('/docs/help/', [
         ['Troubleshooting', 'troubleshooting'],
+        ['Diagnostics (doctor)', 'doctor'],
         ['FAQ', 'faq'],
         ['Glossary', 'glossary'],
       ]),
@@ -92,13 +97,14 @@ export const sections: DocSection[] = [
   },
 ];
 
-// The written pages in reading order, for the previous / next links: a one-page section
-// counts once, under its own name, followed by any entries that are pages of their own.
-export const written = sections.flatMap((s) =>
-  s.href
-    ? [{ title: s.section, href: s.href }, ...s.items.filter((i) => i.href && !i.href.includes('#'))]
-    : s.items.filter((i) => i.href),
-) as Required<DocItem>[];
+// The written Docs pages in reading order, for the previous / next links: exclude anchor
+// links, section overview duplicates, and non-/docs/ routes such as /plugins/* pages.
+export const written = sections.flatMap((s) => {
+  const items = s.items.filter(
+    (i) => i.href && i.href.startsWith('/docs/') && !i.href.includes('#') && i.href !== s.href,
+  );
+  return s.href ? [{ title: s.section, href: s.href }, ...items] : items;
+}) as Required<DocItem>[];
 
 // Where a section's card on the docs home leads: its page, else its first written page.
 export const entry = (s: DocSection) => s.href ?? s.items.find((i) => i.href)?.href;

@@ -1,174 +1,364 @@
 ---
-// Docs SDK reference, overview: the three JavaScript packages and who uses which, the two
-// routes calls take, where they run, how to install them, and what changed from v1.0.0's single
-// @layerfs/sdk package. Sources: api/README.md, api/how-to-use (agent, backend, runtime) and
-// api/agent/sdk/src on the #428 branch at fb83195e9e, and sdk/js/README.md at tag v1.0.0 for
-// the "Coming from" table.
+// Docs SDK reference overview (LayerFS 2.0.0-rc.2): front ends (CLI, Node, MCP), call
+// routing, installation, client & root, families directory, return forms, paging, progress,
+// 13 public error codes, and removed 1.x names from sdk-data.ts.
 import { Code } from 'astro:components';
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
 import Figure from './diagrams/Figure.astro';
-import TwoRoutes from './diagrams/TwoRoutes.astro';
+import Routes from '../architecture/diagrams/Routes.astro';
 import ReleaseNote from './ReleaseNote.astro';
-import { packages, skill } from './sdk-calls';
-import { GITHUB, SDK_BEFORE } from '../nav';
+import SkillRef from './SkillRef.astro';
+import CallExample from './CallExample.astro';
+import { opExamples } from './examples';
+import {
+  ADMIN_FAMILIES,
+  ADMIN_ONLY_MCP_CALLS,
+  ERROR_CODES,
+  GITHUB_TAG,
+  PROGRESS_CALLS,
+  REPO_URL,
+  WITH_CALLS,
+  WORK_FAMILIES,
+  WORK_MCP_CALLS,
+  formatInlineSdk,
+} from './sdk-calls';
+import { FAMILY_COUNT, REMOVED_CALLS, TOTAL_CALLS } from './sdk-data';
 
 const toc = [
-  { id: 'packages', text: 'Which package' },
-  { id: 'routes', text: 'Two routes' },
-  { id: 'platforms', text: 'Where calls run' },
+  { id: 'front-ends', text: 'Front ends' },
+  { id: 'routes', text: 'Where calls run' },
   { id: 'install', text: 'Install' },
-  { id: 'from-sdk', text: `Coming from ${SDK_BEFORE}` },
+  { id: 'client', text: 'Client, root & scope' },
+  { id: 'families', text: 'Call families' },
+  { id: 'forms', text: 'Return forms' },
+  { id: 'paging', text: 'Paging' },
+  { id: 'progress', text: 'Progress & exec output' },
+  { id: 'errors', text: 'Errors' },
+  { id: 'removed', text: 'Removed with no alias' },
 ];
 
-const install = `npm init -y >/dev/null && npm pkg set type=module
-npm install --no-audit --no-fund "file:$LAYERFS_REPO/api/agent/sdk"   # the LayerFS checkout`;
+const frontEnds = [
+  {
+    name: 'layerfs (CLI)',
+    where: 'api/crates/layerfs-cli',
+    note: `Native Rust binary exposing all ${TOTAL_CALLS} calls plus <code>worker</code>, <code>help</code>, and <code class="whitespace-nowrap">--version</code>. Single-call per command.`,
+    href: '/docs/sdk/cli/',
+  },
+  {
+    name: '@layerfs/node',
+    where: 'api/node (Node 22+ ESM)',
+    note: 'Thin JS client over the native napi addon (layerfs.node), with generated TypeScript typings (index.d.ts).',
+    href: '#client',
+  },
+  {
+    name: '@layerfs/mcp',
+    where: 'api/mcp (local stdio)',
+    note: `Stdio MCP server over @layerfs/node: work profile (${WORK_MCP_CALLS.length} calls) and admin profile (${TOTAL_CALLS} calls).`,
+    href: '#front-ends',
+  },
+];
 
-const hello = `import { LayerFS } from "@layerfs/agent";
+const installSnippet = `# 1. Build the Node native addon (writes api/node/layerfs.node)
+npm --prefix api run build:native
 
-const layerfs = await LayerFS.open("shop");   // settings come from the environment
-try {
-  await layerfs.branch.fork("cart");
-  await layerfs.fs.write("cart", "/README.md", "# Shop\\n", "readme");
-  const own = await layerfs.sandbox.create();           // { sandbox: "1", image }
-  try {
-    const ws = await layerfs.workspace.mount(own.sandbox, "cart");
-    try {
-      const run = await layerfs.workspace.exec(ws, "timeout 110 npm test 2>&1", "step 1");
-      await layerfs.workspace.commit(ws, \`step 1: npm test (exit \${run.exitCode})\`);
-    } finally {
-      await layerfs.workspace.unmount(ws);
+# 2. Build the native layerfs CLI binary (target/release/layerfs)
+cargo +1.85.1 build --release --locked -p layerfs-cli
+
+# 3. Install the local stdio MCP server dependencies
+cd api/mcp && npm install --no-audit --no-fund
+node src/server.js --help`;
+
+const mcpConfig = `{
+  "mcpServers": {
+    "layerfs": {
+      "command": "node",
+      "args": [
+        "/opt/layerfs/api/mcp/src/server.js",
+        "--root", "/data/layerfs",
+        "--profile", "work"
+      ]
     }
-  } finally {
-    await layerfs.sandbox.close(own.sandbox);
   }
-} finally {
-  await layerfs.close();
 }`;
 
-const build = `npm --prefix "$LAYERFS_REPO/api" install              # links the three packages to each other; downloads nothing
-npm --prefix "$LAYERFS_REPO/api" run build:native     # the addon, api/binding/layerfs.node, on the host that loads it`;
+const clientSnippet = `import layerfs, { client, close, LayerFSError } from "@layerfs/node";
 
-// [what a script wrote against @layerfs/sdk (v1.0.0), what it writes now (HTML)]
-const moved: [string, string][] = [
-  ['<code>import … from "@layerfs/sdk"</code>', '<code>import … from "@layerfs/agent"</code>'],
-  ['the <code>sdk/js</code> folder', 'the <code>api/</code> folder: <code>api/agent/sdk</code>, <code>api/agent/cli</code>, <code>api/backend</code>, <code>api/runtime</code>, and the addon at <code>api/binding/layerfs.node</code>'],
-  ['<code>new LayerFS(name, { storePath, storePolicy, … })</code>', '<code>await LayerFS.open(name)</code>, ready when it returns; <code>new LayerFS()</code> is refused'],
-  ['options on the client', 'the environment only: <code>LAYERFS_STORE_PATH</code>, <code>LAYERFS_STORE_POLICY</code>, <code>LAYERFS_DAEMON_HOST</code>, <code>LAYERFS_TRACE</code>; an options object is refused <code>InvalidInput</code>'],
-  ['<code>DSH_LAYERFS_*</code> names as fallbacks', 'not read any more: LayerFS reads only <code>LAYERFS_*</code>, and an integration that can set only its own names maps them itself'],
-  ['<code>layerfs.project.init(folder)</code>', '<code>await LayerFS.init(name, folder, timeout?)</code>, 300 s by default, answering an open client'],
-  ['<code>workspace.mount(branch, { image }?)</code>, placed in a Sandbox for you', '<code>sandbox.create({ image }?)</code>, then <code>workspace.mount(sandbox, branch)</code>: the mount names its Sandbox, and there is no placement'],
-  ['<code>operator.sandbox.list()</code>; no way to stop a Sandbox', '<code>project.list_sandboxes</code>, <code>sandbox.list_workspaces</code>, <code>sandbox.close</code>'],
-  ['<code>workspace.status(ws)</code>', '<code>backend.daemon.workspace.status(ws)</code> in <a href="/docs/sdk/integration/#backend"><code>@layerfs/backend</code></a>'],
-  ['<code>operator.*</code> reads and processes (<code>@layerfs/sdk/operator</code>)', '<a href="/docs/sdk/integration/#backend"><code>@layerfs/backend</code></a> (<code>LayerFSBackend.of(layerfs)</code>) and <a href="/docs/sdk/integration/#runtime"><code>@layerfs/runtime</code></a>; old trace names map through <code>RENAMED_METHODS</code>'],
-  ['Store calls on Linux only', 'on macOS and Windows too, through the LayerFS home\'s worker (<code>LAYERFS_WORKER_ENDPOINT</code>), which <a href="/docs/sdk/integration/#runtime-platforms"><code>@layerfs/runtime</code></a> starts'],
-  ['a Node script for every call', 'or the <a href="/docs/sdk/agent/#layerfs"><code>layerfs</code> command</a>, one call per command'],
-];
+// Default client uses LAYERFS_ROOT (or ~/.layerfs):
+await layerfs.store.create("shop");
+await layerfs.project.init("shop/api", "/src/api", { on_progress: console.log });
+
+// Custom root and folder scope (bound to one project, folder, and optional Branch namespace):
+const scoped = client({
+  root: "/data/lfs",
+  scope: { project: "shop/api", folder: "/web", branch: "agent" },
+});
+await scoped.file.write("shop/api", "w1", "/web/README.md", "# Web\\n");
+
+// Release idle Stores before exiting:
+close();`;
+
+const ghBlob = (path: string) => `${REPO_URL}/blob/${GITHUB_TAG}/${path}`;
 ---
 <DocsLayout current="/docs/sdk/" toc={toc}>
-  <DocHero eyebrow="SDK reference" title="JavaScript SDK" agents={[['bot', 48], ['frog', 40], ['cloud', 44]]}>
+  <DocHero eyebrow="SDK reference" title="LayerFS 2.0 SDK" agents={[['bot', 48], ['frog', 40], ['cloud', 44]]}>
     <p class="lede">
-      LayerFS ships three JavaScript packages, split by who calls them, on one native addon. Agents need only
-      <code>@layerfs/agent</code>. A tool that runs agents, such as DSH, also uses <code>@layerfs/runtime</code> and
-      <code>@layerfs/backend</code>.
+      One call table of <b>{TOTAL_CALLS} calls</b> across <b>{FAMILY_COUNT} families</b>, exposed identically by the
+      native <code>layerfs</code> CLI, <code>@layerfs/node</code> (Node 22+), and the local <code>@layerfs/mcp</code>{' '}
+      stdio server.
     </p>
   </DocHero>
   <ReleaseNote />
+  <SkillRef part="overview" />
 
   <section>
-    <h2 id="packages">Which package</h2>
+    <h2 id="front-ends">Front ends</h2>
+    <p>
+      Every front end enters the same Rust dispatcher in <code>layerfs-api</code>. Arguments are checked before any
+      home is opened, each call executes <b>once</b> with no automatic retry, and responses use <code>snake_case</code>{' '}
+      keys.
+    </p>
     <div class="table"><table>
-      <thead><tr><th>Package</th><th>For</th><th>What it does</th></tr></thead>
+      <thead><tr><th>Front end</th><th>Location</th><th>Role</th></tr></thead>
       <tbody>
-        {packages.map((p) => (
+        {frontEnds.map((fe) => (
           <tr>
-            <td><a href={p.href}><code>{p.name}</code></a></td>
-            <td>{p.who}</td>
-            <td>{p.does}</td>
+            <td><a href={fe.href}><code>{fe.name}</code></a></td>
+            <td class="whitespace-nowrap"><code>{fe.where}</code></td>
+            <td set:html={fe.note} />
           </tr>
         ))}
       </tbody>
     </table></div>
     <p>
-      All three share one version and load the same Rust addon, <code>layerfs.node</code>, which opens the project's
-      Store and talks to Sandbox daemons. LayerFS ships no UI and serves no HTTP: an integration draws its own views from
-      these calls. For coding agents, the <a href={skill.dir} target="_blank" rel="noopener">layerfs-js-sdk skill</a> is
-      the guide to <code>@layerfs/agent</code>.
+      The MCP server exposes one tool per call named <code>&lt;family&gt;_&lt;call&gt;</code> (for example{' '}
+      <code>workspace_exec</code>). Its default <code>work</code> profile exposes only the{' '}
+      <b>{WORK_MCP_CALLS.length}</b> agent-work calls; <code>--profile admin</code> exposes all{' '}
+      <b>{TOTAL_CALLS}</b> calls ({WORK_MCP_CALLS.length} work + {ADMIN_ONLY_MCP_CALLS.length} admin). When exposing{' '}
+      <code>project_export</code>, pass repeatable <code>--export-root &lt;dir&gt;</code> flags to whitelist export
+      destinations.
     </p>
-    <Code code={hello} lang="js" theme="github-light" />
+    <Code code={mcpConfig} lang="json" theme="github-light" />
   </section>
 
   <section>
-    <h2 id="routes">Two routes</h2>
-    <ul>
-      <li><b>Store calls</b> (<code>project</code>, <code>branch</code>, <code>fs</code>, and the backend's <code>store.*</code>) open the project's Store file <b>in your process</b> and read, save and publish there. The file is <code>global/store.sqlite</code> in the project's Docker volume, named by <code>LAYERFS_STORE_PATH</code>.</li>
-      <li><b>Workspace calls</b> (<code>workspace.*</code>, <code>sandbox.*</code>, and the backend's <code>daemon.*</code>) go to the daemon in a Sandbox container, through Docker. The daemon opens the same Store.</li>
-    </ul>
-    <Figure caption="Store calls run in your process; workspace calls go through Docker to a daemon that opens the same Store.">
-      <TwoRoutes />
-    </Figure>
-  </section>
-
-  <section>
-    <h2 id="platforms">Where calls run</h2>
+    <h2 id="routes">Where calls run</h2>
     <p>
-      Every process that opens a Store must share one Linux kernel, with the Store on a local ext4, xfs or btrfs
-      filesystem. Anywhere else, Store calls fail <code>Unsupported</code>, with no fallback.
+      The SDK itself does not choose where code executes — the home's records in <code>LAYERFS_ROOT</code> do. Calls
+      on a local SQLite Store or any PostgreSQL Store run in your process; calls on a container/VM machine's SQLite
+      Store route to that machine's worker; Sandbox mount and commit calls speak to the Sandbox daemon.
     </p>
-    <div class="table"><table>
-      <thead><tr><th>Platform</th><th>Store calls</th><th>Workspace calls</th></tr></thead>
-      <tbody>
-        <tr><td>Linux</td><td>In your own process</td><td>The Sandbox daemon, through Docker Engine</td></tr>
-        <tr><td>macOS, through the worker</td><td>The LayerFS home's worker container, <code>layerfs-worker</code>, that runs the real SDK in Linux</td><td>The Sandbox daemon, through Docker Desktop</td></tr>
-        <tr><td>Windows, through the worker</td><td>The LayerFS home's worker, a Node process in a WSL2 Linux distribution</td><td>The Sandbox daemon, through that distribution's Docker Engine</td></tr>
-      </tbody>
-    </table></div>
-    <p class="note">
-      The worker route is open to any integration. <a href="/docs/sdk/integration/#runtime-platforms"><code>@layerfs/runtime</code></a>
-      starts the worker and hands it to <code>@layerfs/agent</code> in its own process; any other process, such as an
-      agent's command, uses it when its <code>LAYERFS_WORKER_ENDPOINT</code> names the worker's endpoint file. An agent's
-      script is the same on all three. See <a href="/docs/platform/">Platform and limits</a>.
-    </p>
+    <Figure caption="Three front ends enter one dispatcher, read home records, and route each call once to the caller's process, a machine worker, or a Sandbox daemon.">
+      <Routes />
+    </Figure>
   </section>
 
   <section>
     <h2 id="install">Install</h2>
     <p>
-      The packages are folders of the LayerFS checkout's <code>api/</code> folder (<code>api/agent/sdk</code>,
-      <code>api/backend</code>, <code>api/runtime</code>); they aren't published to npm. They need Node 20 or newer. Set
-      them up once in the checkout:
+      <code>{GITHUB_TAG}</code> is a source-only pre-release; no packages are published to npm yet. Packed Linux{' '}
+      <code>@layerfs/node</code> and <code>@layerfs/cli</code> artifacts target <code>linux / x64 / glibc &gt;= 2.39</code>.
+      Build from the <a href={ghBlob('api/README.md')} target="_blank" rel="noopener">repository's <code>api/</code> folder</a>{' '}
+      using Node 22+ and Cargo <code>1.85.1</code>:
     </p>
-    <Code code={build} lang="bash" theme="github-light" />
-    <p>Then link <code>@layerfs/agent</code> into the folder your scripts run in:</p>
-    <Code code={install} lang="bash" theme="github-light" />
-    <p>
-      An integration host links <code>api/runtime</code> and <code>api/backend</code> the same way. The
-      <a href="/docs/sdk/agent/#layerfs"><code>layerfs</code> command</a>, one agent call per shell command, is the
-      checkout's <code>api/agent/cli/</code> folder: <code>npm --prefix "$LAYERFS_REPO/api/agent/cli" install</code> links
-      it to <code>@layerfs/agent</code>. The repository's
-      <a href={`${GITHUB}/blob/v1.1.0/api/README.md`} target="_blank" rel="noopener">api/README.md</a> covers builds and tests.
+    <Code code={installSnippet} lang="bash" theme="github-light" />
+    <p class="note">
+      <code>@layerfs/node</code> loads <code>api/node/layerfs.node</code> or the path set in{' '}
+      <code>LAYERFS_NATIVE</code>. See <a href="/docs/platform/">Platform and limits</a> for OS and filesystem rules.
     </p>
   </section>
 
   <section>
-    <h2 id="from-sdk">Coming from {SDK_BEFORE}</h2>
+    <h2 id="client">Client, root &amp; scope</h2>
     <p>
-      {SDK_BEFORE} shipped one package, <code>@layerfs/sdk</code>, described in its
-      <a href={`${GITHUB}/blob/${SDK_BEFORE}/sdk/js/README.md`} target="_blank" rel="noopener">README</a>. The groups
-      <code>fs</code> and <code>branch</code>, <code>project.list_branches</code>, and the Workspace calls other than mount
-      and status take the same arguments and answer the same results. What changed:
+      LayerFS 2.0 removes 1.1.0's <code>LayerFS.open</code> / <code>LayerFS.init</code> project clients and per-setting
+      environment variables. Configuration reads <code>LAYERFS_ROOT</code> (default <code>~/.layerfs</code>), whose
+      home is <code>&lt;root&gt;/home</code> (or <code>&lt;root&gt;</code> itself if <code>&lt;root&gt;/layerfs.json</code>{' '}
+      exists). Every project call names its project explicitly as <code>&lt;store&gt;/&lt;project&gt;</code>.
+    </p>
+    <ul>
+      <li>
+        <b>Exports:</b> <code>@layerfs/node</code> is an ESM module exporting default <code>layerfs</code> (all{' '}
+        {FAMILY_COUNT} families, <code>client</code>, <code>close</code>, <code>table</code>, <code>families</code>,{' '}
+        <code>LayerFSError</code>) and named family exports for <code>project</code> through <code>backup</code> (use
+        the default export or <code>client()</code> for <code>home.*</code>).
+      </li>
+      <li>
+        <b>Positionals &amp; options:</b> required arguments are passed positionally from the outside in, followed by
+        an optional trailing options object (for example <code>&#123; limit: 50, detail: true &#125;</code>). Unknown
+        options or extra positionals fail <code>InvalidInput</code> before opening the home.
+      </li>
+      <li>
+        <b>Folder scope:</b> pass <code>scope: &#123; project, folder, branch? &#125;</code> to <code>client()</code>,{' '}
+        <code>--scope</code> / <code>--scope-project</code> / <code>--scope-branch</code> in the CLI, or{' '}
+        <code>--scope-folder</code> / <code>--scope-project</code> / <code>--scope-branch</code> in MCP to confine
+        a client to one project, path prefix, and optional Branch namespace.
+      </li>
+      <li>
+        <b>Closing idle Stores:</b> call synchronous <code>close()</code> before a Node process exits to release open
+        SQLite Store leases.
+      </li>
+    </ul>
+    <Code code={clientSnippet} lang="js" theme="github-light" />
+    <CallExample name="sdk.workflow" example={opExamples['sdk.workflow'][0]} />
+  </section>
+
+  <section>
+    <h2 id="families">Call families</h2>
+    <p>
+      All <b>{TOTAL_CALLS} calls</b> are grouped into <b>{FAMILY_COUNT} families</b>. Each family has its own reference
+      page with CLI/Node signatures, arguments, return shapes, refusals, and examples. See also the{' '}
+      <a href="/docs/sdk/cli/">CLI guide</a> and <a href="/docs/migration/">Coming from 1.1.0</a>.
+    </p>
+    {[
+      { label: 'Work', items: WORK_FAMILIES },
+      { label: 'Admin', items: ADMIN_FAMILIES },
+    ].map(({ label, items }) => (
+      <>
+        <h3>{label}</h3>
+        <div class="table"><table>
+          <thead><tr><th>Family</th><th>Calls</th><th>MCP</th><th>Covers</th></tr></thead>
+          <tbody>
+            {items.map((f) => {
+              const workCount = f.calls.filter((c) => c.mcp === 'work').length;
+              const adminCount = f.callCount - workCount;
+              const mcpLabel =
+                workCount === 0
+                  ? 'admin'
+                  : adminCount === 0
+                    ? 'work'
+                    : `${workCount} work · ${adminCount} admin`;
+              return (
+                <tr>
+                  <td><a href={`/docs/sdk/${f.id}/`}><code>{f.id}</code></a></td>
+                  <td class="whitespace-nowrap font-mono text-[13px]">{f.callCount}</td>
+                  <td class="whitespace-nowrap font-mono text-[12.5px] text-muted">{mcpLabel}</td>
+                  <td set:html={formatInlineSdk(f.shortDescription)} />
+                </tr>
+              );
+            })}
+          </tbody>
+        </table></div>
+      </>
+    ))}
+  </section>
+
+  <section>
+    <h2 id="forms">Return forms</h2>
+    <p>
+      Every answer uses <code>snake_case</code> keys and defaults to its <b>short form</b>: always-present fields plus
+      only non-empty or non-default news. Contentless mutations answer <code>&#123;"ok":true&#125;</code>; newsless
+      reads answer <code>&#123;&#125;</code>. Pass <code>--detail</code> (CLI) or <code>&#123; detail: true &#125;</code>{' '}
+      (Node/MCP) for the <b>long form</b> with every field in a fixed order.
+    </p>
+    <ul>
+      <li>
+        <b>Optional <code>with</code> sections:</b> {WITH_CALLS.length} calls accept <code>--with</code> /{' '}
+        <code>with: [...]</code> for extra reads:{' '}
+        {WITH_CALLS.map((c, idx) => (
+          <>{idx > 0 && ', '}<a href={`/docs/sdk/${c.family}/#${c.anchor}`}><code>{c.name}</code></a></>
+        ))}. Unknown section names fail <code>InvalidInput</code> (CLI exit <code>2</code>).
+      </li>
+      <li>
+        <b>Entity state:</b> <code>state</code> is one of <code>ready</code>, <code>busy</code> (with <code>op</code>),{' '}
+        <code>stopped</code>, <code>blocked</code> (with <code>blocked_by</code>), <code>broken</code> (with{' '}
+        <code>reason</code> and <code>fix</code>), or <code>unknown</code> (with <code>observed_at</code>).
+      </li>
+      <li>
+        <b>Exact values in Node:</b> file contents arrive as <code>string</code> or <code>Buffer</code>; safe integers
+        return as <code>number</code> and larger 64-bit integers as <code>bigint</code>. Unsafe numbers, <code>NaN</code>,{' '}
+        <code>Map</code>, and <code>Set</code> fail <code>InvalidInput</code> before reaching the library.
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="paging">Paging</h2>
+    <p>
+      List and history calls accept <code>limit</code> and <code>cursor</code> and return{' '}
+      <code>&#123; items, next_cursor &#125;</code> (replacing 1.1's <code>page_size</code>, <code>page_pos</code>,{' '}
+      <code>has_more</code>, and <code>next_page_pos</code>). Pass <code>next_cursor</code> back unchanged with the
+      same filters to resume; pages stop early past <code>64 KiB</code> with a cursor. Nested inline arrays (such as{' '}
+      <code>overwritten</code>, <code>projects</code>, <code>stores</code>) hold at most 20 entries and set{' '}
+      <code>&lt;list&gt;_count</code> when truncated.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="progress">Progress &amp; exec output</h2>
+    <p>
+      <b>{PROGRESS_CALLS.length} calls</b> stream progress events (<code>&#123; phase, done, total &#125;</code>;{' '}
+      <code>doctor</code> adds <code>node</code>; <code>workspace.exec</code> emits a <code>start</code> event carrying
+      its <code>exec</code> id) via <code>on_progress</code> in Node, <code>--progress</code> on CLI stderr, or{' '}
+      <code>notifications/progress</code> in MCP:{' '}
+      {PROGRESS_CALLS.map((c, idx) => (
+        <>{idx > 0 && ', '}<a href={`/docs/sdk/${c.family}/#${c.anchor}`}><code>{c.name}</code></a></>
+      ))}.
+    </p>
+    <p class="note">
+      A single phase may emit multiple count updates (for example <code>done</code> advancing during{' '}
+      <code>project.export</code>), and events never confirm completion — only the call's return value (or refusal)
+      settles the result.
+    </p>
+    <p>
+      <code>workspace.exec</code> collects output until the command exits: streams up to <b>1 MiB</b> return inline in{' '}
+      <code>stdout</code> / <code>stderr</code>. Longer streams spill to disk and return the last 1 MiB alongside{' '}
+      <code>stdout_file</code> / <code>stderr_file</code> (and <code>stdout_bytes</code> / <code>stderr_bytes</code> in
+      long form). In Node, pass <code>stdout</code> / <code>stderr</code> handlers or <code>stream: true</code> (CLI{' '}
+      <code>--stream</code>) to drain full output chunks.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="errors">Errors</h2>
+    <SkillRef part="errors" />
+    <p>
+      Every refusal folds at the dispatcher boundary into one of <b>{ERROR_CODES.length} public codes</b>. In Node,
+      refusals throw <code>LayerFSError</code> (<code>error</code> / <code>code</code>, <code>message</code>,{' '}
+      <code>fix</code>, next-call fields, and <code>detail</code> when requested with <code>&#123; detail: true &#125;</code>).
+      The CLI exits <code>125</code> with JSON on stderr (<code>2</code> for invalid CLI flags, <code>1</code> when a{' '}
+      <code>doctor --fail-on error</code> report has error findings); MCP sets <code>isError</code>.
+    </p>
+    <p class="note warn">
+      <b>Uncertain outcomes:</b> <code>Unknown</code>, <code>Unresolved</code>, or a refusal with{' '}
+      <code>attempted: true</code> means the request may have landed. Never retry blindly — read current state first
+      (<code>store get</code>, <code>machine get</code>, <code>sandbox get</code>, <code>workspace status</code>).
     </p>
     <div class="table"><table>
-      <thead><tr><th>{SDK_BEFORE}</th><th>Now</th></tr></thead>
+      <thead><tr><th>Code</th><th>Folded codes</th><th>Meaning &amp; fix</th></tr></thead>
       <tbody>
-        {moved.map(([was, now]) => (
-          <tr><td set:html={was} /><td set:html={now} /></tr>
+        {ERROR_CODES.map((err) => (
+          <tr>
+            <td><code>{err.code}</code></td>
+            <td class="font-mono text-[12.5px] text-muted">
+              {err.folded.length ? err.folded.map((c, i) => <>{i > 0 && ', '}<code>{c}</code></>) : '—'}
+            </td>
+            <td>
+              <span set:html={formatInlineSdk(err.meaning)} />{' '}
+              <span class="text-muted" set:html={formatInlineSdk(`Fix: ${err.fix}`)} />
+            </td>
+          </tr>
         ))}
       </tbody>
     </table></div>
+  </section>
+
+  <section>
+    <h2 id="removed">Removed with no alias</h2>
     <p>
-      Old trace files keep the names calls had when they ran; <code>RENAMED_METHODS</code> in <code>@layerfs/agent</code>
-      maps each old name to its new one.
+      The {REMOVED_CALLS.length} older call names and conventions below are gone in 2.0 with no alias. For full
+      1.1.0 package, constructor, and behavioral upgrades, see <a href="/docs/migration/">Coming from 1.1.0</a>.
     </p>
+    <div class="table"><table>
+      <thead><tr><th>Was (removed)</th><th>Use in 2.0</th></tr></thead>
+      <tbody>
+        {REMOVED_CALLS.map((r) => (
+          <tr>
+            <td class="whitespace-normal!" set:html={formatInlineSdk(r.was)} />
+            <td set:html={formatInlineSdk(r.now)} />
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
   </section>
 </DocsLayout>
