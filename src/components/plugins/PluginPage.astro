@@ -12,6 +12,7 @@ import { GITHUB } from '../nav';
 const { plugin: p } = Astro.props as { plugin: Plugin };
 const { Readme } = p;
 const latest = p.versions[0];
+const isV2 = latest.layerfs.version.startsWith('v2');
 const link = 'text-blue underline decoration-[#2F5BB555] underline-offset-3 hover:decoration-current';
 const label = 'font-mono text-[11.5px] tracking-[0.04em] text-ghost uppercase';
 const listingPath = `plugins/${p.id}/`;
@@ -64,8 +65,13 @@ const listingPath = `plugins/${p.id}/`;
           <div data-install={String(i)} hidden={i !== 0}>
             <p class="mt-2 mb-0 max-w-[72ch] text-[15px] leading-relaxed text-muted">
               Paste this into a coding agent on the machine that will run it. It installs v{v.version}
-              {v.commit && <> at <code class="rounded-tag bg-tab px-1 font-mono text-[0.88em] text-ink">{short(v.commit)}</code></>} with LayerFS {v.layerfs.version} at{' '}
-              <code class="rounded-tag bg-tab px-1 font-mono text-[0.88em] text-ink">{short(v.layerfs.commit)}</code>, the commit it was tested with.
+              {v.commit && <> at <code class="rounded-tag bg-tab px-1 font-mono text-[0.88em] text-ink">{short(v.commit)}</code></>}
+              {v.layerfs.commit ? (
+                <> with LayerFS {v.layerfs.version} at{' '}
+                <code class="rounded-tag bg-tab px-1 font-mono text-[0.88em] text-ink">{short(v.layerfs.commit)}</code>, the commit it was tested with.{' '}</>
+              ) : (
+                <> for LayerFS {v.layerfs.version} (builds LayerFS from <code class="rounded-tag bg-tab px-1 font-mono text-[0.88em] text-ink">main</code>).{' '}</>
+              )}
               It runs the author’s build, so read it first.
             </p>
             <CopyPrompt prompt={prompt} label={`Install prompt · v${v.version}`} bodyClass="max-h-[340px]" />
@@ -104,8 +110,14 @@ const listingPath = `plugins/${p.id}/`;
                   </td>
                   <td class="px-4 py-3 whitespace-nowrap">
                     <span class="font-mono text-[13px] text-ink-2">{v.layerfs.version}</span>
-                    <span class="text-ghost"> @ </span>
-                    <a href={layerfsCommitUrl(v.layerfs.commit)} class={`font-mono text-[13px] ${link}`}>{short(v.layerfs.commit)}</a>
+                    {v.layerfs.commit ? (
+                      <>
+                        <span class="text-ghost"> @ </span>
+                        <a href={layerfsCommitUrl(v.layerfs.commit)} class={`font-mono text-[13px] ${link}`}>{short(v.layerfs.commit)}</a>
+                      </>
+                    ) : (
+                      <span class="font-mono text-[13px] text-faint"> · tracks main</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -127,11 +139,17 @@ const listingPath = `plugins/${p.id}/`;
             </dd>
           </div>
           <div class="px-4 py-3">
-            <dt class={label}>Tested with LayerFS</dt>
+            <dt class={label}>{latest.layerfs.commit ? 'Tested with LayerFS' : 'LayerFS target'}</dt>
             <dd class="m-0 mt-1 font-mono text-[13px]">
               <span class="text-ink-2">{latest.layerfs.version}</span>
-              <span class="text-ghost"> @ </span>
-              <a href={layerfsCommitUrl(latest.layerfs.commit)} class={link}>{short(latest.layerfs.commit)}</a>
+              {latest.layerfs.commit ? (
+                <>
+                  <span class="text-ghost"> @ </span>
+                  <a href={layerfsCommitUrl(latest.layerfs.commit)} class={link}>{short(latest.layerfs.commit)}</a>
+                </>
+              ) : (
+                <span class="text-faint"> · tracks main</span>
+              )}
             </dd>
           </div>
           <div class="px-4 py-3">
@@ -147,7 +165,7 @@ const listingPath = `plugins/${p.id}/`;
           <div class="px-4 py-3">
             <dt class={label}>Runs on</dt>
             <dd class="m-0 mt-1.5 flex flex-wrap gap-1.5">
-              {p.platforms.map((x) => <span class="rounded-tag bg-tab px-1.5 py-0.5 font-mono text-[11.5px] text-ink-2">{PLATFORMS[x]}</span>)}
+              {p.platforms.map((x) => <span class="rounded-tag bg-tab px-1.5 py-0.5 font-mono text-[11.5px] text-ink-2">{isV2 && x === 'macos' ? 'macOS' : PLATFORMS[x]}</span>)}
             </dd>
           </div>
           {p.host && (

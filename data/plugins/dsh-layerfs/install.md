@@ -1,28 +1,46 @@
-Install LayerFS × DSH {{version}} for me: the dsh-layerfs plugin in DeepSeek Harness (dsh) web, on real LayerFS {{layerfs.version}}, then run its scenario tests in dsh web on the default profile at http://127.0.0.1:3080 and tell me the results.
+Install the **dsh-layerfs** DeepSeek Harness plugin ({{version}} at {{commit}}), and a LayerFS {{layerfs.version}} runtime built from the **latest `main`** of Ephemeral-AI-Lab/layerfs, then pin that runtime and prove that it matches the remote tip.
 
-This machine is macOS, Linux or Windows: find out which, follow the steps for it and skip the others. This is an install-and-test run: change no code in any checkout. When something fails, find the cause from the source and bounded output, tell me with a proposed fix, and go on where you can.
+Inputs (ask me for any that are missing, and don't guess them):
 
-Rules:
-- Pin exactly: {{repository}} at commit {{commit}}, and https://github.com/Ephemeral-AI-Lab/layerfs at commit {{layerfs.commit}}. The plugin's layerfs.json names the same LayerFS commit. Read AGENTS.md in both checkouts first.
-- Give every test command a wall timeout of at most 120 s, and keep every other command under 2 minutes: put timeout 110 before long steps (macOS has no timeout; use perl -e 'alarm 110; exec @ARGV' <command>) and run a long build again until it finishes, since Cargo keeps what it compiled.
-- One attempt per check: no retry loops, and no reruns to turn a failure into a pass.
-- Stores live on a local Linux filesystem (ext4, xfs or btrfs). On Windows never put a Store or the Linux LayerFS home on /mnt/c or any Windows-backed mount.
-- Use dsh's default web profile: no DSH_HOME override. Before changing it, copy its cordis.patch.yml and package.json to a dated backup folder, and keep its existing patch entries. Never restart a dsh web that has a run in progress.
-- Do not commit, push, delete other volumes or containers, or install system-wide software without asking me.
+- `WORK`: an absolute folder to put the checkouts in, e.g. `~/src`.
+- `DSH_PROFILE`: the DSH profile to install into (normally `web`).
+- `DSH_RUNNING`: whether a `dsh web` server is running now, and how it was started (its command, cwd and `DSH_HOME`).
 
-Install:
-1. Prerequisites; record each version. All: Node 22.19 or newer, pnpm, python3, Docker, network access, and a built deepseek-harness checkout (https://github.com/deepseek-ai/deepseek-harness) beside the plugin, with a dsh version inside the plugin's packages/dsh-layerfs/package.json engines.dsh; if there is none, clone it there and run pnpm install && pnpm run build in it. macOS: Docker Desktop running. Linux: a Docker Engine, /dev/fuse, and a Store filesystem that is ext4, xfs or btrfs. Windows: WSL2 with a selected distribution (default Ubuntu) that has /dev/fuse, its own running Docker Engine (not Docker Desktop's Windows pipe), and Node 22.19 or newer at an absolute path. Keep at least 20 GiB free inside that Docker Engine. If something is missing that you cannot install, stop and tell me which.
-2. LayerFS checkouts at {{layerfs.commit}}: one on macOS or Linux; on Windows two of the same commit, one in WSL for the sealed bundle and one on Windows for the dsh Host (record core.autocrlf: the worker refuses a Windows SDK that differs from the bundle's, apart from line endings). In the checkout the Host uses, run npm install in api and npm --prefix api/agent/cli install; they only link packages.
-3. Runtime image: build it from the plugin's tools/runtime/Dockerfile in the Docker Engine the worker and Sandboxes use (on Windows, the WSL one), and record its sha256 image ID. Check it has cargo (docker run --rm <image> cargo --version): the Depot scenario needs it.
-4. LayerFS build. macOS and Windows: build the sealed Linux bundle with the LayerFS checkout's tools/worktree.py (register, prepare, build --platform linux --profile release; see docs/general/parallel-worktrees.md), on Windows inside WSL; record the printed build-linux-… folder and its manifest.json hash, and confirm it holds api/runtime/src/worker/server.js, layerfs-daemon and layerfs.node. Linux: build layerfs-daemon and the addon (the plugin README's step 1 recipe, or npm --prefix api run build:native), and record the daemon path and the layerfs.node dsh web will load.
-5. Plugin: in the dsh-layerfs checkout, with LAYERFS_SOURCE set to the Host's LayerFS checkout, run pnpm install, then pnpm run link:layerfs, then pnpm run build with DSH_SOURCE set to the deepseek-harness checkout (absolute paths). pnpm run check:layerfs must report the checkout "at the pinned commit".
-6. Plugin tests, each bounded at 120 s: pnpm test and pnpm run test:scenarios; on Windows also pnpm run test:windows.
-7. Profile: add the plugin to the default web profile as the plugin README's steps 3 and 4 describe, but without the DSH_HOME override. Its layerfs-host entry in cordis.patch.yml takes: image (your sha256, on Windows from the WSL Engine); bundle (macOS: the sealed bundle; Windows: its WSL path); wslDistribution (Windows only); daemon (Linux, required; elsewhere it defaults to the bundle's layerfs-daemon); volumes (Linux: Docker's volumes directory, which dsh web's user must be able to write). Keep containerPrefix at its default unless something else in that Docker Engine already uses layerfs- containers. On Linux, run dsh web as a user that can write Docker's volumes directory (such as root), with a home that user owns, or Init fails Unsupported.
-8. Start dsh web with the Node from step 1 (a login shell may pick an older one): pnpm --dir <deepseek-harness> dsh web --no-open --port 3080. GET /layerfs/status must report an empty missing list. Give me the printed http://127.0.0.1:3080/?token=… link.
-9. On the LayerFS page, open All projects: Docker must be green, with host and Docker free space shown. On macOS and Windows "Store calls · worker ready" must be green; if it is not, press its Start button once and tell me what happened.
+## Rules
 
-Run the scenario tests:
-10. Open the LayerFS page's Tests tab. It runs the LayerFS scripted model, which ships switched on: scripted agent runs through the real dsh agent loop, with no language model or API key. Press Run all once; it runs every scenario, up to 2 at once, five through the SDK and five through the layerfs command. Most take under a minute, Depot and Crew several minutes each; the whole run takes about 15 to 20 minutes. Don't press Run again while it is going.
-11. When every row has finished, tell me each scenario's result and time, and for a failure the reason its row shows. Check a failed run's session with node tools/checks/run.mjs <profile dir> <root session id> in the dsh-layerfs checkout, bounded at 120 s, and leave its project as it is.
+- Don't modify DeepSeek Harness or LayerFS sources. `dsh-layerfs` is a DSH plugin, and LayerFS is only built here, never edited.
+- Don't hand-edit the LayerFS home (found in `~/.layerfs`, or `LAYERFS_ROOT`). Only the DSH app (the Runtime → Change dialog or the host API) and the `layerfs` CLI change it.
+- Build LayerFS with **`--profile release`** in every step. Both build tools default to debug, and a debug daemon makes docker Workspaces several times slower.
+- Before restarting a running `dsh web`, or stopping a docker/Lima machine that has open Sandboxes or mounted Workspaces, tell me what will be interrupted and wait for my OK. Never unmount with `--discard` or remove Store contents.
+- Never print the `dsh web` URL token into chat or files.
+- Use Node ≥ 24. Every command that waits gets a timeout. Report failures with their output and don't retry blindly.
 
-Report every step with its command and outcome (PASS, FAIL, or NOT_RUN with the reason), the versions, the image ID, the bundle folder or daemon path, and the Tests tab table. If a step fails, stop and give me the exact error unless a rule above says to go on; don't retry it on your own.
+## Steps
+
+1. **Plugin.** In `WORK`:
+   - Clone `{{repository}}.git` (or fetch `main` and fast-forward if already cloned), check out commit `{{commit}}`, then run `npm install && node scripts/build.mjs`, `npx tsc -p tsconfig.json`, `node --test test/*.test.mjs`, and `dsh plugin --profile "$DSH_PROFILE" add link:$PWD`.
+   - Unit tests must all pass.
+
+2. **LayerFS at the tip.** Clone `https://github.com/Ephemeral-AI-Lab/layerfs` into `WORK/layerfs` if missing, fetch `origin main`, record `TIP=$(git -C "$WORK/layerfs" rev-parse origin/main)`, and add a detached worktree `WORK/layerfs-v2-tip` at `$TIP`.
+   - Read `WORK/layerfs-v2-tip/AGENTS.md` and `docs/general/parallel-worktrees.md`.
+   - Register the worktree with `python3 tools/worktree.py register --worktree "$WORK/layerfs-v2-tip" --owner dsh-layerfs-runtime --build-image … --runtime-image … --sandbox-image …` using the LayerFS images already on this host; keep the printed `resources.json` path as `R`.
+
+3. **Build the host pair and SDK addon** (keep the printed sealed build folder as `B`):
+   - `python3 tools/worktree.py build --resources "$R" --platform macos --profile release --features layerfs-cli/tls,layerfs-node/tls` (or `--platform linux` on Linux).
+
+4. **Build the Linux bundle** into `$WORK/layerfs-bundles/$TIP` (keep `<dest>/<version>/linux-<arch>` holding `bundle.json` as `BUNDLE`):
+   - `for s in daemon worker helper seal; do python3 tools/linux_bundle.py $s --resources "$R" --profile release --dest "$WORK/layerfs-bundles/$TIP" || break; done`
+
+5. **Prove it matches `origin/main` in release:**
+   - `"$B/layerfs" --version --json` (`commit == $TIP`, features include `machine`, `postgresql`, `tls`), `git ls-remote https://github.com/Ephemeral-AI-Lab/layerfs main` (still `$TIP`), and `grep -E '"profile"|"head"' "$BUNDLE/bundle.json"` (`"release"`, `head == $TIP`). If `main` moved during the build, restart from step 2.
+
+6. **SDK for agents** (in `dsh-layerfs`):
+   - `node scripts/install-sdk.mjs "$B"` (commit and dirty flag must match the pinned CLI).
+
+7. **Pin.** Assemble one build folder (`bin/layerfs`, `bin/layerfs-daemon`, `bundle/linux-<arch>/`):
+   - If `dsh web` is running: open DSH → LayerFS → Center → Settings → Runtime → **Change…** → Other build…, and give it the build folder (saves only the CLI path to `~/.layerfs/dsh/runtime.json`), then restart `dsh web` with my OK.
+   - If not running: start `dsh web` with `DSH_LAYERFS_CLI=<build>/bin/layerfs`.
+
+8. **Machines & verify.** For each docker or Lima machine, commit any dirty Workspace with my OK, unmount Workspaces, close Sandboxes, and stop/start the machine so it loads the new worker. Verify Runtime status shows `$TIP`, `layerfs file stat` succeeds via `~/.layerfs/dsh/bin/layerfs`, no "of another build" refusal occurs, and Logs shows `layerfs` entries.
+
+Report `$TIP`, `B`, `BUNDLE`, `--version --json`, bundle profile/head, SDK install output, pinned runtime id, restarted machines, test results, and any skipped steps.
