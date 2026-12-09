@@ -5,7 +5,6 @@
   "subtitle": "2.0 pre-release",
   "date": "2026-12-01",
   "prerelease": true,
-  "latest": false,
   "migration": {
     "banner": "2.0 breaks 1.1 code, homes and Stores",
     "label": "Migration guide (v2.0.0-rc.2)",

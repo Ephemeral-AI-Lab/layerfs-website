@@ -26,7 +26,6 @@ export interface ReleaseMeta {
   subtitle?: string;
   date: string;
   prerelease: boolean;
-  latest: boolean;
   migration?: {
     banner: string;
     label: string;
@@ -71,12 +70,16 @@ function replaceReleaseAssets(md: string): string {
   );
 }
 
+function escapeCell(text: string): string {
+  return text.replace(/\r?\n/g, ' ').replace(/(?<!\\)\|/g, '\\|');
+}
+
 function extraSectionsMd(meta: ReleaseMeta): string {
   const parts: string[] = [];
   if (meta.compatibility?.length) {
     parts.push('### 1.1.0 vs 2.0.0\n\n| Area | 1.1.0 | 2.0.0 |\n| --- | --- | --- |');
     for (const row of meta.compatibility) {
-      parts.push(`| **${row.area}** | ${row.before} | ${row.after} |`);
+      parts.push(`| **${escapeCell(row.area)}** | ${escapeCell(row.before)} | ${escapeCell(row.after)} |`);
     }
   }
   if (meta.knownLimits?.items.length) {
