@@ -4,8 +4,8 @@
 //
 //   node scripts/vendor-bench.mjs [--repo /data/src/layerfs-benchmark] [--ref adfa4f402] [--out data/bench/2.0.0]
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -102,16 +102,30 @@ for (const kind of ['speed', 'storage']) {
   manifest.push({ backend: 'deltabox', suite: kind, upstreamPath, localRel });
 }
 
-if (existsSync(out)) {
-  for (const sub of ['sqlite', 'postgresql', 'deltabox']) {
-    rmSync(join(out, sub), { recursive: true, force: true });
-  }
+const outRoot = resolve(out);
+mkdirSync(outRoot, { recursive: true });
+
+const sourceFile = join(outRoot, 'source.json');
+if (existsSync(sourceFile)) {
+  try {
+    const previous = JSON.parse(readFileSync(sourceFile, 'utf8'));
+    const nextFiles = new Set(manifest.map((item) => item.localRel));
+    if (Array.isArray(previous?.files)) {
+      for (const entry of previous.files) {
+        const rel = entry?.local;
+        if (typeof rel !== 'string' || !rel.endsWith('.md') || isAbsolute(rel) || nextFiles.has(rel)) continue;
+        const target = resolve(outRoot, rel);
+        if (target.startsWith(outRoot + sep)) {
+          rmSync(target, { force: true });
+        }
+      }
+    }
+  } catch {}
 }
-mkdirSync(out, { recursive: true });
 
 for (const item of manifest) {
   const content = git(repo, ['show', `${commit}:${item.upstreamPath}`]);
-  const dest = join(out, item.localRel);
+  const dest = join(outRoot, item.localRel);
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, content);
 }
@@ -131,5 +145,5 @@ const source = {
   })),
 };
 
-writeFileSync(join(out, 'source.json'), JSON.stringify(source, null, 2) + '\n');
+writeFileSync(sourceFile, JSON.stringify(source, null, 2) + '\n');
 console.log(`vendored ${manifest.length} reports from ${ref} (${shortCommit}) into ${out}`);

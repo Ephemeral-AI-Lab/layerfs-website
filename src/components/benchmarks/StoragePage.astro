@@ -31,7 +31,7 @@ const fmtBytes = (b: number) => b.toLocaleString('en-US');
 
   <SuiteHeader suite={SUITES['storage']} />
 
-  <div class="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+  <div class="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_410px]">
     {/* Primary column: SQLite */}
     <div class="min-w-0 space-y-8">
       {suiteMeta.map((meta) => {
@@ -162,24 +162,31 @@ const fmtBytes = (b: number) => b.toLocaleString('en-US');
               <h3 class="m-0 font-mono text-[12.5px] font-semibold text-ink">{meta.id} (PG pages)</h3>
               <a href={s.reportUrl} target="_blank" rel="noopener" class="font-mono text-[11px] text-blue no-underline hover:underline">report ↗</a>
             </div>
-            <table class="mt-2 w-full border-collapse font-mono text-[11.5px]">
-              <thead>
-                <tr class="border-b border-line-2 text-left text-[10.5px] text-faint">
-                  <th class="py-1 font-medium">Case</th>
-                  <th class="py-1 text-right font-medium">Stored MB</th>
-                  <th class="py-1 text-right font-medium">Raw ÷ stored</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.headline.map((row) => (
-                  <tr class="border-b border-line-2 last:border-0">
-                    <td class="py-1 font-medium text-ink-2">{row.case}</td>
-                    <td class="py-1 text-right text-ink tabular-nums">{row.storedMb.toFixed(2)}</td>
-                    <td class="py-1 text-right font-semibold text-blue tabular-nums">{row.rawOverStored}</td>
+            <div class="scrollbars mt-2 overflow-x-auto">
+              <table class="w-full min-w-[330px] border-collapse font-mono text-[11.5px]">
+                <thead>
+                  <tr class="border-b border-line-2 text-left text-[10.5px] text-faint">
+                    <th scope="col" class="py-1 pr-2 font-medium">Case</th>
+                    <th scope="col" class="py-1 px-1.5 text-right font-medium">Stored MB</th>
+                    <th scope="col" class="py-1 px-1.5 text-right font-medium">Raw ÷ stored</th>
+                    <th scope="col" class="py-1 pl-1.5 text-right font-medium">Whole-file unique</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {s.headline.map((row) => (
+                    <tr class="border-b border-line-2 last:border-0">
+                      <td class="py-1.5 pr-2 align-top font-medium text-ink-2">{row.case}</td>
+                      <td class="py-1.5 px-1.5 text-right align-top text-ink tabular-nums">{row.storedMb.toFixed(2)}</td>
+                      <td class="py-1.5 px-1.5 text-right align-top font-semibold text-blue tabular-nums">{row.rawOverStored}</td>
+                      <td class="py-1.5 pl-1.5 text-right align-top tabular-nums">
+                        <span class="block text-ink-2">{fmtMbFromB(row.wholeFileUniqueBytes)} MB</span>
+                        <span class="block text-[10px] text-ghost">{row.wholeFileUniqueRaw} B</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             {meta.id === 'compact' && (
               <div class="mt-2.5 space-y-1 border-t border-line-2 pt-2 font-mono text-[11px] text-muted">
                 {pg.compactDetails.map((c) => (
