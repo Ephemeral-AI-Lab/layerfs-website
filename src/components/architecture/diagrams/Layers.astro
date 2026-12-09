@@ -69,7 +69,7 @@ const flows = [
     stack.
   </desc>
   <defs>
-    <marker id="ly-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+    <marker id="ly-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0 0L8 4L0 8Z" fill={C.muted} />
     </marker>
   </defs>
@@ -96,15 +96,15 @@ const flows = [
     </g>
   ))}
 
-  <rect x="530" y="16" width="174" height="324" fill={C.termHead} stroke={C.line} stroke-width="1.2" />
-  <text x="544" y="38" font-size="10.5" letter-spacing="1" fill={C.ink} font-weight="600">CROSS-LAYER FLOWS</text>
-  <line x1="544" y1="50" x2="690" y2="50" stroke={C.line} />
+  <rect x="530" y="16" width="174" height="324" fill="#fff" stroke={C.ink} stroke-width="1.2" />
+  <rect x="530.6" y="16.6" width="172.8" height="28" fill={C.termHead} />
+  <text x="544" y="35" font-size="10.5" letter-spacing="1" fill={C.ink} font-weight="600">CROSS-LAYER FLOWS</text>
 
   {flows.map((f, k) => {
-    const y = 66 + k * 48;
+    const y = 60 + k * 48;
     return (
       <g>
-        <rect x="544" y={y} width="146" height="38" fill="#fff" stroke={C.line} />
+        <rect x="544" y={y} width="146" height="38" fill={C.term} stroke={C.line} />
         <text x="554" y={y + 16} font-size="10.5" fill={C.blue} font-weight="600">{f.name}</text>
         <text x="554" y={y + 30} font-size="9.5" fill={C.muted}>{f.desc}</text>
       </g>

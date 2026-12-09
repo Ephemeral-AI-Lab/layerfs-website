@@ -44,10 +44,10 @@ const routes = [
     the global Store directly.
   </desc>
   <defs>
-    <marker id="rt-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+    <marker id="rt-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0 0L8 4L0 8Z" fill={C.muted} />
     </marker>
-    <marker id="rt-arrow-blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+    <marker id="rt-arrow-blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0 0L8 4L0 8Z" fill={C.blue} />
     </marker>
   </defs>
@@ -101,5 +101,5 @@ const routes = [
   <text x="648" y="176" font-size="9.5" fill={C.ink2} text-anchor="middle">SQLite file or</text>
   <text x="648" y="190" font-size="9.5" fill={C.ink2} text-anchor="middle">PostgreSQL</text>
 
-  <text x="16" y="336" font-size="9.5" fill={C.muted}>Every call is attempted once; a lost reply after send reports Unknown and is never replayed.</text>
+  <text x="16" y="336" font-size="9.5" fill={C.muted}>Every call runs once; lost replies report Unknown (or Failed/Unavailable with attempted: true).</text>
 </svg>

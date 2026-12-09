@@ -1,5 +1,6 @@
 ---
-// A Workspace session in six steps (simplified from docs/architecture/flows/workspace.md).
+// A Workspace session in six steps (simplified from docs/architecture/flows/workspace.md),
+// drawn in the card style of SandboxWorkspace and ConflictLoop.
 import { C } from '../../docs/diagrams/palette';
 
 const W = 216;
@@ -9,50 +10,38 @@ const steps = [
   {
     n: '1',
     title: 'sandbox.create',
-    badge: 'once per Store',
-    badgeFill: C.termHead,
-    badgeColor: C.ink,
+    sub: 'once per Store',
     lines: ['Check support table & launch', 'Noise KK + Hello -> Ready', 'Daemon opens Store directly', 'Builds empty overlay template'],
   },
   {
     n: '2',
     title: 'workspace.mount',
-    badge: 'no tree copy',
-    badgeFill: C.bluePale,
-    badgeColor: C.blue,
+    sub: 'no tree copy',
     lines: ['Bind Branch (main refused)', 'Copy template -> <n>.sqlite', 'Open Store reader at snapshot', 'Instant: 0 files scanned'],
   },
   {
     n: '3',
     title: 'kernel attach',
-    badge: 'FUSE / NFSv3',
-    badgeFill: C.bluePale,
-    badgeColor: C.blue,
+    sub: 'FUSE / NFSv3',
     lines: ['Linux: FUSE (/dev/fuse)', 'Linux host: fusermount3', 'macOS host: loopback NFSv3', 'Exports base + overlay view'],
   },
   {
     n: '4',
-    title: 'file I/O',
-    badge: 'any process',
-    badgeFill: C.coralPale,
-    badgeColor: C.coralText,
+    title: 'ordinary file I/O',
+    sub: 'any process',
     lines: ['open, read, write, rename', 'Reads demand-fetch from Store', 'Mutations write <n>.sqlite', 'One short job lock per op'],
   },
   {
     n: '5',
     title: 'workspace.exec',
-    badge: 'optional',
-    badgeFill: C.termHead,
-    badgeColor: C.muted,
+    sub: 'optional · bash -c',
     lines: ['Runtime runs bash -c <cmd>', 'Daemon does not supervise', '≤ 1 MiB inline, else spilled', 'Cancel via workspace.cancel'],
   },
   {
     n: '6',
-    title: 'unmount',
-    badge: 'overlay deleted',
-    badgeFill: C.greenPale,
-    badgeColor: C.greenText,
-    lines: ['Refuses Dirty unless discard', 'Detach mount & drain calls', 'Close overlay & Store reader', 'Unlink <n>.sqlite; history safe'],
+    title: 'workspace.unmount',
+    sub: 'overlay + spilled logs',
+    lines: ['Refuses Dirty unless discard', 'Detach mount & drain calls', 'Close overlay & Store reader', 'Delete overlay & exec files'],
   },
 ] as const;
 
@@ -68,10 +57,10 @@ const pos = (i: number) => ({
     template; 2. workspace.mount binds a Branch and copies the template into a per-Workspace SQLite file without
     scanning the tree; 3. the daemon attaches FUSE on Linux or loopback NFSv3 on macOS; 4. ordinary file calls read
     from the Store base and write to the overlay; 5. workspace.exec runs bash commands directly in the mount; 6.
-    workspace.unmount detaches the mount and deletes only the disposable overlay file.
+    workspace.unmount detaches the mount and deletes the disposable overlay file and any spilled exec output files.
   </desc>
   <defs>
-    <marker id="ws-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+    <marker id="ws-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0 0L8 4L0 8Z" fill={C.muted} />
     </marker>
   </defs>
@@ -80,16 +69,12 @@ const pos = (i: number) => ({
     const { x, y } = pos(i);
     return (
       <g>
-        <rect x={x} y={y} width={W} height={H} fill={C.term} stroke={C.line} stroke-width="1.2" />
-        <rect x={x + 0.6} y={y + 0.6} width={W - 1.2} height="26" fill="#fff" />
-        <line x1={x} y1={y + 27} x2={x + W} y2={y + 27} stroke={C.line2} />
-        <text x={x + 10} y={y + 17.5} font-size="10.5" fill={C.ink} font-weight="600">{s.n}. {s.title}</text>
-        <rect x={x + W - 88} y={y + 5} width="80" height="16" fill={s.badgeFill} />
-        <text x={x + W - 48} y={y + 16} font-size="8.5" fill={s.badgeColor} text-anchor="middle" font-weight="600">{s.badge}</text>
+        <rect x={x} y={y} width={W} height={H} fill={C.term} stroke={C.line} />
+        <text x={x + 12} y={y + 22} font-size="12" fill={C.blue} font-weight="600">{s.n} {s.title}</text>
+        <text x={x + 12} y={y + 37} font-size="9.5" fill={C.muted}>{s.sub}</text>
         {s.lines.map((line, li) => (
-          <text x={x + 10} y={y + 46 + li * 18} font-size="9.5" fill={C.ink2}>{line}</text>
+          <text x={x + 12} y={y + 57 + li * 16} font-size="9.5" fill={C.ink2}>{line}</text>
         ))}
-        {/* Horizontal connectors */}
         {(i === 0 || i === 1 || i === 3 || i === 4) && (
           <line x1={x + W + 2} y1={y + H / 2} x2={x + W + GAP_X - 3} y2={y + H / 2} stroke={C.muted} stroke-width="1.4" marker-end="url(#ws-arrow)" />
         )}
@@ -97,10 +82,8 @@ const pos = (i: number) => ({
     );
   })}
 
-  {/* Connector from step 3 (row 1 right) down to step 4 (row 2 left) */}
   <path d="M596 138 V149 H124 V157" fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#ws-arrow)" />
 
-  {/* Bottom summary bar */}
   <rect x="16" y="294" width="688" height="24" fill={C.bluePale} stroke={C.blueLine} />
   <text x="360" y="310" font-size="10" fill={C.blue} text-anchor="middle">
     Effective view = committed Branch base (Store) + Workspace changes (disposable overlay)

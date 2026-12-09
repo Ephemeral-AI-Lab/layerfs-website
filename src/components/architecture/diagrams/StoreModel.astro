@@ -20,7 +20,7 @@ const branches = {
     delta packs.
   </desc>
   <defs>
-    <marker id="sm-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+    <marker id="sm-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0 0L8 4L0 8Z" fill={C.blue} />
     </marker>
   </defs>
@@ -36,17 +36,17 @@ const branches = {
   <text x="228" y="66" font-size="9.5" fill={C.muted}>LayerStack · own inode scope</text>
 
   {/* Fork curves */}
-  <g fill="none" stroke={C.ink} stroke-width="1.5">
-    <path d={`M238 ${MAIN_Y - 10} C238 126 248 ${branches.cart.y} 266 ${branches.cart.y} L386 ${branches.cart.y}`} />
-    <path d={`M344 ${branches.cart.y - 9} C344 96 354 ${branches['cart.1'].y} 372 ${branches['cart.1'].y} L386 ${branches['cart.1'].y}`} />
-    <path d={`M328 ${MAIN_Y + 10} C328 170 338 ${branches.fix.y} 356 ${branches.fix.y} L386 ${branches.fix.y}`} />
+  <g fill="none" stroke={C.ink} stroke-width="1.6">
+    <path d={`M238 ${MAIN_Y - 11} C238 126 248 ${branches.cart.y} 266 ${branches.cart.y} L386 ${branches.cart.y}`} />
+    <path d={`M344 ${branches.cart.y - 10} C344 96 354 ${branches['cart.1'].y} 372 ${branches['cart.1'].y} L386 ${branches['cart.1'].y}`} />
+    <path d={`M328 ${MAIN_Y + 11} C328 170 338 ${branches.fix.y} 356 ${branches.fix.y} L386 ${branches.fix.y}`} />
   </g>
 
   {/* main Layers */}
-  <line x1="138" y1={MAIN_Y} x2="328" y2={MAIN_Y} stroke={C.blue} stroke-width="2.2" />
+  <line x1="138" y1={MAIN_Y} x2="328" y2={MAIN_Y} stroke={C.blue} stroke-width="2.4" />
   {layers.map(([label, x]) => (
     <g>
-      <rect x={x - 11} y={MAIN_Y - 10} width="22" height="20" fill={C.blue} />
+      <rect x={x - 11} y={MAIN_Y - 11} width="22" height="22" fill={C.blue} />
       <text x={x} y={MAIN_Y + 3.5} font-size="9.5" fill="#fff" text-anchor="middle" font-weight="600">{label}</text>
     </g>
   ))}
@@ -56,8 +56,8 @@ const branches = {
   {Object.values(branches).map(({ y, commits }) =>
     commits.map(([label, x]) => (
       <g>
-        <circle cx={x} cy={y} r="9.5" fill="#fff" stroke={C.ink} stroke-width="1.5" />
-        <text x={x} y={y + 3} font-size="8.5" fill={C.ink} text-anchor="middle" font-weight="600">{label}</text>
+        <circle cx={x} cy={y} r="10.5" fill="#fff" stroke={C.ink} stroke-width="1.6" />
+        <text x={x} y={y + 3.3} font-size="9" fill={C.ink} text-anchor="middle" font-weight="600">{label}</text>
       </g>
     )),
   )}
@@ -74,14 +74,14 @@ const branches = {
   <rect x="478" y="48" width="212" height="158" fill="#fff" stroke={C.line} />
   <text x="492" y="66" font-size="10.5" fill={C.blue} font-weight="600">project: &lt;store&gt;/docs</text>
   <text x="492" y="82" font-size="9.5" fill={C.muted}>independent timeline</text>
-  <path d="M582 138 C582 114 592 104 610 104 L654 104" fill="none" stroke={C.ink} stroke-width="1.5" />
-  <line x1="538" y1="148" x2="582" y2="148" stroke={C.blue} stroke-width="2.2" />
-  <rect x="527" y="138" width="22" height="20" fill={C.blue} />
+  <path d="M582 137 C582 114 592 104 610 104 L654 104" fill="none" stroke={C.ink} stroke-width="1.6" />
+  <line x1="538" y1="148" x2="582" y2="148" stroke={C.blue} stroke-width="2.4" />
+  <rect x="527" y="137" width="22" height="22" fill={C.blue} />
   <text x="538" y="151.5" font-size="9.5" fill="#fff" text-anchor="middle" font-weight="600">L0</text>
-  <rect x="571" y="138" width="22" height="20" fill={C.blue} />
+  <rect x="571" y="137" width="22" height="22" fill={C.blue} />
   <text x="582" y="151.5" font-size="9.5" fill="#fff" text-anchor="middle" font-weight="600">L1</text>
-  <circle cx="654" cy="104" r="9.5" fill="#fff" stroke={C.ink} stroke-width="1.5" />
-  <text x="654" y="107" font-size="8.5" fill={C.ink} text-anchor="middle" font-weight="600">C1</text>
+  <circle cx="654" cy="104" r="10.5" fill="#fff" stroke={C.ink} stroke-width="1.6" />
+  <text x="654" y="107.3" font-size="9" fill={C.ink} text-anchor="middle" font-weight="600">C1</text>
   <text x="492" y="107.5" font-size="10.5" fill={C.ink}>draft</text>
   <text x="492" y="151.5" font-size="10.5" fill={C.blue} font-weight="600">main</text>
   <text x="492" y="188" font-size="9.5" fill={C.ghost}>fork writes 1 row; 0 copies</text>

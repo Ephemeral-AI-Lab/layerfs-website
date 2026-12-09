@@ -38,19 +38,19 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
   pg.sandbox ? 'in-process · Sandbox ok' : `in-process · no Sandbox (${pg.reason})`;
 ---
 <Header />
-<div class="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 px-4 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_220px] xl:gap-12">
+<div class="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 px-4 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_200px] lg:gap-12">
   <details class="rounded-card overflow-hidden border border-line bg-white lg:hidden">
     <summary class="cursor-pointer px-3 py-2.5 font-mono text-[13px] text-ink-2">On this page</summary>
-    <nav aria-label="Architecture sections" class="border-t border-line-2 px-3 py-3 font-mono text-[13px]">
-      <ul class="m-0 list-none space-y-1 p-0">
+    <nav aria-label="Architecture sections" class="border-t border-line-2 px-3 py-4 font-mono text-[12.5px]">
+      <ul class="m-0 list-none border-l border-line p-0">
         {toc.map((h) => (
-          <li><a href={'#' + h.id} class="block py-0.5 text-muted no-underline hover:text-blue">{h.text}</a></li>
+          <li><a href={'#' + h.id} class="-ml-px block border-l-2 border-transparent py-1 pl-3 text-muted no-underline hover:text-blue">{h.text}</a></li>
         ))}
       </ul>
     </nav>
   </details>
 
-  <article class="doc min-w-0 max-w-[800px]">
+  <article class="doc min-w-0 max-w-[760px]">
     <p class="eyebrow">Architecture</p>
     <h1>How LayerFS 2.0 works</h1>
     <p class="lede">
@@ -80,7 +80,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
           <tr><td><b>API</b></td><td>What can a program call, and where does it run?</td><td>Call table &amp; dispatcher, SDK (10 families), CLI, Node, MCP</td></tr>
         </tbody>
       </table></div>
-      <p class="text-[14.5px] text-muted">
+      <p class="font-mono text-[12.5px] text-muted">
         Deep dive: <a href={arch('README.md')} target="_blank" rel="noopener">Architecture guide</a> ·{' '}
         <a href={arch('glossary.md')} target="_blank" rel="noopener">Glossary</a>.
       </p>
@@ -107,7 +107,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
           <tr><td><b>Objects &amp; packs</b></td><td>Files below the cutoff (128 KiB default) are kept whole; larger files are split by content-defined chunking (8–32 KiB) and indexed with B+tree directories into delta-encoded, zstd-compressed packs.</td></tr>
         </tbody>
       </table></div>
-      <p class="text-[14.5px] text-muted">
+      <p class="font-mono text-[12.5px] text-muted">
         Deep dive: <a href={arch('core/objects/README.md')} target="_blank" rel="noopener">Objects</a> ·{' '}
         <a href={arch('core/files/README.md')} target="_blank" rel="noopener">Files</a> ·{' '}
         <a href={arch('core/history/README.md')} target="_blank" rel="noopener">History</a> ·{' '}
@@ -137,7 +137,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
           <tr><td><code>workspace.mount</code>, <code>commit</code>, <code>unmount</code>, <code>status</code></td><td>Sandbox daemon (dialed directly when forwarded, as on <code>host</code> or <code>lima</code>, otherwise via the worker).</td></tr>
         </tbody>
       </table></div>
-      <p class="text-[14.5px] text-muted">
+      <p class="font-mono text-[12.5px] text-muted">
         Deep dive: <a href={arch('flows/call.md')} target="_blank" rel="noopener">A call, end to end</a> ·{' '}
         <a href={arch('api/calls/README.md')} target="_blank" rel="noopener">Calls</a> ·{' '}
         <a href={arch('control/README.md#where-each-call-runs')} target="_blank" rel="noopener">Routing table</a>.
@@ -182,7 +182,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
           ))}
         </tbody>
       </table></div>
-      <p class="text-[14.5px] text-muted">
+      <p class="font-mono text-[12.5px] text-muted">
         Matrix generated from <code>control/SUPPORT.json</code>. Deep dive:{' '}
         <a href={arch('control/home/README.md')} target="_blank" rel="noopener">Home</a> ·{' '}
         <a href={arch('control/machines/README.md')} target="_blank" rel="noopener">Machines</a> ·{' '}
@@ -202,7 +202,8 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
         The daemon exports the combined view (committed base plus overlay rows) to the kernel over FUSE on Linux or
         loopback NFSv3 on macOS. Any process that sees the mount uses ordinary filesystem calls;{' '}
         <code>workspace.exec</code> launches <code>bash -c</code> in that directory without the daemon supervising it.
-        Terminal unmount deletes only <code>&lt;n&gt;.sqlite</code>.
+        Terminal unmount deletes <code>&lt;n&gt;.sqlite</code> and any spilled <code>workspace.exec</code> output files
+        (<code>stdout_file</code> / <code>stderr_file</code>), leaving committed history untouched.
       </p>
       <Figure caption="A Workspace session from sandbox.create to workspace.unmount. Committed history is never mutated by file I/O until Commit.">
         <WorkspaceSession />
@@ -215,7 +216,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
           <tr><td><b>Dirty unmount</b></td><td><code>workspace.unmount</code> refuses uncommitted overlay changes as <code>Dirty</code> unless <code>discard</code> is passed.</td></tr>
         </tbody>
       </table></div>
-      <p class="text-[14.5px] text-muted">
+      <p class="font-mono text-[12.5px] text-muted">
         Deep dive: <a href={arch('flows/workspace.md')} target="_blank" rel="noopener">A Workspace session</a> ·{' '}
         <a href={arch('engine/overlay/README.md')} target="_blank" rel="noopener">Overlay</a> ·{' '}
         <a href={arch('engine/kernel-routes/README.md')} target="_blank" rel="noopener">Kernel routes</a>.
@@ -242,7 +243,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
           <tr><td><code>branch.publish</code></td><td>Appends a Branch Commit as <code>main</code>'s next Layer by compare-and-set; refuses <code>Conflict</code> if <code>main</code> gained Layers since the Branch forked unless <code>--force</code> overwrites.</td></tr>
         </tbody>
       </table></div>
-      <p class="text-[14.5px] text-muted">
+      <p class="font-mono text-[12.5px] text-muted">
         Deep dive: <a href={arch('flows/commit.md')} target="_blank" rel="noopener">A Commit</a> ·{' '}
         <a href={arch('flows/merge.md')} target="_blank" rel="noopener">Fork and merge</a> ·{' '}
         <a href={arch('engine/commit/README.md')} target="_blank" rel="noopener">Commit</a> ·{' '}
@@ -264,10 +265,10 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
           <tr><td><b>Storage unit</b></td><td>One <code>store.sqlite</code> file on a single machine's local filesystem.</td><td>One PostgreSQL schema dialed by URL from any attached machine.</td></tr>
           <tr><td><b>Concurrency &amp; writer</b></td><td>WAL mode with <code>synchronous=NORMAL</code> and a per-directory writer lock; reads never block.</td><td>Single-writer row lane; a Workspace Commit pipelines from 54 round trips down to 3.</td></tr>
           <tr><td><b>Multi-machine</b></td><td>Bound to one machine; move between host and VMs explicitly with <code>store.move</code>.</td><td>Shared directly across any machines attached to the Store.</td></tr>
-          <tr><td><b>Compaction &amp; backups</b></td><td><code>store.compact</code> rewrites in place; <code>backup.*</code> copies the whole Store file to local, MinIO, or R2 buckets.</td><td><code>store.compact</code> supported; whole-Store <code>backup.*</code> is not supported on PostgreSQL.</td></tr>
+          <tr><td><b>Compaction &amp; backups</b></td><td>When rebuilding, <code>store.compact</code> builds an adjacent <code>&lt;store&gt;.compact</code> file, verifies it, and renames it into place (requiring space for the temporary copy); <code>backup.*</code> copies the whole Store file to local, MinIO, or R2 buckets.</td><td><code>store.compact</code> supported; whole-Store <code>backup.*</code> is not supported on PostgreSQL.</td></tr>
         </tbody>
       </table></div>
-      <p class="text-[14.5px] text-muted">
+      <p class="font-mono text-[12.5px] text-muted">
         Deep dive: <a href={arch('engine/store/README.md')} target="_blank" rel="noopener">Store</a> ·{' '}
         <a href={arch('control/stores-and-projects/sqlite-and-postgresql.md')} target="_blank" rel="noopener">SQLite and PostgreSQL</a> ·{' '}
         <a href={arch('control/backups/README.md')} target="_blank" rel="noopener">Backups</a>.
@@ -290,12 +291,12 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
         <tbody>
           <tr><td><code>Conflict</code></td><td>Branch head or <code>main</code> moved, or a three-way merge conflicted; merge first or inspect conflict markers.</td></tr>
           <tr><td><code>Busy</code> / <code>InUse</code></td><td>Another operation holds the entity lock or a live lease/Sandbox still uses the Store or machine; nothing changed.</td></tr>
-          <tr><td><code>Unresolved</code> / <code>Unknown</code></td><td>A prior operation's intent or reply could not be confirmed; inspect state or run <code>doctor</code> rather than retrying blindly.</td></tr>
+          <tr><td><code>Unresolved</code> / <code>Unknown</code> / <code>attempted: true</code></td><td>A prior operation's intent or reply could not be confirmed (<code>Unknown</code>, or <code>Failed</code> / <code>Unavailable</code> with <code>outcome: "unknown"</code> and <code>attempted: true</code> after a daemon or runtime loss); inspect state or run <code>doctor</code> rather than retrying blindly.</td></tr>
           <tr><td><code>Dirty</code></td><td>A Workspace has uncommitted overlay changes; commit them or pass <code>discard</code> to unmount.</td></tr>
           <tr><td><code>Unavailable</code> / <code>Unsupported</code></td><td>Worker, daemon, or database unreachable, or an operation disallowed by the support table or platform rules.</td></tr>
         </tbody>
       </table></div>
-      <p class="text-[14.5px] text-muted">
+      <p class="font-mono text-[12.5px] text-muted">
         Deep dive: <a href={arch('api/calls/errors-and-events.md')} target="_blank" rel="noopener">Errors and events</a> ·{' '}
         <a href={arch('control/doctor/README.md')} target="_blank" rel="noopener">Doctor</a>.
       </p>
@@ -312,14 +313,14 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
         <thead><tr><th>Area</th><th>Guarantee or limit</th></tr></thead>
         <tbody>
           <tr><td><b>Power-loss durability</b></td><td>SQLite runs WAL with <code>synchronous=NORMAL</code> (PostgreSQL defaults to <code>synchronous_commit=local</code>). No power-loss guarantee is claimed; an OS crash can lose recent commits since the last checkpoint.</td></tr>
-          <tr><td><b>Single attempt</b></td><td>No call retries, refreshes, or replays. Waiting on admission or locks is readiness, not a retry; a lost reply after sending returns <code>Unknown</code>.</td></tr>
+          <tr><td><b>Single attempt</b></td><td>No call retries, refreshes, or replays. Waiting on admission or locks is readiness, not a retry; an unconfirmed reply after sending reports <code>Unknown</code>, or <code>Failed</code> / <code>Unavailable</code> (<code>outcome: "unknown"</code>) with <code>attempted: true</code> on daemon or runtime loss.</td></tr>
           <tr><td><b>Windows</b></td><td>No native Sandbox backend (Docker over WSL2 is not designed yet). SQLite Store calls route via a WSL2 worker, or run LayerFS directly inside WSL2.</td></tr>
           <tr><td><b>Mounts &amp; host mode</b></td><td>Default 16 Workspaces per Sandbox daemon; <code>main</code> cannot be mounted; <code>--host</code> mode cannot run as root; <code>--host --writeback</code> is unsupported on macOS (NFS).</td></tr>
           <tr><td><b>Exec &amp; read bounds</b></td><td><code>workspace.exec</code> buffers up to 1 MiB per stream in memory and spills longer streams to disk (returning the last 1 MiB and path; output is never live-streamed). <code>file.read</code> caps at 2,000 lines / 48 KiB; messages cap at 4,096 bytes.</td></tr>
           <tr><td><b>2.0 compatibility</b></td><td>Homes and Stores from 1.1.0 are intentionally refused with no automatic migration; start a fresh home and Store for 2.0.</td></tr>
         </tbody>
       </table></div>
-      <p class="text-[14.5px] text-muted">
+      <p class="font-mono text-[12.5px] text-muted">
         Deep dive: <a href={`${GH}/versioned/2.0.0/limitations.md`} target="_blank" rel="noopener">2.0.0 limitations</a>.
       </p>
     </section>
