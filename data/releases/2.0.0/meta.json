@@ -1,0 +1,83 @@
+{
+  "version": "2.0.0-rc.2",
+  "tag": "v2.0.0-rc.2",
+  "title": "LayerFS v2.0.0-rc.2",
+  "subtitle": "2.0 pre-release",
+  "date": "2026-12-01",
+  "prerelease": true,
+  "migration": {
+    "banner": "2.0 breaks 1.1 code, homes and Stores",
+    "label": "Migration guide (v2.0.0-rc.2)",
+    "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0-rc.2/docs/versioned/2.0.0/migration.md"
+  },
+  "compatibility": [
+    {
+      "area": "Packages",
+      "before": "`@layerfs/agent`, `@layerfs/backend`, `@layerfs/runtime`, Node `@layerfs/cli`",
+      "after": "`@layerfs/node`, Python `layerfs`, native `layerfs` command (npm `@layerfs/cli` wraps it)"
+    },
+    {
+      "area": "Entry points",
+      "before": "`LayerFS.open`, `LayerFS.init`, `LAYERFS_*` settings",
+      "after": "Client on a home, `store.create`, `project.init`; settings from `LAYERFS_ROOT` and home records"
+    },
+    {
+      "area": "Names & args",
+      "before": "`fs.*`, implicit project, camelCase results",
+      "after": "`file.*`, `\"<store>/<project>\"` in every call, snake_case results; old names refused with no alias"
+    },
+    {
+      "area": "Sandboxes & Workspaces",
+      "before": "Numbered per project; `workspace.mount(sandbox, branch)`",
+      "after": "Named Sandbox bound to no project; `workspace.mount(project, branch, { sandbox | host })`; mounting `main` refused"
+    },
+    {
+      "area": "Homes & Stores",
+      "before": "1.1.0 home layout; SQLite schema v1",
+      "after": "1.1.0 homes and 1.x Stores refused at open (no conversion); `store upgrade` only for earlier 2.0 dev builds"
+    },
+    {
+      "area": "Store profile",
+      "before": "Disposable (`synchronous=OFF`)",
+      "after": "Normal (`synchronous=NORMAL`); no power-loss guarantee claimed"
+    },
+    {
+      "area": "Backend facade & trace",
+      "before": "`@layerfs/backend`, `process.*`, event streams",
+      "after": "Removed; `workspace.status`, six doctors and `on_progress` remain"
+    },
+    {
+      "area": "Platforms",
+      "before": "Linux in-process; macOS and Windows via worker",
+      "after": "macOS (`macos-host` NFS, `docker`, `apple-container`, `lima`), Linux (`linux-host` FUSE, `docker`), Windows (WSL2 worker, no Sandbox)"
+    }
+  ],
+  "knownLimits": {
+    "lead": "From the rc.2 release record; see the",
+    "linkLabel": "full limitations page",
+    "linkUrl": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0-rc.2/docs/versioned/2.0.0/limitations.md",
+    "items": [
+      "No power-loss guarantee (Normal profile enabled ahead of its safety gate; Durable is disabled).",
+      "`workspace exec` output arrives after the command ends; streams over 1 MiB return the last 1 MiB plus the file holding all of it.",
+      "A cancelled call runs to completion on its native thread; a cancel taken by a worker that never answers has no time limit.",
+      "No Sandbox on Windows; host mode is refused on Windows and as root; `--host --writeback` is refused on macOS.",
+      "Backups of PostgreSQL Stores are not built (use PostgreSQL's own tools).",
+      "Linux artifacts require glibc 2.39 or later; the npm packages are Linux x64 only.",
+      "Kernel writeback is opt-in and stays off by default."
+    ]
+  },
+  "links": [
+    {
+      "label": "GitHub release",
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/releases/tag/v2.0.0-rc.2"
+    },
+    {
+      "label": "Release record",
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0-rc.2/docs/release-notes/2.0.0/README.md"
+    },
+    {
+      "label": "2.0.0 manual",
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0-rc.2/docs/versioned/2.0.0/README.md"
+    }
+  ]
+}

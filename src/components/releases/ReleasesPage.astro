@@ -1,12 +1,206 @@
 ---
-// The changelog: one entry per version, with what changed, what broke and how to upgrade.
-// A placeholder until the page is designed.
 import Header from '../Header.astro';
+import Toc from '../docs/Toc.astro';
+import { GITHUB } from '../nav';
+import { latestRelease, prerelease, previews, releases } from './releases';
+
+const toc = [
+  ...releases.map((r) => ({
+    id: r.id,
+    text: r.prerelease ? `${r.tag} (pre-release)` : r.tag,
+  })),
+  { id: 'developer-preview', text: '0.1.0–0.1.7' },
+];
+
+const migration = prerelease?.migration ?? latestRelease?.migration;
 ---
 <Header />
-<section aria-labelledby="releases-title" class="mx-auto flex min-h-[60vh] max-w-[1440px] flex-col justify-center gap-3 px-4 py-16 sm:px-8">
-  <p class="m-0 font-mono text-[13px] tracking-[0.12em] text-blue uppercase">Releases</p>
-  <h1 id="releases-title" class="m-0 text-[clamp(32px,4vw,52px)] leading-tight font-semibold tracking-tight">Releases</h1>
-  <p class="m-0 max-w-[60ch] text-[17px] text-muted">What changed in each version and how to upgrade.</p>
-  <p class="m-0 font-mono text-[13px] text-ghost">Coming soon.</p>
-</section>
+<div class="mx-auto max-w-[1440px] px-4 pt-8 pb-16 sm:px-8 sm:pt-10">
+  <header class="max-w-[820px]">
+    <p class="m-0 font-mono text-[12.5px] tracking-[0.12em] text-blue uppercase">Releases</p>
+    <h1 class="mt-1.5 mb-2 text-[clamp(30px,4vw,46px)] leading-tight font-semibold tracking-tight text-ink">Changelog</h1>
+    <p class="m-0 max-w-[65ch] text-[17px] leading-relaxed text-muted">
+      What changed in each version, what broke, what was verified, and how to upgrade.
+    </p>
+
+    <div class="mt-4 flex flex-wrap items-center gap-2 font-mono text-[12.5px]">
+      {prerelease && (
+        <a
+          href={`#${prerelease.id}`}
+          class="inline-flex items-center gap-1.5 rounded-ui border border-dashed border-[#D9A441] bg-[#FDF6E6] px-2.5 py-1 text-[#7A5410] no-underline transition-colors hover:border-[#B8502C]"
+        >
+          <span>Pre-release: {prerelease.tag}</span>
+        </a>
+      )}
+      {latestRelease && (
+        <a
+          href={`#${latestRelease.id}`}
+          class="inline-flex items-center gap-1.5 rounded-ui border border-[#B9C9E8] bg-blue-pale px-2.5 py-1 text-blue no-underline transition-colors hover:border-blue"
+        >
+          <span>Latest: {latestRelease.tag}</span>
+        </a>
+      )}
+      <a
+        href={`${GITHUB}/releases`}
+        target="_blank"
+        rel="noopener"
+        class="inline-flex items-center gap-1 rounded-ui border border-line bg-white px-2.5 py-1 text-ink-2 no-underline transition-colors hover:border-blue hover:text-blue"
+      >
+        GitHub Releases <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+
+    {migration && (
+      <p
+        role="note"
+        class="mt-5 mb-0 rounded-card border border-line border-l-[3px] border-l-coral bg-coral-pale px-4 py-3 text-[15px] leading-relaxed text-ink-2"
+      >
+        <b class="font-semibold text-ink">{migration.banner}.</b>{' '}
+        Nothing converts automatically: 1.1.0 homes and 1.x Stores are refused at open.{' '}
+        <a
+          href={migration.url}
+          target="_blank"
+          rel="noopener"
+          class="font-medium text-blue underline decoration-[#2F5BB555] underline-offset-3 hover:decoration-current"
+        >
+          {migration.label} →
+        </a>
+      </p>
+    )}
+  </header>
+
+  <nav aria-label="Jump to version" class="mt-6 flex flex-wrap gap-1.5 lg:hidden">
+    {toc.map((item) => (
+      <a
+        href={`#${item.id}`}
+        class="rounded-ui border border-line bg-white px-2.5 py-1 font-mono text-[12px] text-ink-2 no-underline hover:border-blue hover:text-blue"
+      >
+        {item.text}
+      </a>
+    ))}
+  </nav>
+
+  <div class="mt-8 grid grid-cols-1 gap-8 lg:mt-10 lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-12">
+    <aside class="hidden lg:block">
+      <div class="sticky top-6">
+        <Toc toc={toc} />
+      </div>
+    </aside>
+
+    <div class="min-w-0 max-w-[820px] space-y-8">
+      {releases.map((r) => (
+        <section
+          id={r.id}
+          aria-labelledby={`${r.id}-title`}
+          class="scroll-mt-6 rounded-card border border-line bg-white p-6 shadow-[0_1px_0_#E2DED6] sm:p-8"
+        >
+          <header class="border-b border-line-2 pb-5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="rounded-tag bg-tab px-2 py-0.5 font-mono text-[12.5px] font-medium text-ink">{r.tag}</span>
+              {r.prerelease && (
+                <span class="rounded-tag border border-dashed border-[#D9A441] bg-[#FDF6E6] px-2 py-0.5 font-mono text-[11.5px] font-medium text-[#7A5410]">
+                  pre-release
+                </span>
+              )}
+              {r.id === latestRelease?.id && (
+                <span class="rounded-tag bg-[#E3F2EA] px-2 py-0.5 font-mono text-[11.5px] font-medium text-green-text">
+                  latest
+                </span>
+              )}
+              <time datetime={r.date} class="ml-auto font-mono text-[12.5px] text-ghost">{r.date}</time>
+            </div>
+            <h2
+              id={`${r.id}-title`}
+              class="mt-3 mb-0 text-[clamp(22px,2.4vw,28px)] leading-tight font-semibold tracking-tight text-ink"
+            >
+              {r.title}
+              {r.subtitle && <span class="font-normal text-muted"> — {r.subtitle}</span>}
+            </h2>
+          </header>
+
+          <div class="release-body doc mt-5" set:html={r.html} />
+
+          <footer class="mt-6 flex flex-wrap items-center gap-2 border-t border-line-2 pt-4">
+            <span class="mr-1 font-mono text-[11.5px] tracking-[0.04em] text-ghost uppercase">Pinned</span>
+            {r.links.map((l) => (
+              <a
+                href={l.url}
+                target="_blank"
+                rel="noopener"
+                class="rounded-ui border border-line bg-term px-2.5 py-1 font-mono text-[12px] text-ink-2 no-underline transition-colors hover:border-blue hover:text-blue"
+              >
+                {l.label} <span aria-hidden="true">↗</span>
+              </a>
+            ))}
+          </footer>
+        </section>
+      ))}
+
+      <section
+        id="developer-preview"
+        aria-labelledby="developer-preview-title"
+        class="scroll-mt-6 rounded-card border border-line bg-white p-6 shadow-[0_1px_0_#E2DED6] sm:p-8"
+      >
+        <header class="border-b border-line-2 pb-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-tag bg-tab px-2 py-0.5 font-mono text-[12.5px] font-medium text-ink">0.1.0–0.1.7</span>
+            <span class="rounded-tag bg-[#F0EEE8] px-2 py-0.5 font-mono text-[11.5px] text-faint">archive</span>
+          </div>
+          <h2 id="developer-preview-title" class="mt-3 mb-1 text-[22px] leading-tight font-semibold tracking-tight text-ink">
+            Developer Preview
+          </h2>
+          <p class="m-0 text-[15px] leading-relaxed text-muted">
+            Early 0.1.x releases before LayerFS 1.0.0. Each row opens its GitHub release.
+          </p>
+        </header>
+
+        <ul class="m-0 mt-2 list-none divide-y divide-line-2 p-0">
+          {previews.map((p) => (
+            <li class="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3">
+              <span class="w-16 flex-none font-mono text-[13px] font-medium text-ink">{p.tag}</span>
+              <a
+                href={p.url}
+                target="_blank"
+                rel="noopener"
+                class="min-w-0 flex-1 text-[15px] text-blue underline decoration-[#2F5BB555] underline-offset-3 hover:decoration-current"
+              >
+                {p.title}
+              </a>
+              <time datetime={p.date} class="ml-auto flex-none font-mono text-[12.5px] text-ghost">{p.date}</time>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  </div>
+</div>
+
+<style>
+  :global(.release-body > :first-child) {
+    margin-top: 0;
+  }
+  :global(.release-body blockquote) {
+    margin: 14px 0;
+    padding: 10px 14px;
+    border-left: 3px solid var(--color-coral);
+    border-radius: 0 var(--radius-ui) var(--radius-ui) 0;
+    background: var(--color-coral-pale);
+    font-size: 15px;
+  }
+  :global(.release-body blockquote p:last-child) {
+    margin-bottom: 0;
+  }
+  :global(.release-body td:first-child) {
+    white-space: normal;
+  }
+  :global(.release-body .release-video) {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    height: auto;
+    margin: 16px 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    background: var(--color-paper);
+  }
+</style>
