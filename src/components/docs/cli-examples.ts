@@ -14,6 +14,10 @@ export const cliExamples: Record<string, Record<string, CliStep[]>> = {
         out: '{"commit":"328cf399…"}\n{"commit":"12876f06…"}\n{"commit":"129313f0…"}',
       },
       {
+        cmd: 'layerfs branch fork shop/site left main\nlayerfs branch fork shop/site right main\nlayerfs file edit shop/site left /docs/a.txt --old-string one --new-string uno -m "left edits a"\nprintf \'from right\\n\' | layerfs file write shop/site right /right.txt -m "right adds a file"',
+        out: '{"commit":"328cf399…"}\n{"commit":"328cf399…"}\n{"commit":"12302927…"}\n{"commit":"12d58474…"}',
+      },
+      {
         cmd: 'layerfs branch merge shop/site left right --into merged -m "merge left and right"\nlayerfs branch publish shop/site merged',
         out: '{"commit":"12603974…"}\n{"commit":"3290100c…"}',
       },

@@ -20,7 +20,12 @@ export const opExamples: Record<string, Example[]> = {
           out: '{ commit: "129313f0…" }',
         },
         {
-          say: 'Merge two Branches into a new Branch and publish to main.',
+          say: 'Fork two independent Branches from main and make non-conflicting changes on each.',
+          call: 'await lfs.branch.fork("shop/site", "left", "main");\nawait lfs.branch.fork("shop/site", "right", "main");\nawait lfs.file.edit("shop/site", "left", "/docs/a.txt", { old_string: "one", new_string: "uno", message: "left edits a" });\nawait lfs.file.write("shop/site", "right", "/right.txt", "from right\\n", { message: "right adds a file" });',
+          out: '{ commit: "12d58474…" }',
+        },
+        {
+          say: 'Merge the two Branches into a new Branch and publish to main.',
           call: 'await lfs.branch.merge("shop/site", "left", "right", { into: "merged", message: "merge left and right" });\nawait lfs.branch.publish("shop/site", "merged");',
           out: '{ commit: "3290100c…" }',
         },

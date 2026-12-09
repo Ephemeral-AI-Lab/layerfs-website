@@ -72,9 +72,14 @@ const constructors: [string, string, string][] = [
     '<b>Replaced.</b> 1.1.0 env vars are ignored; only <code>LAYERFS_ROOT</code> and trace/log tags are read.',
   ],
   [
-    '1.1.0 homes and Stores',
+    '1.1.0 homes',
     'Refused <code>Unsupported</code>',
     '<b>Not converted.</b> Fix: <code>mv &lt;home&gt; &lt;home&gt;.old &amp;&amp; layerfs home init</code>.',
+  ],
+  [
+    'Pre-2.0 Stores',
+    'Refused <code>Unsupported</code>',
+    '<b>Not converted.</b> Remove a SQLite Store (<code>store remove &lt;store&gt;</code>) or disconnect a PostgreSQL Store (<code>store disconnect &lt;store&gt;</code>); follow the refusal\'s returned <code>fix</code>.',
   ],
 ];
 
@@ -145,8 +150,11 @@ const behavior: [string, string][] = [
       <a href={`${REPO_URL}/tree/v1.1.0`} target="_blank" rel="noopener"><code>v1.1.0</code> tag on GitHub</a>.
     </p>
     <p class="note warn">
-      <b>No automatic upgrade for 1.1.0 homes:</b> any 2.0 call pointed at a 1.1.0 home or Store refuses{' '}
+      <b>No automatic upgrade for 1.1.0 homes or pre-2.0 Stores:</b> any 2.0 call on a 1.1.0 home refuses{' '}
       <code>Unsupported</code> with <code>fix: mv &lt;home&gt; &lt;home&gt;.old &amp;&amp; layerfs home init</code>.
+      Pre-2.0 Stores also refuse <code>Unsupported</code> — SQLite Stores return <code>store remove &lt;store&gt;</code>{' '}
+      and PostgreSQL Stores return <code>store disconnect &lt;store&gt;</code>; follow the specific refusal's{' '}
+      <code>fix</code> rather than relocating the home.
     </p>
   </section>
 

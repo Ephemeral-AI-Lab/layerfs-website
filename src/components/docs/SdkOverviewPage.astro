@@ -189,9 +189,10 @@ const ghBlob = (path: string) => `${REPO_URL}/blob/${GITHUB_TAG}/${path}`;
         options or extra positionals fail <code>InvalidInput</code> before opening the home.
       </li>
       <li>
-        <b>Folder scope:</b> pass <code>scope: &#123; project, folder, branch? &#125;</code> to <code>client()</code>{' '}
-        (or <code>--scope</code> / <code>--scope-project</code> / <code>--scope-branch</code> in CLI/MCP) to confine a
-        client to one project, path prefix, and optional Branch namespace.
+        <b>Folder scope:</b> pass <code>scope: &#123; project, folder, branch? &#125;</code> to <code>client()</code>,{' '}
+        <code>--scope</code> / <code>--scope-project</code> / <code>--scope-branch</code> in the CLI, or{' '}
+        <code>--scope-folder</code> / <code>--scope-project</code> / <code>--scope-branch</code> in MCP to confine
+        a client to one project, path prefix, and optional Branch namespace.
       </li>
       <li>
         <b>Closing idle Stores:</b> call synchronous <code>close()</code> before a Node process exits to release open
@@ -295,8 +296,9 @@ const ghBlob = (path: string) => `${REPO_URL}/blob/${GITHUB_TAG}/${path}`;
       ))}.
     </p>
     <p class="note">
-      Progress events mark phase entry only — never completion. Only the call's return value (or refusal) settles the
-      result.
+      A single phase may emit multiple count updates (for example <code>done</code> advancing during{' '}
+      <code>project.export</code>), and events never confirm completion — only the call's return value (or refusal)
+      settles the result.
     </p>
     <p>
       <code>workspace.exec</code> collects output until the command exits: streams up to <b>1 MiB</b> return inline in{' '}
