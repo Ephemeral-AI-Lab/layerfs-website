@@ -24,10 +24,10 @@ export const ideas: Idea[] = [
   {
     id: 'decentralized',
     title: 'Decentralized Agents',
-    claim: 'Agents on different computers share one serverless Store.',
+    claim: 'Agents on one host or across machines share one Store.',
     points: [
-      ['Shared storage', 'Every agent commits to one Store, with no DB server.'],
-      ['Distributed computing', 'Each agent runs on its own computer.'],
+      ['Shared storage', 'One Store: serverless SQLite locally, or PostgreSQL across machines.'],
+      ['Distributed computing', 'Each agent runs in its own Sandbox or computer.'],
     ],
     color: '#2F5BB5',
     path: 'M0 0h2v2H0zM6 0h2v2H6zM0 6h2v2H0zM6 6h2v2H6zM3 3h2v2H3zM2 2h1v1H2zM5 2h1v1H5zM2 5h1v1H2zM5 5h1v1H5z',
@@ -58,11 +58,11 @@ export const ideas: Idea[] = [
   {
     id: 'storage',
     title: 'Ultra Storage Optimization',
-    claim: '10 copies compress into 0.31.',
+    claim: '10 copies compress into 0.31 (LayerFS 1.0.0).',
     points: [
       ['Dedup', 'Each content chunk is stored once.'],
       ['Compression', 'The stored chunks shrink further.'],
-      ['Ratio', '10 copies → 1.05 dedup → 0.31 compression wtf???'],
+      ['Ratio (1.0.0)', '10 copies → 1.05 dedup → 0.31 compression wtf???'],
     ],
     color: '#B8502C',
     path: 'M0 1h8v1H0zM0 4h5v1H0zM0 7h2v1H0z',
@@ -96,10 +96,10 @@ export const ideas: Idea[] = [
     id: 'immutable',
     supporting: true,
     title: 'Append-only Objects',
-    claim: 'Saved objects are never rewritten. The Store only grows.',
+    claim: 'Saved objects are never rewritten; store.compact reclaims dead bytes.',
     points: [
       ['Content-addressed', 'An object is named by the hash of its bytes.'],
-      ['Sealed', 'A written pack is never updated or deleted.'],
+      ['Sealed', 'A written pack is never updated in place; compaction rebuilds to reclaim.'],
       ['Safe to share', 'Branches share objects; readers never wait for the writer.'],
     ],
     color: '#2A6E52',
