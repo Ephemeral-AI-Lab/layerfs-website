@@ -1,0 +1,105 @@
+---
+// Call routing: three front ends enter one dispatcher, read home records, and route each
+// call once to the caller's process, a machine worker, or a Sandbox daemon.
+import { C } from '../../docs/diagrams/palette';
+
+const routes = [
+  {
+    y: 20,
+    h: 82,
+    tag: 'ROUTE 1 · IN CALLER PROCESS',
+    title: 'Local & PostgreSQL calls',
+    lines: ['home.*, machine.*, backup.*', 'PostgreSQL Store calls & local SQLite'],
+    fill: '#fff',
+    stroke: C.ink,
+    tagColor: C.blue,
+  },
+  {
+    y: 120,
+    h: 88,
+    tag: 'ROUTE 2 · MACHINE WORKER',
+    title: 'Guest kernel & exec (127.0.0.1 + secret)',
+    lines: ['SQLite Store calls in VMs / containers', 'sandbox.create & workspace.exec'],
+    fill: C.term,
+    stroke: C.line,
+    tagColor: C.coralText,
+  },
+  {
+    y: 226,
+    h: 88,
+    tag: 'ROUTE 3 · SANDBOX DAEMON',
+    title: 'Workspace mount / commit (TCP + Noise KK)',
+    lines: ['Direct when forwarded (host, lima); else via worker', 'Serves FUSE / NFS mounts · no Store calls'],
+    fill: C.bluePale,
+    stroke: C.blueLine,
+    tagColor: C.blue,
+  },
+] as const;
+---
+<svg viewBox="0 0 720 348" role="img" aria-labelledby="rt-title rt-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
+  <title id="rt-title">Where each call executes</title>
+  <desc id="rt-desc">
+    Calls from the layerfs CLI, Node package, and MCP server enter one dispatcher that checks arguments and reads home
+    records, then routes the call once to the caller's process, a machine worker, or a Sandbox daemon. All three open
+    the global Store directly.
+  </desc>
+  <defs>
+    <marker id="rt-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill={C.muted} />
+    </marker>
+    <marker id="rt-arrow-blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill={C.blue} />
+    </marker>
+  </defs>
+
+  {/* Front ends */}
+  <rect x="16" y="20" width="174" height="106" fill={C.ink} />
+  <text x="30" y="42" font-size="10.5" letter-spacing="1" fill="#C9CFDA" font-weight="600">FRONT ENDS</text>
+  <text x="30" y="64" font-size="11" fill="#fff">layerfs (CLI)</text>
+  <text x="30" y="84" font-size="11" fill="#fff">@layerfs/node</text>
+  <text x="30" y="104" font-size="11" fill="#fff">@layerfs/mcp</text>
+
+  <line x1="103" y1="127" x2="103" y2="152" stroke={C.muted} stroke-width="1.4" marker-end="url(#rt-arrow)" />
+
+  {/* Dispatcher + Home */}
+  <rect x="16" y="156" width="174" height="158" fill="#fff" stroke={C.ink} stroke-width="1.2" />
+  <rect x="16.6" y="156.6" width="172.8" height="26" fill={C.termHead} />
+  <text x="28" y="173" font-size="10.5" letter-spacing="0.8" fill={C.ink} font-weight="600">DISPATCHER</text>
+  <text x="28" y="200" font-size="10" fill={C.ink2}>1. check args &amp; scope</text>
+  <text x="28" y="220" font-size="10" fill={C.ink2}>2. open home records</text>
+  <text x="28" y="236" font-size="9.5" fill={C.muted}>   (machine, store, sandbox)</text>
+  <text x="28" y="258" font-size="10" fill={C.ink2}>3. choose route once</text>
+  <text x="28" y="278" font-size="9.5" fill={C.coralText}>4. one attempt · no retry</text>
+  <text x="28" y="298" font-size="9.5" fill={C.muted}>snake_case answer / fix</text>
+
+  {/* Arrows from Dispatcher to 3 routes */}
+  <path d="M190 198 C214 198 210 61 232 61" fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#rt-arrow)" />
+  <path d="M190 218 C214 218 214 164 232 164" fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#rt-arrow)" />
+  <path d="M190 242 C214 242 214 270 232 270" fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#rt-arrow)" />
+
+  {/* Three destination boxes */}
+  {routes.map((r) => (
+    <g>
+      <rect x="236" y={r.y} width="318" height={r.h} fill={r.fill} stroke={r.stroke} stroke-width="1.2" />
+      <text x="250" y={r.y + 19} font-size="9.5" letter-spacing="0.8" fill={r.tagColor} font-weight="600">{r.tag}</text>
+      <text x="250" y={r.y + 37} font-size="10.5" fill={C.ink} font-weight="600">{r.title}</text>
+      {r.lines.map((line, i) => (
+        <text x="250" y={r.y + 55 + i * 15} font-size="9.5" fill={C.muted}>{line}</text>
+      ))}
+    </g>
+  ))}
+
+  {/* Arrows to Store */}
+  <path d="M554 61 C580 61 576 142 590 144" fill="none" stroke={C.blue} stroke-width="1.4" marker-end="url(#rt-arrow-blue)" />
+  <line x1="554" y1="164" x2="588" y2="164" stroke={C.blue} stroke-width="1.4" marker-end="url(#rt-arrow-blue)" />
+  <path d="M554 270 C580 270 576 186 590 184" fill="none" stroke={C.blue} stroke-width="1.4" marker-end="url(#rt-arrow-blue)" />
+
+  {/* Store */}
+  <path d="M592 122 Q648 108 704 122 V206 Q648 220 592 206 Z" fill={C.bluePale} stroke={C.blue} stroke-width="1.4" />
+  <path d="M592 122 Q648 136 704 122" fill="none" stroke={C.blue} stroke-width="1.4" />
+  <text x="648" y="160" font-size="12" fill={C.blue} text-anchor="middle" font-weight="600">Store</text>
+  <text x="648" y="176" font-size="9.5" fill={C.ink2} text-anchor="middle">SQLite file or</text>
+  <text x="648" y="190" font-size="9.5" fill={C.ink2} text-anchor="middle">PostgreSQL</text>
+
+  <text x="16" y="336" font-size="9.5" fill={C.muted}>Every call is attempted once; a lost reply after send reports Unknown and is never replayed.</text>
+</svg>
