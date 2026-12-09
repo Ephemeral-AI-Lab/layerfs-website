@@ -19,6 +19,12 @@ const v = p.versions[0];
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span class="text-[17px] leading-tight font-semibold tracking-tight">{p.name}</span>
           <span class={`rounded-tag px-1.5 py-px font-mono text-[11px] ${STATUS[p.status].tone}`}>{STATUS[p.status].label}</span>
+          <span
+            class="rounded-tag border border-dashed border-[#D9A441] bg-[#FDF6E6] px-1.5 py-px font-mono text-[11px] text-[#7A5410]"
+            title={`Built on LayerFS ${v.layerfs.version}`}
+          >
+            LayerFS {v.layerfs.version}
+          </span>
           {p.draft && <span class="rounded-tag border border-dashed border-[#D9A441] px-1.5 font-mono text-[11px] text-[#7A5410]">draft</span>}
         </div>
         <div class="mt-1 flex flex-wrap items-center gap-x-1.5 font-mono text-[12px] text-faint">
