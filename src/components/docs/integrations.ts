@@ -7,6 +7,7 @@ export type Integration = {
   name: string; // the partner's name, after "LayerFS ×"
   partner?: { name: string; url: string };
   status: 'available' | 'preview' | 'planned';
+  layerfs?: string;
   blurb: string;
   works?: string; // what it runs against
   href?: string;
@@ -21,8 +22,9 @@ export const integrations: Integration[] = [
     name: 'DSH',
     partner: { name: 'DeepSeek Harness', url: 'https://github.com/deepseek-ai/deepseek-harness' },
     status: 'preview',
-    blurb: 'Agents in a DeepSeek Harness session fork, test, merge and publish from bash, and Work and History tabs draw what each did.',
-    works: 'LayerFS JS SDK 1.1.0 · dsh web',
+    layerfs: '2.0',
+    blurb: 'Machines, Resources, and project sessions in DeepSeek Harness: native logs, per-turn checkpoints, and Files, History, and Workspaces tabs.',
+    works: 'LayerFS 2.0 · dsh web',
     href: '/docs/integrations/dsh/',
     logo: { src: '/integrations/dsh.svg', scale: 0.92 },
   },
@@ -31,6 +33,7 @@ export const integrations: Integration[] = [
     name: 'Pi',
     partner: { name: 'Pi', url: 'https://github.com/earendil-works/pi' },
     status: 'preview',
+    layerfs: '1.1.0',
     logo: { src: '/integrations/pi.svg', scale: 1.3 },
     blurb: 'Pi on persistent LayerFS projects: worker agents on their own Branches, plus a dashboard.',
     works: 'LayerFS JS SDK 1.1.0 · Linux',

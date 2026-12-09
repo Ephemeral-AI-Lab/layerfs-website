@@ -7,6 +7,7 @@ import type { Plugin } from './registry';
 
 const { plugin: p } = Astro.props as { plugin: Plugin };
 const v = p.versions[0];
+const isV2 = v.layerfs.version.startsWith('v2');
 ---
 <a
   href={`/plugins/${p.id}/`}
@@ -20,8 +21,10 @@ const v = p.versions[0];
           <span class="text-[17px] leading-tight font-semibold tracking-tight">{p.name}</span>
           <span class={`rounded-tag px-1.5 py-px font-mono text-[11px] ${STATUS[p.status].tone}`}>{STATUS[p.status].label}</span>
           <span
-            class="rounded-tag border border-dashed border-[#D9A441] bg-[#FDF6E6] px-1.5 py-px font-mono text-[11px] text-[#7A5410]"
-            title={`Built on LayerFS ${v.layerfs.version}`}
+            class={isV2
+              ? 'rounded-tag bg-[#E3F2EA] px-1.5 py-px font-mono text-[11px] text-green-text'
+              : 'rounded-tag border border-dashed border-[#D9A441] bg-[#FDF6E6] px-1.5 py-px font-mono text-[11px] text-[#7A5410]'}
+            title={isV2 ? `Targets LayerFS ${v.layerfs.version}` : `Built on LayerFS ${v.layerfs.version}`}
           >
             LayerFS {v.layerfs.version}
           </span>
@@ -43,14 +46,19 @@ const v = p.versions[0];
     <div class="flex flex-wrap gap-1.5">
       {p.tags.map((t) => <span class="rounded-tag bg-blue-pale px-1.5 py-0.5 font-mono text-[11.5px] text-blue">#{t}</span>)}
     </div>
-    <div class="font-mono text-[12px] text-faint">{p.platforms.map((x) => PLATFORMS[x]).join(' · ')}</div>
+    <div class="font-mono text-[12px] text-faint">{p.platforms.map((x) => (isV2 && x === 'macos' ? 'macOS' : PLATFORMS[x])).join(' · ')}</div>
   </div>
   <div class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-2 bg-term px-5 py-2.5 font-mono text-[12px] text-faint">
     <span title="The newest version">
       <span class="text-ink-2">v{v.version}</span>{p.versions.length > 1 && <span class="text-ghost"> +{p.versions.length - 1} older</span>}
     </span>
-    <span title="The LayerFS release and commit the newest version was tested with">
-      layerfs {v.layerfs.version} <span class="text-ghost">@</span> <span class="text-ink-2">{short(v.layerfs.commit)}</span>
+    <span title={v.layerfs.commit ? 'The LayerFS release and commit the newest version was tested with' : 'The LayerFS release this plugin targets'}>
+      layerfs {v.layerfs.version}{' '}
+      {v.layerfs.commit ? (
+        <><span class="text-ghost">@</span> <span class="text-ink-2">{short(v.layerfs.commit)}</span></>
+      ) : (
+        <span class="text-ghost">· tracks main</span>
+      )}
     </span>
     <span class="ml-auto text-blue group-hover:underline">Open →</span>
   </div>

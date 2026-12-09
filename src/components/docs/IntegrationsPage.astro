@@ -10,34 +10,34 @@ import { integrations, STATUS } from './integrations';
   <DocHero eyebrow="Integrations" title="Integrations" agents={[['bot', 44], ['sprout', 46], ['bat', 30], ['frog', 34]]}>
     <p class="lede">
       LayerFS inside the tools agents already run in. Each integration changes nothing in its host tool: it adds
-      LayerFS through the JavaScript SDK and has a page of its own here.
+      LayerFS through the CLI and SDK and has a page of its own here.
     </p>
   </DocHero>
-
-  <p
-    role="note"
-    class="mt-5 mb-0 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-card border border-dashed border-[#D9A441] bg-[#FDF6E6] px-3.5 py-2.5 text-[14px] leading-relaxed text-[#7A5410]"
-  >
-    <span class="rounded-tag border border-dashed border-[#D9A441] bg-white/70 px-2 py-0.5 font-mono text-[11.5px] font-medium">
-      Built on LayerFS 1.1.0
-    </span>
-    <span>
-      These integrations target <a href="/releases/#v1.1.0">LayerFS v1.1.0</a> (not 2.0) and belong to their authors.
-    </span>
-  </p>
 
   <ul class="not-prose m-0 mt-8 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
     {integrations.map((i) => {
       const Box = i.href ? 'a' : 'div';
+      const isV2 = i.layerfs?.startsWith('2.');
       return (
         <li class="flex">
           <Box
             href={i.href}
             class={`group flex w-full flex-col gap-2.5 rounded-card bg-white p-5 text-ink no-underline ${i.href ? 'border border-line shadow-[0_1px_0_#E2DED6] hover:border-blue' : 'border border-dashed border-[#C9C3B8]'}`}
           >
-            <span class="flex items-center justify-between gap-2">
+            <span class="flex flex-wrap items-center justify-between gap-2">
               <Lockup integration={i} size={24} wordmark />
-              <span class={`px-1.5 py-px font-mono text-[11px] ${STATUS[i.status].tone}`}>{STATUS[i.status].label}</span>
+              <span class="flex items-center gap-1.5 font-mono text-[11px]">
+                {i.layerfs && (
+                  <span
+                    class={isV2
+                      ? 'rounded-tag bg-[#E3F2EA] px-1.5 py-px text-green-text'
+                      : 'rounded-tag border border-dashed border-[#D9A441] bg-[#FDF6E6] px-1.5 py-px text-[#7A5410]'}
+                  >
+                    {isV2 ? `LayerFS ${i.layerfs}` : `Built on LayerFS ${i.layerfs}`}
+                  </span>
+                )}
+                <span class={`px-1.5 py-px ${STATUS[i.status].tone}`}>{STATUS[i.status].label}</span>
+              </span>
             </span>
             {i.partner && <span class="font-mono text-[12px] text-faint">for {i.partner.name}</span>}
             <span class="text-[15px] leading-relaxed text-muted">{i.blurb}</span>
