@@ -68,4 +68,3 @@ The release is source-only: no npm package, prebuilt binary or public image.
 - [README](https://github.com/Ephemeral-AI-Lab/layerfs/blob/v1.0.0/README.md) and the [JavaScript SDK guide](https://github.com/Ephemeral-AI-Lab/layerfs/blob/v1.0.0/sdk/js/README.md)
 - [Docs](https://layerfs.ai/docs/) and [benchmarks](https://layerfs.ai/benchmarks/) on layerfs.ai
 - Community: [Discord](https://discord.gg/8mmAMCDc2)
-
