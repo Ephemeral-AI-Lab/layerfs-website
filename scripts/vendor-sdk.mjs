@@ -3,7 +3,7 @@
 //
 //   node scripts/vendor-sdk.mjs [--repo /data/src/layerfs] [--ref v2.0.0-rc.2] [--out data/sdk/2.0.0]
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,8 +52,23 @@ if (!treePaths.includes(`${UPSTREAM_PATH}/README.md`)) {
 }
 
 mkdirSync(out, { recursive: true });
-for (const entry of readdirSync(out)) {
-  if (entry.endsWith('.md')) rmSync(join(out, entry));
+const sourceFile = join(out, 'source.json');
+if (existsSync(sourceFile)) {
+  const previous = JSON.parse(readFileSync(sourceFile, 'utf8'));
+  if (Array.isArray(previous?.files)) {
+    for (const entry of previous.files) {
+      if (
+        typeof entry === 'string' &&
+        entry.endsWith('.md') &&
+        !entry.includes('/') &&
+        !entry.includes('\\') &&
+        entry !== '.' &&
+        entry !== '..'
+      ) {
+        rmSync(join(out, entry), { force: true });
+      }
+    }
+  }
 }
 
 const files = [];

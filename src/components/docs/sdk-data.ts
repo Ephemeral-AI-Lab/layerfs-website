@@ -138,9 +138,18 @@ function splitTableRow(line: string, file: string, lineNumber: number): string[]
 
 function parseTable(lines: string[], startIndex: number, file: string): ParsedTable {
   if (startIndex + 1 >= lines.length || !isTableSeparator(lines[startIndex + 1])) {
-    throw parseError(file, startIndex + 1, 'expected markdown table separator row');
+    const errLine = startIndex + 1 < lines.length ? startIndex + 2 : startIndex + 1;
+    throw parseError(file, errLine, 'expected markdown table separator row');
   }
   const headers = splitTableRow(lines[startIndex], file, startIndex + 1);
+  const sepCols = splitTableRow(lines[startIndex + 1], file, startIndex + 2);
+  if (sepCols.length !== headers.length) {
+    throw parseError(
+      file,
+      startIndex + 2,
+      `table separator column count mismatch: expected ${headers.length}, got ${sepCols.length}`,
+    );
+  }
   const rows: string[][] = [];
   let i = startIndex + 2;
   while (i < lines.length && lines[i].trim().startsWith('|')) {
@@ -155,6 +164,9 @@ function parseTable(lines: string[], startIndex: number, file: string): ParsedTa
     rows.push(cells);
     i += 1;
   }
+  if (rows.length === 0) {
+    throw parseError(file, startIndex + 1, 'empty markdown table');
+  }
   return { headers, rows, endIndex: i };
 }
 
@@ -164,20 +176,31 @@ function parseTable(lines: string[], startIndex: number, file: string): ParsedTa
  */
 function cleanText(raw: string): string {
   let out = raw.replace(/\s+/g, ' ').trim();
-  // Remove parenthetical crate/source citations: ([`file.rs`](../../...) optional note)
-  out = out.replace(/\s*\(\[`[^`]+`\]\([^)]*crates\/[^)]+\)(?:[^()]*|\([^()]*\))*\)/g, '');
-  // Remove trailing comma-separated crate links: , [`file.rs`](../../...)
-  out = out.replace(/,\s*\[`[^`]+`\]\([^)]*crates\/[^)]+\)/g, '');
-  // Remove standalone crate links if any remain
-  out = out.replace(/\[`([^`]+)`\]\([^)]*crates\/[^)]+\)/g, '$1');
-  // Unwrap remaining relative links [label](path) -> label (keep external http/https if any)
+  // Remove crate/source citations and any trailing Rust symbol name inside the same note.
+  out = out.replace(/[;,]\s*\[`[^`]+`\]\([^)]*crates\/[^)]+\)(?:\s+`[^`]+`)?/g, '');
+  out = out.replace(/\[`[^`]+`\]\([^)]*crates\/[^)]+\)(?:\s+`[^`]+`)?/g, '');
+  // Unwrap remaining relative links [label](path) -> label (keep external http/https if any).
   out = out.replace(/\[([^\]]+)\]\((?!https?:\/\/)[^)]+\)/g, '$1');
-  // Remove parenthetical internal issue / review / spec / decision notes
-  out = out.replace(/\s*\((?:[^()]*#\d+[^()]*|spec v\d+[^()]*|DECISIONS\.md[^()]*|RV\d+[^()]*)\)/g, '');
-  // Remove trailing bare internal refs like "RV3 FAIL 1" or "#776 G1"
-  out = out.replace(/\s*\bRV\d+\s+FAIL\s+\d+\b/g, '');
-  // Clean up spacing before punctuation left by removals
-  out = out.replace(/\s+([,.;:])/g, '$1').replace(/;\s*\)/g, ')').replace(/\s{2,}/g, ' ').trim();
+  // Remove standalone parenthetical internal refs without deleting real sibling clauses.
+  out = out.replace(
+    /\s*\((?:#\d+(?:\s+(?:review|[A-Z]\d+))?|spec v\d+|DECISIONS\.md[^()]*|RV\d+(?:\s+FAIL\s+[\d,\s]+)?)\)/g,
+    '',
+  );
+  // Strip inline issue/review/spec markers while keeping surrounding descriptions intact.
+  out = out.replace(/[;,]\s*#\d+\b(?:\s+(?:review|[A-Z]\d+))?/g, '');
+  out = out.replace(/\s*#\d+\b(?:\s+(?:review|[A-Z]\d+))?/g, '');
+  out = out.replace(/;\s*RV\d+[^);]*/g, '');
+  out = out.replace(/\s*\bRV\d+\s+FAIL\s+[\d,\s]+/g, '');
+  out = out.replace(/\bspec v\d+\b[;,]?\s*/g, '');
+  out = out.replace(/\bDECISIONS\.md(?:\s+[A-Z0-9-]+)?[;,]?\s*/g, '');
+  // Clean up empty parens and punctuation artifacts left after removals.
+  out = out
+    .replace(/\(\s*[;,]?\s*\)/g, '')
+    .replace(/\(\s*[;,]\s*/g, '(')
+    .replace(/\s*[;,]\s*\)/g, ')')
+    .replace(/\s+([,.;:])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
   return out;
 }
 
@@ -364,7 +387,7 @@ function parseCallSection(
       continue;
     }
 
-    if (trimmed.startsWith('|') && i + 1 < endIdx && isTableSeparator(lines[i + 1])) {
+    if (trimmed.startsWith('|')) {
       const tableLine = i + 1;
       const table = parseTable(lines, i, file);
       const h0 = table.headers[0]?.toLowerCase() ?? '';
@@ -384,6 +407,9 @@ function parseCallSection(
           });
         });
       } else if (h0 === 'answer' && h1 === 'keys') {
+        if (table.headers.length !== 2) {
+          throw parseError(file, tableLine, `unexpected Answer table headers in ${name}`);
+        }
         for (const row of table.rows) {
           returns.push({
             form: cleanText(row[0]),
@@ -393,9 +419,15 @@ function parseCallSection(
       } else if (h0 === 'refusal' || h0 === 'refused' || h0 === 'error') {
         refuses.push(...parseRefusalTable(table.headers, table.rows, file, tableLine));
       } else {
+        const keepIndices = table.headers
+          .map((h, idx) => (h.trim().toLowerCase() === 'source' ? -1 : idx))
+          .filter((idx) => idx >= 0);
+        if (keepIndices.length === 0) {
+          throw parseError(file, tableLine, `supplementary table has no exportable columns in ${name}`);
+        }
         extraTables.push({
-          headers: table.headers.map(cleanText),
-          rows: table.rows.map((r) => r.map(cleanText)),
+          headers: keepIndices.map((idx) => cleanText(table.headers[idx])),
+          rows: table.rows.map((r) => keepIndices.map((idx) => cleanText(r[idx]))),
         });
       }
 
@@ -477,11 +509,19 @@ function parseFamilyFile(
   const callsEndIdx = tailH2Idx >= 0 ? tailH2Idx : lines.length;
 
   const callHeadingIndices: number[] = [];
+  let inCallsFence = false;
   for (let i = callsH2Idx + 1; i < callsEndIdx; i += 1) {
-    if (lines[i].startsWith('### ')) {
+    if (lines[i].trim().startsWith('```')) {
+      inCallsFence = !inCallsFence;
+      continue;
+    }
+    if (inCallsFence) continue;
+    const hMatch = /^ {0,3}(#{1,6})(?:\s+(.*))?$/.exec(lines[i]);
+    if (!hMatch) continue;
+    if (hMatch[1] === '###') {
       callHeadingIndices.push(i);
-    } else if (/^#{1,2}\s+/.test(lines[i])) {
-      throw parseError(file, i + 1, `unexpected heading "${lines[i]}" inside ## Calls`);
+    } else {
+      throw parseError(file, i + 1, `unexpected heading "${lines[i].trim()}" inside ## Calls`);
     }
   }
   if (callHeadingIndices.length === 0) {
@@ -502,7 +542,7 @@ function parseFamilyFile(
     const errEnd = nextH2 >= 0 ? nextH2 : lines.length;
     const noteLines: string[] = [];
     for (let i = famErrIdx + 1; i < errEnd; i += 1) {
-      if (lines[i].trim().startsWith('|') && i + 1 < errEnd && isTableSeparator(lines[i + 1])) {
+      if (lines[i].trim().startsWith('|')) {
         const table = parseTable(lines, i, file);
         familyErrors.push(...parseRefusalTable(table.headers, table.rows, file, i + 1));
         i = table.endIndex - 1;
@@ -533,6 +573,21 @@ function parseFamilyFile(
     },
     headingCount: callHeadingIndices.length,
   };
+}
+
+function countRawCallHeadings(content: string): number {
+  let count = 0;
+  let inFence = false;
+  for (const line of content.split(/\r?\n/)) {
+    if (line.trim().startsWith('```')) {
+      inFence = !inFence;
+      continue;
+    }
+    if (!inFence && /^ {0,3}###\s+[a-z0-9_]+\.[a-z0-9_]+\s*$/.test(line)) {
+      count += 1;
+    }
+  }
+  return count;
 }
 
 function assertSdkDataIntegrity(
@@ -597,9 +652,9 @@ export function parseSdkDataset(files: Record<string, string>, source: SdkSource
     if (!entry) {
       throw new Error(`sdk-data.ts: missing "${id}.md" listed in README.md`);
     }
-    const { family, headingCount } = parseFamilyFile(entry.content, entry.path, id, shortDescription, source);
+    const { family } = parseFamilyFile(entry.content, entry.path, id, shortDescription, source);
     families.push(family);
-    headingCounts.set(id, headingCount);
+    headingCounts.set(id, countRawCallHeadings(entry.content));
   }
 
   assertSdkDataIntegrity(families, headingCounts);

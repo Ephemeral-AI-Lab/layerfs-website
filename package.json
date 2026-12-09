@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/seo.mjs",
+    "build": "node scripts/check-sdk-data.mjs && astro build && node scripts/seo.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },
