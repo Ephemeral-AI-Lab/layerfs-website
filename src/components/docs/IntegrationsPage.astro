@@ -54,9 +54,12 @@ import { integrations, STATUS } from './integrations';
   <section>
     <h2 id="build-one">Build one</h2>
     <p>
-      An integration is a client of the <a href="/docs/sdk/">JavaScript SDK</a>: Store calls run in your own process on
-      the Linux host, and Workspace calls go to the Sandbox daemon. Read <a href="/docs/platform/">Platform and limits</a>
-      first: everything that opens a project's Store must share one Linux kernel.
+      An integration is a client of the <a href="/docs/sdk/">LayerFS SDK</a> (<code>layerfs</code> CLI,{' '}
+      <code>@layerfs/node</code>, or <code>@layerfs/mcp</code>): Store calls run in your process or a machine worker,
+      and Workspace calls reach a Sandbox or <code>host</code> daemon (with <code>exec</code> and{' '}
+      <code>cancel</code> running in the Sandbox runtime and <code>list</code> reading records), while the mounted{' '}
+      <code>path</code> exposes normal files. Read <a href="/docs/platform/">Platform and limits</a>{' '}
+      first for supported hosts and Store backends.
     </p>
   </section>
 </DocsLayout>

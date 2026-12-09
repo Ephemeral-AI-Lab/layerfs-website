@@ -193,7 +193,7 @@ const check = `cd "$DSH_LAYERFS" && pnpm test`;
     <p>Then build the runtime image that Sandboxes and the macOS worker run, and note its ID:</p>
     <Code code={image} lang="bash" theme="github-light" />
     <p>
-      Agents' Bash calls use the <a href="/docs/sdk/agent/#layerfs"><code>layerfs</code> command</a>, the checkout's
+      Agents' Bash calls use the <a href="/docs/sdk/cli/#layerfs"><code>layerfs</code> command</a>, the checkout's
       <code>api/agent/cli/</code> folder. Link it and the packages once; neither command downloads anything:
     </p>
     <Code code={cli} lang="bash" theme="github-light" />
@@ -379,7 +379,7 @@ const check = `cd "$DSH_LAYERFS" && pnpm test`;
       <tbody>
         <tr><td><code>DSH_LAYERFS_PROJECT</code></td><td>The project the session is bound to, with the deployment settings.</td></tr>
         <tr><td><code>DSH_LAYERFS_SDK</code>, <code>DSH_LAYERFS_BACKEND</code></td><td>File URLs of the plugin's wrappers of <code>@layerfs/agent</code> and <code>@layerfs/backend</code>. Each wrapper first maps the plugin's <code>DSH_LAYERFS_*</code> names to LayerFS's own <code>LAYERFS_*</code> (keeping any already set), then exposes LayerFS's entry unchanged; LayerFS itself reads no <code>DSH_</code> name.</td></tr>
-        <tr><td><code>DSH_LAYERFS_SKILL</code>, <code>DSH_LAYERFS_CLI</code></td><td>The SDK skill agents read first, and the plugin's wrapper of the <a href="/docs/sdk/agent/#layerfs"><code>layerfs</code> command</a>, the checkout's <code>api/agent/cli/src/layerfs.js</code>.</td></tr>
+        <tr><td><code>DSH_LAYERFS_SKILL</code>, <code>DSH_LAYERFS_CLI</code></td><td>The SDK skill agents read first, and the plugin's wrapper of the <a href="/docs/sdk/cli/#layerfs"><code>layerfs</code> command</a>, the checkout's <code>api/agent/cli/src/layerfs.js</code>.</td></tr>
         <tr><td><code>DSH_LAYERFS_WORKER_ENDPOINT</code></td><td>macOS and Windows: the LayerFS home's worker, mapped to <code>LAYERFS_WORKER_ENDPOINT</code>.</td></tr>
         <tr><td><code>DSH_LAYERFS_TRACE</code></td><td>The agent's trace file; the bash call id is the trace step.</td></tr>
         <tr><td><code>/layerfs</code></td><td>The Host's web route, behind dsh's own connection checks: status, projects, Init jobs, a session's or project's state, and Files reads.</td></tr>

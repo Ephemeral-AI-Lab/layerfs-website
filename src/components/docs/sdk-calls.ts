@@ -1,4 +1,4 @@
-// SDK 2.0 helpers derived from sdk-data.ts (v2.0.0-rc.2): family grouping, public refusal
+// SDK 2.0 helpers derived from sdk-data.ts (SDK_SOURCE.ref): family grouping, public refusal
 // codes, GitHub skill links, render-time inline formatting (without mentioning Python), and
 // conversion of console blocks into Example terminal sessions.
 import type { CliStep } from './cli-examples';

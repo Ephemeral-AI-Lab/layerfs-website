@@ -1,7 +1,7 @@
 ---
 // How LayerFS 2.0 works: architecture overview distilled from upstream docs/architecture/
 // (README.md, glossary.md, flows/*, and topic pages at upstream/main a45012812; GitHub
-// deep links pinned to v2.0.0-rc.2 at ae1fa30241).
+// deep links pinned to TAG in src/components/nav.ts).
 import Header from '../Header.astro';
 import Toc from '../docs/Toc.astro';
 import Figure from '../docs/diagrams/Figure.astro';
@@ -10,10 +10,10 @@ import StoreModel from './diagrams/StoreModel.astro';
 import Routes from './diagrams/Routes.astro';
 import WorkspaceSession from './diagrams/WorkspaceSession.astro';
 import CommitFlow from './diagrams/CommitFlow.astro';
+import { GITHUB, TAG } from '../nav';
 import { supportRows } from './support';
 
-const TAG = 'v2.0.0-rc.2';
-const GH = `https://github.com/Ephemeral-AI-Lab/layerfs/blob/${TAG}/docs`;
+const GH = `${GITHUB}/blob/${TAG}/docs`;
 const arch = (path: string) => `${GH}/architecture/${path}`;
 
 const toc = [

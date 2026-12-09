@@ -9,6 +9,9 @@ import { join, relative, sep } from 'node:path';
 
 const SITE = 'https://layerfs.ai';
 const DIST = new URL('../dist/', import.meta.url).pathname;
+const NAV_TS = readFileSync(new URL('../src/components/nav.ts', import.meta.url), 'utf8');
+const VERSION = NAV_TS.match(/export const VERSION = '([^']+)'/)?.[1];
+if (!VERSION) throw new Error('seo.mjs: could not read VERSION from src/components/nav.ts');
 // Not pages for readers: the social preview's render source and the 404 page.
 const SKIP = new Set(['/github-preview/', '/404/']);
 
@@ -76,7 +79,29 @@ writeFileSync(
     '\n</urlset>\n',
 );
 
-const DOCS_ORDER = ['/docs/', '/docs/core-ideas/', '/docs/concepts/', '/docs/sdk/', '/docs/sdk/agent/', '/docs/sdk/integration/', '/docs/platform/', '/docs/help/', '/docs/compare/', '/docs/integrations/', '/docs/integrations/dsh/'];
+const DOCS_ORDER = [
+  '/docs/',
+  '/docs/core-ideas/',
+  '/docs/concepts/',
+  '/docs/sdk/',
+  '/docs/sdk/project/',
+  '/docs/sdk/branch/',
+  '/docs/sdk/commit/',
+  '/docs/sdk/file/',
+  '/docs/sdk/workspace/',
+  '/docs/sdk/sandbox/',
+  '/docs/sdk/home/',
+  '/docs/sdk/machine/',
+  '/docs/sdk/store/',
+  '/docs/sdk/backup/',
+  '/docs/sdk/cli/',
+  '/docs/migration/',
+  '/docs/platform/',
+  '/docs/integrations/',
+  '/docs/integrations/dsh/',
+  '/docs/help/',
+  '/docs/compare/',
+];
 const docs = DOCS_ORDER.map((d) => all.find((p) => p.path === d)).filter(Boolean);
 const link = (p) => `- [${p.title}](${p.url})${p.description ? ': ' + p.description : ''}`;
 const home = all.find((p) => p.path === '/');
@@ -89,14 +114,15 @@ writeFileSync(
 
 > ${home.description}
 
-LayerFS is a developer preview (${(home.html.match(/v\d+\.\d+\.\d+/) || ['v0'])[0]}), MIT-licensed, source at https://github.com/Ephemeral-AI-Lab/layerfs.
-Everything that opens a project's Store must share one Linux kernel, with the Store on a local
-ext4, xfs or btrfs filesystem; setup needs a Linux host, Docker Engine and Node 20 or newer.
-The core ideas: ephemeral computing (compute exists only while a command runs), agents in many
-Sandboxes sharing one serverless Store (one SQLite file, no database server), multiagent
-coordination on Branches with same-file conflicts refused, a recursive filesystem (forks copy
-no files), deduplicated and compressed storage, and instant bootstrap (dependencies come with
-every mount).
+LayerFS (${VERSION}), MIT-licensed, source at https://github.com/Ephemeral-AI-Lab/layerfs.
+It runs natively on macOS (process Sandboxes or --host over loopback NFS, plus docker, apple-container, and lima VMs)
+and Linux (namespaces Sandboxes or --host over FUSE, plus docker), and routes SQLite Store calls on Windows through
+a WSL2 worker (no Sandbox on Windows). Front ends are the native layerfs CLI, @layerfs/node (Node 22+), and
+@layerfs/mcp, configured through LAYERFS_ROOT (default ~/.layerfs).
+The core ideas: ephemeral computing (compute exists only while a command runs), agents in named Sandboxes or --host
+mounts sharing one Store (local SQLite or cross-machine PostgreSQL), multiagent coordination on Branches with same-file
+conflicts refused, a recursive filesystem (forks copy no files), deduplicated and compressed storage with explicit
+compaction, and instant bootstrap (dependencies come with every mount).
 
 ## Docs
 

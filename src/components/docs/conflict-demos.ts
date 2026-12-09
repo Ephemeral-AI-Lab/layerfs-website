@@ -1,7 +1,7 @@
 // The four conflict demonstrations on the Concepts page (Merge and conflicts): a Commit
 // conflict and a Branch merge conflict, each resolved by updating the files or by a /.lww
 // rule. Each is a terminal session (Example.astro) whose numbered calls drive its scene
-// (ConflictScenes.astro). Fields follow the 2.0 SDK (v2.0.0-rc.2) and the merge contract
+// (ConflictScenes.astro). Fields follow the 2.0 SDK and the merge contract
 // (docs/architecture/core/compare-and-merge/merge.md); ids are shortened and illustrative.
 import type { Example } from './examples';
 
