@@ -315,7 +315,7 @@ folder and a route; they show a placeholder until designed.
 
 ## Benchmarks
 
-`/benchmarks/` groups the current LayerFS 2.0 pre-release diagnostic suites at the top (four primary cards and one combined `fs-basic` card), followed by caveats and the archived 1.0.0 / 0.1.x suites at the bottom. Every number is parsed directly at build time without recomputing new metrics:
+`/benchmarks/` groups the current LayerFS 2.0 pre-release diagnostic suites at the top (four primary cards and one combined `fs-basic` card), followed by caveats and the archived 1.0.0 / 0.1.x suites at the bottom. At build time, each page reads its vendored reports and CSVs and computes summary totals and ratios from the recorded rows where needed:
 
 - **2.0 pre-release diagnostics (`data/bench/2.0.0/`):** vendored markdown reports pinned by `data/bench/2.0.0/source.json` (`layerfs-benchmark @ adfa4f402`), covering SQLite (`normal`, x86_64 WSL2), PostgreSQL 17.12 (`synchronous_commit=local`, x86_64 WSL2), and the `deltabox-lite 0.5.0` (+ Git) comparison (aarch64 Docker Desktop VM). Parsed by `report.ts` and the per-page loaders (`deltabox.ts`, `storage.ts`, `workspace.ts`, `storeCalls.ts`, `fio.ts`, `mdtest.ts`, `smallfile.ts`), including recorded failures and timeouts (`FAIL`, `TIMEOUT`, `MISSING`).
 - **1.0.0 & 0.1.x archived suites (`data/<suite>/v<version>/`):** CSV suites measured on LayerFS 1.0.0 (`Disposable` profile, arm64 Mac) or 0.1.x (`fs-bench`, `dsh-dedup`, `fsx`, `fsstress`, `pjdfstest`, `fs-bench-pro`, plus the collapsed 1.0.0 three-arm runs on `fio`, `mdtest`, and `smallfile`). Standalone 1.0/0.1.x pages carry a `1.0.0 · archived` banner in `BenchShell.astro`.

@@ -105,8 +105,8 @@ const jsonld = {
       <a href="/benchmarks/storage/">2.0 storage benchmarks</a>, 20 in-place 1% edits across 100 text files (89.50 MB raw
       across 21 Commits) would take 89.50 MB under whole-file overlayfs copy-up, compared with <b>4.24 MB</b> on SQLite
       (21.12×; <b>1.60 MB</b> on PostgreSQL pages, 56.03×). Over 101 Commits on a 10,000-file tree (6,732.04 MB raw),
-      whole-file copy-up takes 70.03 MB against <b>14.19 MB</b> on SQLite (474.47×; <b>12.35 MB</b> on PostgreSQL pages,
-      544.95×).
+      whole-file copy-up takes 70.03 MB against <b>14.19 MB</b> on SQLite (474.47× Raw ÷ stored; <b>12.35 MB</b> on
+      PostgreSQL pages, 544.95× Raw ÷ stored).
     </p>
   </section>
 
@@ -150,8 +150,9 @@ const jsonld = {
       <li><b>A compact archive of a finished history.</b> Git packs a bare archive of text-heavy history smaller: in the
         archived 1.0.0 benchmark over 157 snapshots, 55.1 MB against LayerFS's 100.1 MB; in the{' '}
         <a href="/benchmarks/deltabox/">2.0 comparison</a> on 21 text-edit states (T3), a repacked Git pack + idx took
-        0.74 MB against 0.93 MB of SQLite Store database pages (0.71 MB in packs; 5.07 MB when keeping a live checkout
-        beside Git). LayerFS keeps history live, every version mountable and every step mergeable.</li>
+        0.74 MB against 0.93 MB of SQLite Store database pages (0.71 MB in packs; the constructed{' '}
+        <code>deltabox-lite + Git</code> arm takes 5.07 MB with the live checkout). LayerFS keeps history live, every
+        version mountable and every step mergeable.</li>
     </ul>
   </section>
 </DocsLayout>
