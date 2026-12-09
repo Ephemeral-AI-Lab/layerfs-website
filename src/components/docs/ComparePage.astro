@@ -136,7 +136,7 @@ const jsonld = {
         <code>store.move</code>) and cannot be opened concurrently from different kernels.</li>
       <li><b>Guaranteed power-loss durability.</b> SQLite Stores open with WAL and <code>synchronous=NORMAL</code> (and
         PostgreSQL defaults <code>synchronous_commit</code> to <code>local</code>), but no power-loss guarantee is
-        claimed and non-SQLite writes are not synchronized. See <a href="/docs/platform/#durability">Durability</a>.</li>
+        claimed. See <a href="/docs/platform/#durability">Durability</a>.</li>
       <li><b>A compact archive of a finished history.</b> Git packs it smaller: in the 1.0.0 benchmark over 157
         snapshots, 55.1 MB against LayerFS's 100.1 MB. LayerFS keeps history live, every version mountable and every
         step mergeable.</li>

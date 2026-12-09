@@ -58,11 +58,11 @@ export const ideas: Idea[] = [
   {
     id: 'storage',
     title: 'Ultra Storage Optimization',
-    claim: '10 copies compress into 0.31.',
+    claim: '10 copies compress into 0.31 (LayerFS 1.0.0).',
     points: [
       ['Dedup', 'Each content chunk is stored once.'],
       ['Compression', 'The stored chunks shrink further.'],
-      ['Ratio', '10 copies → 1.05 dedup → 0.31 compression wtf???'],
+      ['Ratio (1.0.0)', '10 copies → 1.05 dedup → 0.31 compression wtf???'],
     ],
     color: '#B8502C',
     path: 'M0 1h8v1H0zM0 4h5v1H0zM0 7h2v1H0z',

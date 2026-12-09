@@ -141,8 +141,8 @@ const { id } = Astro.props as { id: string };
     <p class="note">
       Immutable isn't power-loss durable: SQLite Stores run WAL with <code>synchronous=NORMAL</code> (and PostgreSQL
       defaults <code>synchronous_commit</code> to <code>local</code>), with no power-loss guarantee claimed. There is no
-      automatic garbage collection, so history stays until you run <code>store.compact</code> to rebuild and reclaim
-      dead bytes.
+      automatic garbage collection; dead bytes stay until you run <code>store.compact</code>, which keeps live history
+      and rebuilds the Store to reclaim dead bytes.
     </p>
   </>
 )}
@@ -158,7 +158,7 @@ const { id } = Astro.props as { id: string };
       <li><b>Rules at the root.</b> <code>/.lww</code> holds gitignore-style patterns; <code>%include &lt;file&gt;</code> pulls in more.</li>
       <li><b>Newer wins.</b> When a matched path changed on both sides, the side with the newer modification time wins (ours on a tie), with no conflict. Other paths merge line by line.</li>
       <li><b>Whose rules.</b> A Workspace Commit reads the Branch head's; <code>branch.merge(project, branch, from)</code> reads <code>branch</code>'s.</li>
-      <li><b>Recorded.</b> Every decision is listed under <code>overwritten</code> in the result (up to 20 paths, plus <code>overwritten_count</code>) and kept on the Commit.</li>
+      <li><b>Recorded.</b> <code>overwritten</code> lists the first 20 paths taken (plus <code>overwritten_count</code>), and the decisions are kept on the Commit.</li>
     </ul>
     <p class="note">A rule drops the older side's change. Use it for files a tool can regenerate, never for code people write.</p>
   </>
