@@ -1,24 +1,26 @@
 ---
-// Concepts overview: the Store's history (main's Layers, Branches of Commits, forks), a
-// Sandbox whose Workspaces mount two of those Branches, and your process reaching both.
+// Concepts overview: one Store (SQLite or PostgreSQL) holds multiple <store>/<project>
+// LayerStacks; a named Sandbox (bound to no project) starts one daemon per Store and
+// mounts Branches as Workspaces; your process reaches both through one call table.
 import { C } from './palette';
 
 // Commits as [label, x] on each Branch lane; Layers on main.
 const layers = [['L0', 130], ['L1', 230], ['L2', 330]] as const;
 const lanes = {
-  'cart.1': { y: 78, commits: [['C4', 380]] },
-  cart: { y: 124, commits: [['C1', 280], ['C2', 330], ['C3', 380]] },
-  search: { y: 228, commits: [['C5', 380]] },
+  'cart.1': { y: 88, commits: [['C4', 380]] },
+  cart: { y: 130, commits: [['C1', 280], ['C2', 330], ['C3', 380]] },
+  search: { y: 226, commits: [['C5', 380]] },
 } as const;
-const MAIN = 176;
+const MAIN = 178;
 ---
-<svg viewBox="0 0 720 372" role="img" aria-labelledby="map-title map-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
+<svg viewBox="0 0 720 382" role="img" aria-labelledby="map-title map-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
   <title id="map-title">How the pieces fit</title>
   <desc id="map-desc">
-    One Store file holds main's Layers L0 to L2 and three Branches: cart forked from L1 with Commits C1 to C3, cart.1
-    forked from C2, and search forked from L2. Sandbox 1 mounts cart at /workspaces/1 and search at
-    /workspaces/2. Your process opens the Store directly for fs, branch and project calls, and reaches the Sandbox for
-    workspace calls.
+    One Store (SQLite file or PostgreSQL schema) holds multiple projects such as shop/api. Inside shop/api, main holds
+    Layers L0 to L2 and three Branches hold Commits: cart forked from L1 with C1 to C3, cart.1 forked from C2, and
+    search forked from L2. Named Sandbox tests is bound to no project and runs one daemon for Store shop, mounting
+    tests:cart and tests:search (or --host mounts directly with no Sandbox). Your process calls project, branch, commit
+    and file operations against the Store, and sandbox/workspace operations against the daemon and runtime.
   </desc>
   <defs>
     <marker id="map-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -27,14 +29,16 @@ const MAIN = 176;
   </defs>
 
   {/* the Store */}
-  <rect x="16" y="16" width="440" height="268" fill={C.term} stroke={C.line} />
-  <text x="32" y="40" font-size="11" letter-spacing="1.2" fill={C.ink} font-weight="600">STORE</text>
-  <text x="80" y="40" font-size="11" fill={C.muted}>one SQLite file on the shared volume</text>
+  <rect x="16" y="16" width="440" height="270" fill={C.term} stroke={C.line} />
+  <text x="32" y="38" font-size="11" letter-spacing="1.2" fill={C.ink} font-weight="600">STORE shop</text>
+  <text x="116" y="38" font-size="10" fill={C.muted}>SQLite file or PostgreSQL · many projects</text>
+  <text x="32" y="59" font-size="10.5" fill={C.blue} font-weight="600">project: shop/api</text>
+  <text x="166" y="59" font-size="9.5" fill={C.ghost}>(also shop/web, … sharing content)</text>
 
   {/* forks: curves from where each Branch starts */}
   <g fill="none" stroke={C.ink} stroke-width="1.6">
-    <path d={`M230 ${MAIN - 11} C230 140 240 ${lanes.cart.y} 256 ${lanes.cart.y} L370 ${lanes.cart.y}`} />
-    <path d={`M330 ${lanes.cart.y - 10} C330 92 340 ${lanes['cart.1'].y} 356 ${lanes['cart.1'].y} L370 ${lanes['cart.1'].y}`} />
+    <path d={`M230 ${MAIN - 11} C230 144 240 ${lanes.cart.y} 256 ${lanes.cart.y} L370 ${lanes.cart.y}`} />
+    <path d={`M330 ${lanes.cart.y - 10} C330 100 340 ${lanes['cart.1'].y} 356 ${lanes['cart.1'].y} L370 ${lanes['cart.1'].y}`} />
     <path d={`M330 ${MAIN + 11} C330 212 340 ${lanes.search.y} 356 ${lanes.search.y} L370 ${lanes.search.y}`} />
   </g>
   {/* main: Layers */}
@@ -64,42 +68,43 @@ const MAIN = 176;
   </g>
   {/* legend */}
   <g font-size="10" fill={C.muted}>
-    <rect x="32" y="259" width="10" height="10" fill={C.blue} />
-    <text x="48" y="268">Layer</text>
-    <circle cx="103" cy="264" r="5" fill="#fff" stroke={C.ink} stroke-width="1.4" />
-    <text x="114" y="268">Commit</text>
-    <path d="M168 270 C168 262 172 259 182 259" fill="none" stroke={C.ink} stroke-width="1.4" />
-    <text x="188" y="268">fork: copies no files</text>
+    <rect x="32" y="261" width="10" height="10" fill={C.blue} />
+    <text x="48" y="270">Layer</text>
+    <circle cx="103" cy="266" r="5" fill="#fff" stroke={C.ink} stroke-width="1.4" />
+    <text x="114" y="270">Commit</text>
+    <path d="M168 272 C168 264 172 261 182 261" fill="none" stroke={C.ink} stroke-width="1.4" />
+    <text x="188" y="270">fork: copies no files</text>
   </g>
 
   {/* the Sandbox and its Workspaces */}
-  <rect x="488" y="16" width="216" height="268" fill="#fff" stroke={C.ink} stroke-width="1.2" />
-  <rect x="488.6" y="16.6" width="214.8" height="30" fill={C.termHead} />
-  <text x="502" y="36" font-size="11" letter-spacing="1.2" fill={C.ink} font-weight="600">SANDBOX 1</text>
-  <text x="502" y="66" font-size="10.5" fill={C.muted}>container + LayerFS daemon</text>
+  <rect x="480" y="16" width="224" height="270" fill="#fff" stroke={C.ink} stroke-width="1.2" />
+  <rect x="480.6" y="16.6" width="222.8" height="30" fill={C.termHead} />
+  <text x="494" y="36" font-size="11" letter-spacing="1.1" fill={C.ink} font-weight="600">SANDBOX tests</text>
+  <text x="494" y="64" font-size="10" fill={C.muted}>named env · 1 daemon / Store</text>
   {[
-    { y: 80, path: '/workspaces/1', branch: 'cart', to: lanes.cart.y },
-    { y: 164, path: '/workspaces/2', branch: 'search', to: lanes.search.y },
-  ].map(({ y, path, branch, to }) => (
+    { y: 78, handle: 'tests:cart', path: '/workspaces/cart', branch: 'cart', to: lanes.cart.y },
+    { y: 162, handle: 'tests:search', path: '/workspaces/search', branch: 'search', to: lanes.search.y },
+  ].map(({ y, handle, path, branch, to }) => (
     <g>
-      <line x1="504" y1={y + 28} x2="392" y2={to} stroke={C.blue} stroke-width="1.4" stroke-dasharray="4 4" />
-      <rect x="504" y={y} width="184" height="56" fill={C.bluePale} stroke={C.blueLine} />
-      <path d={`M516 ${y + 14}h7l2 2h9v13h-18z`} fill={C.blue} />
-      <text x="542" y={y + 26} font-size="12" fill={C.ink} font-weight="600">{path}</text>
-      <text x="516" y={y + 45} font-size="10.5" fill={C.muted}>Workspace · mounts {branch}</text>
+      <line x1="494" y1={y + 32} x2="392" y2={to} stroke={C.blue} stroke-width="1.4" stroke-dasharray="4 4" />
+      <rect x="494" y={y} width="196" height="66" fill={C.bluePale} stroke={C.blueLine} />
+      <path d={`M506 ${y + 11}h7l2 2h9v13h-18z`} fill={C.blue} />
+      <text x="532" y={y + 23} font-size="11.5" fill={C.ink} font-weight="600">{handle}</text>
+      <text x="506" y={y + 41} font-size="10" fill={C.ink2}>mounts shop/api · {branch}</text>
+      <text x="506" y={y + 56} font-size="9.5" fill={C.muted}>{path}</text>
     </g>
   ))}
-  <text x="504" y="252" font-size="10.5" fill={C.muted}>the daemon opens the Store</text>
-  <text x="504" y="268" font-size="10.5" fill={C.muted}>directly, like your process</text>
+  <text x="494" y="253" font-size="9.5" fill={C.muted}>or --host: mount with no Sandbox</text>
+  <text x="494" y="269" font-size="9.5" fill={C.muted}>daemon opens Store directly</text>
 
   {/* your process */}
-  <rect x="232" y="314" width="256" height="42" fill={C.ink} />
-  <text x="360" y="332" font-size="11.5" fill="#fff" text-anchor="middle" font-weight="600">your process</text>
-  <text x="360" y="348" font-size="10" fill="#C9CFDA" text-anchor="middle">@layerfs/agent</text>
-  <polyline points="232,335 120,335 120,290" fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#map-arrow)" />
-  <text x="24" y="354" font-size="10.5" fill={C.ink}>fs · branch · project</text>
-  <text x="24" y="368" font-size="10" fill={C.muted}>open the Store in-process</text>
-  <polyline points="488,335 596,335 596,290" fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#map-arrow)" />
-  <text x="606" y="354" font-size="10.5" fill={C.ink}>workspace.*</text>
-  <text x="606" y="368" font-size="10" fill={C.muted}>via Docker</text>
+  <rect x="220" y="316" width="280" height="44" fill={C.ink} />
+  <text x="360" y="335" font-size="11.5" fill="#fff" text-anchor="middle" font-weight="600">your process</text>
+  <text x="360" y="351" font-size="10" fill="#C9CFDA" text-anchor="middle">@layerfs/node · layerfs CLI · MCP</text>
+  <polyline points="220,338 120,338 120,292" fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#map-arrow)" />
+  <text x="16" y="360" font-size="10" fill={C.ink}>project · branch · commit · file</text>
+  <text x="16" y="374" font-size="9.5" fill={C.muted}>in-process or via machine worker</text>
+  <polyline points="500,338 592,338 592,292" fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#map-arrow)" />
+  <text x="514" y="360" font-size="10" fill={C.ink}>sandbox · workspace.*</text>
+  <text x="514" y="374" font-size="9.5" fill={C.muted}>to daemon &amp; runtime</text>
 </svg>

@@ -1,13 +1,13 @@
 ---
-// Concepts, Sandbox and Workspace: a Sandbox holding two Workspaces, each a stack of the
-// Branch head (committed, shared), its own overlay and the whole-tree view commands see;
-// then one Bash tool call's lifecycle: mount, exec, commit, unmount.
+// Concepts, Sandbox and Workspace: a named Sandbox (bound to no project) running one daemon
+// per Store, holding Workspaces over Branch heads, and the four-step lifecycle (mount,
+// exec, commit, unmount) — or host mode (--host) with no Sandbox.
 import { C } from './palette';
 
 const steps = [
-  { n: '1', name: 'mount', call: 'mount("1", "cart")', overlay: 'empty', note: ['nothing copied or', 'installed'] },
+  { n: '1', name: 'mount', call: 'mount(P, "cart", ...)', overlay: 'empty', note: ['nothing copied or', 'installed'] },
   { n: '2', name: 'exec', call: 'exec(ws, "npm test")', overlay: 'changes', note: ['changes land in', 'the overlay'] },
-  { n: '3', name: 'commit', call: 'commit(ws)', overlay: 'saved', note: ['one Commit holds', 'every change'] },
+  { n: '3', name: 'commit', call: 'commit(ws, {message})', overlay: 'saved', note: ['one Commit holds', 'every change'] },
   { n: '4', name: 'unmount', call: 'unmount(ws)', overlay: 'gone', note: ['overlay deleted,', 'history stays'] },
 ];
 const W = 160; // step box width
@@ -16,10 +16,11 @@ const X = (k: number) => 16 + k * (W + 16);
 <svg viewBox="0 0 720 404" role="img" aria-labelledby="sw-title sw-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
   <title id="sw-title">A Sandbox holds Workspaces</title>
   <desc id="sw-desc">
-    Sandbox dev holds /workspaces/1, a mount of cart, and /workspaces/2, a mount of search. Each Workspace is a stack: the
-    Branch head, committed and shared, at the bottom; the Workspace's own overlay of changes in the middle; and on top the
-    whole tree that commands see. One Bash tool call mounts a Workspace, runs a command whose changes go to the overlay,
-    commits them as one Commit, and unmounts, which deletes the overlay while the history stays.
+    Named Sandbox tests is bound to no project and runs one daemon per Store (process on macOS, namespaces on Linux).
+    It holds tests:cart over cart and tests:search over search. Each Workspace stacks the Branch head at the bottom,
+    its own SQLite overlay of changes in the middle, and the full tree commands see on top. A four-step lifecycle
+    mounts a Workspace (in a Sandbox or directly on the host with --host), runs commands whose changes land in the
+    overlay, commits them as one Commit, and unmounts to delete the overlay while keeping history.
   </desc>
   <defs>
     <marker id="sw-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
@@ -30,12 +31,12 @@ const X = (k: number) => 16 + k * (W + 16);
   {/* the Sandbox */}
   <rect x="16" y="16" width="688" height="208" fill="#fff" stroke={C.ink} stroke-width="1.2" />
   <rect x="16.6" y="16.6" width="686.8" height="30" fill={C.termHead} />
-  <text x="30" y="36" font-size="11" letter-spacing="1.2" fill={C.ink} font-weight="600">SANDBOX dev</text>
-  <text x="130" y="36" font-size="10.5" fill={C.muted}>a container running one LayerFS daemon</text>
+  <text x="30" y="36" font-size="11" letter-spacing="1.2" fill={C.ink} font-weight="600">SANDBOX tests</text>
+  <text x="152" y="36" font-size="10.5" fill={C.muted}>named env (process / namespaces) · 1 daemon for Store shop</text>
 
   {/* Workspace 1: the full stack */}
-  <text x="36" y="70" font-size="12" fill={C.ink} font-weight="600">/workspaces/1</text>
-  <text x="146" y="70" font-size="10.5" fill={C.muted}>Workspace · mounts cart</text>
+  <text x="36" y="70" font-size="12" fill={C.ink} font-weight="600">tests:cart</text>
+  <text x="122" y="70" font-size="10.5" fill={C.muted}>/workspaces/cart · mounts shop/api cart</text>
   <rect x="36" y="80" width="384" height="36" fill="#fff" stroke={C.ink} stroke-dasharray="4 3" />
   <text x="48" y="96" font-size="10.5" fill={C.ink} font-weight="600">what commands see</text>
   <text x="48" y="109" font-size="10" fill={C.muted}>the whole tree, as usual</text>
@@ -48,7 +49,7 @@ const X = (k: number) => 16 + k * (W + 16);
     ))}
   </g>
   <rect x="36" y="122" width="384" height="36" fill={C.coralPale} stroke={C.coral} />
-  <text x="48" y="138" font-size="10.5" fill={C.coralText} font-weight="600">overlay</text>
+  <text x="48" y="138" font-size="10.5" fill={C.coralText} font-weight="600">overlay (&lt;n&gt;.sqlite)</text>
   <text x="48" y="151" font-size="10" fill={C.coralText}>only this Workspace's changes</text>
   <g font-size="9.5" fill={C.coralText}>
     <rect x="290" y="132" width="68" height="16" fill="#fff" stroke={C.coral} />
@@ -60,10 +61,10 @@ const X = (k: number) => 16 + k * (W + 16);
   <text x="48" y="181" font-size="10.5" fill={C.blue} font-weight="600">cart's head, C3</text>
   <text x="48" y="195" font-size="10" fill={C.blue}>committed · read-only · shared with every mount</text>
 
-  {/* Workspace 2: a lighter copy, to show there can be several */}
-  <g opacity="0.6">
-    <text x="452" y="70" font-size="12" fill={C.ink} font-weight="600">/workspaces/2</text>
-    <text x="562" y="70" font-size="10.5" fill={C.muted}>mounts search</text>
+  {/* Workspace 2: another Branch or project in the same Store daemon */}
+  <g opacity="0.65">
+    <text x="452" y="70" font-size="12" fill={C.ink} font-weight="600">tests:search</text>
+    <text x="556" y="70" font-size="10.5" fill={C.muted}>mounts search</text>
     <rect x="452" y="80" width="232" height="36" fill="#fff" stroke={C.ink} stroke-dasharray="4 3" />
     <text x="464" y="102" font-size="10.5" fill={C.ink}>what commands see</text>
     <rect x="452" y="122" width="232" height="36" fill={C.coralPale} stroke={C.coral} />
@@ -72,8 +73,9 @@ const X = (k: number) => 16 + k * (W + 16);
     <text x="464" y="188" font-size="10.5" fill={C.blue}>search's head, C5</text>
   </g>
 
-  {/* one Bash tool call */}
-  <text x="16" y="254" font-size="11" letter-spacing="1.2" fill={C.ink} font-weight="600">ONE BASH TOOL CALL</text>
+  {/* lifecycle */}
+  <text x="16" y="254" font-size="11" letter-spacing="1.2" fill={C.ink} font-weight="600">ONE WORKSPACE LIFECYCLE</text>
+  <text x="236" y="254" font-size="10" fill={C.muted}>use {`{ sandbox }`} or {`{ host: true }`} (no Sandbox)</text>
   {steps.map((s, k) => (
     <g>
       <rect x={X(k)} y="266" width={W} height="122" fill={C.term} stroke={C.line} />

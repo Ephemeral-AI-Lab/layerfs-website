@@ -1,25 +1,24 @@
 ---
-// Concepts, Project and Store: one Store file, many openers. Your process and each Sandbox
-// daemon open it directly. Heavy work runs side by side; only the short publish step
-// (check the head, merge if it moved, publish) takes the single write lane, one at a time.
-// Reads go straight to the file and never wait for it. Per core/docs/architecture/83.
+// Concepts, Project and Store: one Store, many openers. Your process (or a machine
+// worker for a remote SQLite Store) and each Sandbox daemon open it directly. Heavy work
+// runs side by side; only the short publish step takes the single write lane. Reads go
+// straight to the Store and never wait for it.
 import { C } from './palette';
 
 const openers = [
-  { y: 36, name: 'your process', sub: '@layerfs/agent' },
-  { y: 112, name: 'daemon', sub: 'in Sandbox dev' },
-  { y: 188, name: 'daemon', sub: 'in Sandbox ci' },
+  { y: 36, name: 'your process', sub: 'host SQLite or PostgreSQL' },
+  { y: 112, name: 'machine worker', sub: 'SQLite on VM / docker' },
+  { y: 188, name: 'Sandbox daemon', sub: '1 daemon per Store' },
 ];
-const LANE = { x: 440, y: 112, w: 104, h: 52 };
+const LANE = { x: 444, y: 112, w: 108, h: 52 };
 const mid = LANE.y + LANE.h / 2;
 ---
-<svg viewBox="0 0 720 300" role="img" aria-labelledby="so-title so-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
-  <title id="so-title">One Store file, many openers</title>
+<svg viewBox="0 0 720 302" role="img" aria-labelledby="so-title so-desc" font-family="IBM Plex Mono, ui-monospace, monospace">
+  <title id="so-title">One Store, many openers</title>
   <desc id="so-desc">
-    Your process and two Sandbox daemons each open the same Store file directly; there is no server. Each does its heavy
-    work, building and encoding the new tree, side by side. Then each takes the single write lane in turn for the short
-    publish step: check the Branch head, merge if it moved, publish. Reads go straight to the Store and never wait for
-    the lane.
+    Your process, a machine worker, and each Sandbox daemon for that Store open it directly. Each does its heavy work —
+    chunking, building, merging and packing — side by side, then takes the single write lane in turn for the short
+    publish step. Reads go straight to the Store and never wait for the lane.
   </desc>
   <defs>
     <marker id="so-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
@@ -31,19 +30,19 @@ const mid = LANE.y + LANE.h / 2;
   </defs>
 
   <text x="16" y="22" font-size="10" letter-spacing="1.1" fill={C.ghost}>OPENERS</text>
-  <text x="232" y="22" font-size="10" letter-spacing="1.1" fill={C.ghost}>SIDE BY SIDE</text>
+  <text x="236" y="22" font-size="10" letter-spacing="1.1" fill={C.ghost}>SIDE BY SIDE</text>
   <text x={LANE.x} y="22" font-size="10" letter-spacing="1.1" fill={C.ghost}>ONE AT A TIME</text>
 
   {openers.map(({ y, name, sub }, k) => (
     <g>
-      <rect x="16" y={y} width="160" height="52" fill={k === 0 ? C.ink : '#fff'} stroke={C.ink} stroke-width="1.2" />
-      <text x="30" y={y + 22} font-size="12" fill={k === 0 ? '#fff' : C.ink} font-weight="600">{name}</text>
-      <text x="30" y={y + 39} font-size="10" fill={k === 0 ? '#C9CFDA' : C.muted}>{sub}</text>
-      <line x1="178" y1={y + 26} x2="228" y2={y + 26} stroke={C.muted} stroke-width="1.4" marker-end="url(#so-arrow)" />
-      <rect x="232" y={y} width="164" height="52" fill={C.term} stroke={C.line} />
-      <text x="244" y={y + 22} font-size="11" fill={C.ink}>heavy work first</text>
-      <text x="244" y={y + 39} font-size="10" fill={C.muted}>build · encode · compress</text>
-      <path d={`M398 ${y + 26} C${LANE.x - 20} ${y + 26} ${LANE.x - 24} ${mid} ${LANE.x - 3} ${mid}`} fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#so-arrow)" />
+      <rect x="16" y={y} width="174" height="52" fill={k === 0 ? C.ink : '#fff'} stroke={C.ink} stroke-width="1.2" />
+      <text x="30" y={y + 22} font-size="11.5" fill={k === 0 ? '#fff' : C.ink} font-weight="600">{name}</text>
+      <text x="30" y={y + 39} font-size="9.5" fill={k === 0 ? '#C9CFDA' : C.muted}>{sub}</text>
+      <line x1="192" y1={y + 26} x2="232" y2={y + 26} stroke={C.muted} stroke-width="1.4" marker-end="url(#so-arrow)" />
+      <rect x="236" y={y} width="162" height="52" fill={C.term} stroke={C.line} />
+      <text x="248" y={y + 22} font-size="11" fill={C.ink}>heavy work first</text>
+      <text x="248" y={y + 39} font-size="9.5" fill={C.muted}>chunk · merge · pack</text>
+      <path d={`M400 ${y + 26} C${LANE.x - 20} ${y + 26} ${LANE.x - 24} ${mid} ${LANE.x - 3} ${mid}`} fill="none" stroke={C.muted} stroke-width="1.4" marker-end="url(#so-arrow)" />
     </g>
   ))}
 
@@ -57,13 +56,15 @@ const mid = LANE.y + LANE.h / 2;
   {/* the Store */}
   <path d="M588 92 Q646 78 704 92 V188 Q646 202 588 188 Z" fill={C.bluePale} stroke={C.blue} stroke-width="1.4" />
   <path d="M588 92 Q646 106 704 92" fill="none" stroke={C.blue} stroke-width="1.4" />
-  <text x="646" y="134" font-size="11.5" fill={C.blue} text-anchor="middle" font-weight="600">Store</text>
-  <text x="646" y="150" font-size="9.5" fill={C.blue} text-anchor="middle">one SQLite file</text>
-  <text x="646" y="164" font-size="9.5" fill={C.blue} text-anchor="middle">shared volume</text>
+  <text x="646" y="133" font-size="11.5" fill={C.blue} text-anchor="middle" font-weight="600">Store</text>
+  <text x="646" y="149" font-size="9.5" fill={C.blue} text-anchor="middle">SQLite file or</text>
+  <text x="646" y="163" font-size="9.5" fill={C.blue} text-anchor="middle">PostgreSQL</text>
 
   {/* reads */}
   <path d="M16 62 H8 M16 138 H8 M16 214 H8" fill="none" stroke={C.blue} stroke-width="1.4" />
   <path d="M8 62 V266 H646 V204" fill="none" stroke={C.blue} stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#so-arrow-blue)" />
   <text x="24" y="260" font-size="10.5" fill={C.blue}>every opener's reads go straight to the Store; they never wait for the lane</text>
-  <text x="16" y="292" font-size="10" fill={C.muted}>No database server: every opener reads and writes the file in its own process.</text>
+  <text x="16" y="292" font-size="9.5" fill={C.muted}>
+    SQLite runs Normal profile (WAL, synchronous=NORMAL); PostgreSQL shares one lane across machines.
+  </text>
 </svg>

@@ -1,18 +1,27 @@
 ---
-// Docs Concepts: the seven words LayerFS uses, on one page, in the order a project meets
-// them. Each section is a sidebar entry's anchor. Facts follow the SDK README and the
-// merge contract (core/docs/architecture/81-compare-and-merge.md); no figure is a measurement.
+// Docs Concepts: the LayerFS 2.0 model on one page, in the order a project meets each word.
+// Facts and signatures follow v2.0.0-rc.2 (docs/architecture/glossary.md, api/sdk/*,
+// control/*, core/compare-and-merge/merge.md, and docs/versioned/2.0.0/*).
 import { Code } from 'astro:components';
 import DocsLayout from './DocsLayout.astro';
 import Figure from './diagrams/Figure.astro';
 import OverviewMap from './diagrams/OverviewMap.astro';
+import MachinesStores from './diagrams/MachinesStores.astro';
+import StoreOpeners from './diagrams/StoreOpeners.astro';
+import PublishOverwrite from './diagrams/PublishOverwrite.astro';
 import SandboxWorkspace from './diagrams/SandboxWorkspace.astro';
 import TwoWriters from './diagrams/TwoWriters.astro';
-import PublishOverwrite from './diagrams/PublishOverwrite.astro';
-import StoreOpeners from './diagrams/StoreOpeners.astro';
 import ConflictDemo from './ConflictDemo.astro';
 
+const doctors = ['home', 'machine', 'store', 'project', 'sandbox', 'backup'] as const;
+const families = ['home', 'project', 'branch', 'commit', 'file', 'sandbox', 'workspace', 'machine', 'store', 'backup'] as const;
+const errorCodes = [
+  'NotFound', 'Exists', 'InUse', 'Busy', 'Unresolved', 'Conflict',
+  'Dirty', 'Capacity', 'InvalidInput', 'Unsupported', 'Unavailable', 'Failed', 'Unknown',
+] as const;
+
 const toc = [
+  { id: 'home', text: 'Home, machines and Stores' },
   { id: 'project', text: 'Project and Store' },
   { id: 'branch', text: 'Branch' },
   { id: 'commit', text: 'Commit and Layer' },
@@ -21,212 +30,261 @@ const toc = [
   { id: 'history', text: 'History' },
 ];
 
-const init = `import { LayerFS } from "@layerfs/agent";
+const init = `import layerfs from "@layerfs/node";
 
-const layerfs = await LayerFS.init("shop", "/work/shop");   // main @ L0: the whole tree, once
-// any later process: const layerfs = await LayerFS.open("shop");`;
+await layerfs.store.create("shop");
+// main @ L0: imports the whole tree once
+await layerfs.project.init("shop/api", "/work/api");
+// any later process (or another LAYERFS_ROOT / folder scope):
+const lfs = layerfs.client({ root: "/data/lfs" });
+await lfs.project.get("shop/api");`;
 
-const fork = `await layerfs.branch.fork("cart");               // from main's newest Layer
-await layerfs.branch.fork("cart.1", "cart");     // from cart's head
-await layerfs.branch.fork("cart.old", "3f2a…");  // from a Commit or Layer id`;
+const fork = `// Fork from main's newest Layer, another Branch, or an 8+ hex Commit prefix:
+await layerfs.branch.fork("shop/api", "cart", "main");
+await layerfs.branch.fork("shop/api", "cart.1", "cart");
+await layerfs.branch.fork("shop/api", "cart.old", "cart", { at: "3f2a1b0c" });`;
 
-const publish = `const result = await layerfs.branch.publish("cart");
-// { kind: "Added", publishedLayer, basedOn,
-//   overwroteCount, overwrote: [first 50], overwroteHasMore }`;
+const publish = `await layerfs.branch.publish("shop/api", "cart");
+// { commit: "32220c54…" }  (refuses Conflict if main gained Layers since fork)
 
-const sandbox = `// One Workspace per Bash call: mount, run, commit, unmount.
-const own = await layerfs.sandbox.create();               // { sandbox: "1", image }: the only call that starts one
-const ws = await layerfs.workspace.mount(own.sandbox, "cart");   // { sandbox: "1", path: "/workspaces/1" }
-await layerfs.workspace.exec(ws, "npm install && npm test", "Run tests");
-await layerfs.workspace.commit(ws, "Fix cart total");
-await layerfs.workspace.unmount(ws);
+// To keep newer work on main, merge main in first, test, then publish:
+await layerfs.branch.merge("shop/api", "cart", "main", { into: "cart-release" });
+await layerfs.branch.publish("shop/api", "cart-release");
+// Pass { force: true } only to publish over what main gained.`;
 
-// Mount more Workspaces in the same Sandbox, up to 16; close it when you're done:
-await layerfs.sandbox.close(own.sandbox);                 // once no Workspace is mounted there`;
+const sandbox = `// Named environment, bound to no project:
+await layerfs.sandbox.create("tests");
+const { workspace } = await layerfs.workspace.mount("shop/api", "cart", {
+  sandbox: "tests",
+});                                    // handle: "tests:cart"
+await layerfs.workspace.exec(workspace, "npm install && npm test");
+await layerfs.workspace.commit(workspace, { message: "Fix cart total" });
+await layerfs.workspace.unmount(workspace);
+await layerfs.sandbox.remove("tests"); // once no Workspace is mounted
 
-const history = `await layerfs.branch.list_commits("cart", 20, 0);             // newest first
-await layerfs.branch.diff_branches("main", "cart", 50, 0, { hunks: false });
-await layerfs.fs.diff_files("main", "/app/cart/total.ts", "cart", "/app/cart/total.ts");
-await layerfs.fs.blame("cart", "/app/cart/total.ts");          // the Commit behind each line
-await layerfs.fs.read("3f2a…", "/app/cart/total.ts", 1, 40);   // any Commit, as it was`;
+// Or mount directly on this host with no Sandbox (host mode):
+await layerfs.workspace.mount("shop/api", "cart", { host: true });`;
+
+const history = `await layerfs.commit.list("shop/api", "cart", { limit: 20 });
+await layerfs.commit.diff("shop/api", "cart", { from: "main" });
+await layerfs.commit.diff("shop/api", "cart", {
+  from: "main", path: "/src/total.ts", with: ["patch"],
+});
+await layerfs.file.history("shop/api", "cart", "/src/total.ts");
+await layerfs.file.blame("shop/api", "cart", "/src/total.ts");
+await layerfs.file.read("shop/api", "cart", "/src/total.ts", {
+  at: "3f2a1b0c", line: 1, limit: 40,
+});`;
 ---
 <DocsLayout current="/docs/concepts/" toc={toc}>
   <p class="eyebrow">Concepts</p>
   <h1>Concepts</h1>
   <p class="lede">
-    Seven words cover LayerFS: a project keeps its history in a Store, agents write Commits on Branches, main grows by
-    Layers, and a Workspace in a Sandbox is where commands run. They're here in six sections, in the order a project meets them.
+    LayerFS separates storage from compute: a <b>Home</b> tracks <b>Machines</b> and <b>Stores</b>, a Store holds
+    projects as <b>&lt;store&gt;/&lt;project&gt;</b> with <b>Branches</b> of <b>Commits</b> and <b>Layers</b> on{' '}
+    <code>main</code>, and named <b>Sandboxes</b> (or host mode) mount Branches as <b>Workspaces</b>. They appear here
+    in the order a project meets them.
   </p>
-  <Figure caption="One Store holds every Layer and Commit. A Sandbox mounts Branches as Workspaces; your process reaches both.">
+  <Figure caption="One Store holds multiple projects. A named Sandbox (or host mode) mounts Branches as Workspaces; your process reaches both through one API.">
     <OverviewMap />
   </Figure>
 
   {/* 1 */}
   <section>
-    <h2 id="project"><span class="idea">01</span> Project and Store</h2>
+    <h2 id="home"><span class="idea">01</span> Home, machines and Stores</h2>
     <p>
-      A <b>project</b> is one source tree under LayerFS. Its name is 1 to 63 lowercase ASCII letters, digits,
-      <code>_</code>, <code>-</code> and <code>.</code>, starting and ending with a letter or digit.
-      <code>LayerFS.open(name)</code> opens it in your process and answers a client; it is refused as
-      <code>NoSuchProject</code> if the project doesn't exist.
+      Every LayerFS 2.0 call runs inside a <b>Home</b>, located under <code>LAYERFS_ROOT</code> (default{' '}
+      <code>~/.layerfs</code>) as <code>&lt;root&gt;/home</code>. It holds JSON records, locks, process leases and
+      secrets for every machine, Store, project, Sandbox and backup bucket. Only host processes read or write the Home;
+      VMs and containers never mount it. Older or foreign homes are refused <code>Unsupported</code> rather than
+      silently migrated.
     </p>
-    <p>
-      <code>LayerFS.init(name, sourcePath)</code> reads the tree once and makes it the first Layer on main,
-      <code>main @ L0</code>. It takes everything: source, <code>.git</code> and its index, <code>node_modules</code>,
-      build caches, symlinks and every ignored file. Git ignore rules don't filter LayerFS state. A second Init of a name
-      that exists is refused as <code>Exists</code>; later processes open the project without reading the source again.
-    </p>
-    <Code code={init} lang="js" theme="github-light" />
-    <p>
-      The <b>Store</b> is one SQLite database file holding all of a project's committed state: content chunks, trees,
-      Commits, Layers and Branches. There is no second database and nothing is stored outside it.
-    </p>
-    <ul>
-      <li><b>Opened directly.</b> Each Sandbox daemon opens the Store from the shared volume. So does the SDK, in your own process, for <code>fs</code>, <code>branch</code> and <code>project</code> calls. No database server sits in between.</li>
-      <li><b>One writer at a time.</b> Writes take turns through a short publication step. Reads never wait for it.</li>
-      <li><b>Shared content.</b> Content is split into chunks, each kept once and compressed, so Branches of one tree share almost all of it.</li>
-    </ul>
-    <Figure caption="Every opener does its heavy work side by side; only the short publish step takes the one write lane. Reads never wait.">
-      <StoreOpeners />
+    <Figure caption="The Home tracks compute (machines and Sandboxes) separately from storage (SQLite or PostgreSQL Stores and backups), with read-only doctors across both.">
+      <MachinesStores />
     </Figure>
     <p>
-      Init also records the Store's policy for its life: the size under which a file is kept whole (131072 bytes by
-      default) and the delta depths for whole files, chunks and metadata (16, 8 and 8). Set
-      <code>LAYERFS_STORE_POLICY</code> before Init to choose your own.
+      Storage and compute are separate:
     </p>
+    <ul>
+      <li><b>Machines.</b> A machine is a kernel where Sandboxes and SQLite Stores run: built-in host machines (<code>macos-host</code> on macOS, <code>linux-host</code> on Linux) and <code>docker</code>, plus created <code>lima</code> and <code>apple-container</code> VMs on macOS. Windows has no Sandbox backend and routes SQLite Store calls through a WSL2 worker. Guest machines start and stop manually (<code>machine.start</code> / <code>machine.stop</code>); no call starts a stopped machine.</li>
+      <li><b>Stores.</b> A Store is either a single SQLite file (<code>store.create</code>, living on one machine at a time and movable via <code>store.move</code>) or a PostgreSQL database schema (<code>store.connect</code>, shared directly across any attached machines via <code>store.attach</code>). Both use one write lane at publish time and support <code>store.compact</code> to reclaim unreferenced history.</li>
+      <li><b>Backups.</b> <code>backup.connect</code> registers an r2 or S3/MinIO bucket. <code>backup.create</code> uploads a consistent snapshot of a SQLite Store (with every project inside it) through your process so machines never hold bucket keys, and <code>backup.restore</code> restores it onto the host machine. PostgreSQL Stores use PostgreSQL's own backup tools.</li>
+      <li><b>Doctor.</b> {doctors.length} read-only family doctors ({doctors.map((d, i) => <>{i > 0 && ', '}<code>{d}.doctor</code></> )}) inspect records, workers, daemons, data and buckets without mutating state, reporting findings with a runnable <code>fix</code> command where one exists.</li>
+    </ul>
     <p class="note">
-      Every process that opens a Store must share one Linux kernel, and the Store must be on a local ext4, xfs or btrfs
-      filesystem. Anywhere else Store calls fail <code>Unsupported</code>.
+      Every call runs as a single attempt across {families.length} families and folds failures into {errorCodes.length}{' '}
+      public error codes (each with a <code>fix</code> when actionable). See <a href="/architecture/">Architecture</a>{' '}
+      for routing internals and <a href="/docs/platform/">Platform and limits</a> for the support matrix.
     </p>
   </section>
 
   {/* 2 */}
   <section>
-    <h2 id="branch"><span class="idea">02</span> Branch</h2>
+    <h2 id="project"><span class="idea">02</span> Project and Store</h2>
     <p>
-      A <b>Branch</b> is a named line of Commits, and it's where agents work. <b>main</b> is different: it's read-only,
-      a stack of Layers that changes only when a Branch is published.
+      A <b>project</b> is one named source tree inside a Store, always addressed as <code>&lt;store&gt;/&lt;project&gt;</code>{' '}
+      (both parts 1 to 63 characters of <code>a-z 0-9 _ . -</code>, starting and ending with a letter or digit). One
+      Store can hold many projects, each with its own timeline and inode scope while sharing deduplicated objects across
+      them.
     </p>
     <p>
-      <code>branch.fork(name, fromRef)</code> starts a Branch from <code>fromRef</code>, main by default. A fork
-      records where it starts and copies no files, so a fork of a fork at any depth costs the same as the first. A
-      fork from main has no Commit yet; its first write makes one.
+      <code>project.init("&lt;store&gt;/&lt;project&gt;", folder)</code> imports a host folder once into an existing
+      Store and writes main's genesis Layer, <code>L0</code> (<code>project.init</code> never creates a Store; call{' '}
+      <code>store.create</code> or <code>store.connect</code> first). It takes everything: source, <code>.git</code> and
+      its index, <code>node_modules</code>, build caches, symlinks and ignored files. Git ignore rules do not filter
+      LayerFS state. Initializing a name that already exists is refused <code>Exists</code>.
     </p>
-    <Code code={fork} lang="js" theme="github-light" />
-    <p>Every read names a <b>ref</b>, the view of the tree to read:</p>
-    <div class="table"><table>
-      <thead><tr><th>Ref</th><th>Reads</th></tr></thead>
-      <tbody>
-        <tr><td><code>"main"</code></td><td>main's newest Layer</td></tr>
-        <tr><td>a Branch name</td><td>that Branch's head, at the moment of the call</td></tr>
-        <tr><td>a Commit id</td><td>that Commit, which never changes</td></tr>
-        <tr><td>a Layer id</td><td>that published Layer, which never changes</td></tr>
-      </tbody>
-    </table></div>
+    <Code code={init} lang="js" theme="github-light" />
     <p>
-      A call resolves each live ref once, so one call reads one consistent snapshot. Two calls in a row may see two
-      different heads if someone committed in between.
+      All committed state — content chunks, directory trees, Commits, Layers and Branches — lives in the Store:
+    </p>
+    <ul>
+      <li><b>Direct or via worker.</b> Calls on a PostgreSQL Store or a SQLite Store on your local host run directly in your process; SQLite Stores on a VM, container or Windows WSL2 route through that machine's worker.</li>
+      <li><b>One writer at a time.</b> Heavy work (chunking, merging, packing) runs concurrently; writes take turns through a short publish lane, and reads never wait for it.</li>
+      <li><b>Shared content.</b> Files under 128 KiB are stored whole and larger files are split into content-defined chunks (8–32 KiB) and compressed into delta packs, shared across projects and Branches in the Store.</li>
+    </ul>
+    <Figure caption="Every opener runs its heavy work side by side; only the short publish step takes the one write lane. Reads never wait.">
+      <StoreOpeners />
+    </Figure>
+    <p class="note">
+      Every SQLite Store runs the <b>Normal profile</b> (WAL journal with <code>synchronous=NORMAL</code>; PostgreSQL
+      defaults to <code>synchronous_commit=local</code>). No power-loss guarantee is claimed: an OS crash can lose recent
+      commits since the last checkpoint. See <a href="/docs/platform/">Platform and limits</a>.
     </p>
   </section>
 
   {/* 3 */}
   <section>
-    <h2 id="commit"><span class="idea">03</span> Commit and Layer</h2>
+    <h2 id="branch"><span class="idea">03</span> Branch</h2>
     <p>
-      A <b>Commit</b> is one saved change on a Branch. Every <code>fs</code> write call makes one, and so does every
-      <code>workspace.commit</code> and every merge. A Commit names the tree it saved and its parent; a merge Commit has
-      two. Commits never change, and a Commit id is a ref you can read, fork from or diff.
+      A <b>Branch</b> is a named line of Commits inside a project, and it is where agents work. <code>main</code> is not
+      a Branch: it is the project's read-only line of published Layers that changes only when a Branch is published. Direct
+      writes to <code>main</code> or mounting <code>main</code> are refused <code>InvalidInput</code>.
     </p>
-    <ul>
-      <li><b>Messages.</b> Each write takes an optional message, up to 4096 bytes of UTF-8. Leave it out and LayerFS describes the operation. The message is part of the Commit's identity.</li>
-      <li><b>No change, no Commit.</b> A write that leaves the tree as it was answers <code>UpToDate</code> with the current head. A message alone never makes a Commit.</li>
-      <li><b>Runs aren't Commits.</b> <code>workspace.exec</code> takes a message too, but a run creates no history; the Commit after it does.</li>
-    </ul>
     <p>
-      A <b>Layer</b> is one published state of main. Init makes <code>main @ L0</code>, and each
-      <code>branch.publish(branch, commit)</code> adds the next, from the Branch's head or the Commit you name.
+      <code>branch.fork(project, name, from?, {'{'} at {'}'})</code> starts a Branch from the head of <code>from</code>{' '}
+      (<code>main</code> by default), or from a specific Commit via <code>at</code> (a full 66-hex id or prefix of 8 or
+      more characters). A fork writes one Branch record and copies no files, so forking at any depth costs the same as
+      the first. A fresh fork from <code>main</code> has no Commit of its own yet until its first write.
     </p>
-    <Code code={publish} lang="js" theme="github-light" />
-    <Figure caption="cart forked from L1 while search was published as L2. Publishing cart directly drops L2's changes from main; merging main in first keeps both.">
-      <PublishOverwrite />
-    </Figure>
-    <p class="note warn">
-      Publishing overwrites. It doesn't merge with Layers published since the Branch forked: it skips them and lists
-      them in the answer: <code>overwroteCount</code> and the first 50 in <code>overwrote</code>. To keep that work, fork from main,
-      merge your Branch into the fork, then publish the fork.
+    <Code code={fork} lang="js" theme="github-light" />
+    <p>Every read names the project and Branch, with an optional <code>at</code> Commit pin:</p>
+    <div class="table"><table>
+      <thead><tr><th>Target</th><th>Reads</th></tr></thead>
+      <tbody>
+        <tr><td><code>"main"</code></td><td><code>main</code>'s newest published Layer</td></tr>
+        <tr><td>a Branch name</td><td>that Branch's head at the moment of the call</td></tr>
+        <tr><td><code>{'{'} at: "&lt;commit&gt;" {'}'}</code></td><td>that immutable Commit (full id or 8+ char prefix) on the Branch's history</td></tr>
+      </tbody>
+    </table></div>
+    <p>
+      Each call resolves its target once to a consistent immutable root. Two calls in a row may see different heads if
+      another writer committed in between; paged reads embed the pinned Commit in <code>next_cursor</code> so later pages
+      stay consistent.
     </p>
   </section>
 
   {/* 4 */}
   <section>
-    <h2 id="sandbox"><span class="idea">04</span> Sandbox and Workspace</h2>
+    <h2 id="commit"><span class="idea">04</span> Commit and Layer</h2>
     <p>
-      The two always come together. A <b>Sandbox</b> is the container where commands run; a <b>Workspace</b> is a Branch
-      mounted inside it, the directory those commands run in. A Workspace exists only inside a Sandbox, and a Sandbox is
-      useful only for the Workspaces it holds: one Sandbox, any number of Workspaces, each a mount of any Branch of the
-      project.
+      A <b>Commit</b> is one immutable saved change on a Branch. Every <code>file.*</code> mutation,{' '}
+      <code>workspace.commit</code> and non-fast-forward <code>branch.merge</code> creates one, recording the full
+      filesystem root, its parent (two parents for a merge Commit), its base Layer and metadata.
     </p>
-    <Figure caption="Each Workspace is its own overlay over a Branch head that every mount shares. One Bash call: mount, exec, commit, unmount.">
+    <ul>
+      <li><b>Messages.</b> Writes take an optional <code>message</code> up to 4096 bytes of UTF-8 (defaulting to <code>"Apply filesystem changes"</code> for <code>file.*</code> calls).</li>
+      <li><b>No change, no Commit.</b> A write or <code>workspace.commit</code> that leaves the tree identical answers <code>unchanged: true</code> with the current head. A message alone never creates a Commit.</li>
+      <li><b>Runs aren't Commits.</b> <code>workspace.exec</code> executes a command without saving history; the <code>workspace.commit</code> after it records the result.</li>
+    </ul>
+    <p>
+      A <b>Layer</b> is one published state on <code>main</code>. <code>project.init</code> writes genesis Layer{' '}
+      <code>L0</code>, and <code>branch.publish(project, branch, {'{'} at, expected, force {'}'})</code> appends the
+      next Layer from the Branch's head or a chosen Commit.
+    </p>
+    <Code code={publish} lang="js" theme="github-light" />
+    <Figure caption="cart forked from L1 while search published L2. In 2.0, branch.publish refuses Conflict unless forced; merging main in first keeps both.">
+      <PublishOverwrite />
+    </Figure>
+    <p class="note warn">
+      <b>Publish guards against stale bases.</b> In 2.0, <code>branch.publish</code> refuses <code>Conflict</code> if{' '}
+      <code>main</code> gained Layers since the Branch forked, so published work is never dropped by accident. Merge{' '}
+      <code>main</code> into your Branch first (or into a release Branch with <code>{'{'} into {'}'}</code>), verify it,
+      then publish. Pass <code>{'{'} force: true {'}'}</code> only when you intentionally want to publish over what{' '}
+      <code>main</code> gained.
+    </p>
+  </section>
+
+  {/* 5 */}
+  <section>
+    <h2 id="sandbox"><span class="idea">05</span> Sandbox and Workspace</h2>
+    <p>
+      A <b>Sandbox</b> is a named runtime environment on a machine, bound to no project; a <b>Workspace</b> is a Branch
+      mounted inside a Sandbox (or directly on your host in <b>host mode</b>) where ordinary commands run.
+    </p>
+    <Figure caption="A named Sandbox runs one daemon per Store (process on macOS, namespaces on Linux) and mounts Workspaces over Branch heads. Use --host to mount without a Sandbox.">
       <SandboxWorkspace />
     </Figure>
     <Code code={sandbox} lang="js" theme="github-light" />
 
     <h3 id="sandbox-container">The Sandbox</h3>
     <p>
-      A Docker container running its own LayerFS daemon, bound to one project and one image for its life. The daemon
-      opens the project's Store directly and serves the Workspaces' files; it doesn't supervise commands.
+      Created with <code>sandbox.create(name, {'{'} machine, image, workspaces {'}'})</code>, a Sandbox is a named
+      environment using the <code>process</code> backend on <code>macos-host</code> or the <code>namespaces</code>{' '}
+      backend on Linux (<code>linux-host</code>, <code>docker</code>, <code>lima</code>, <code>apple-container</code>),
+      where each Sandbox gets its own mount, PID, IPC, cgroup and network namespace.
     </p>
     <ul>
-      <li><b>Numbered and named.</b> A project's Sandboxes are numbered <code>1</code>, <code>2</code>, … and each holds up to 16 Workspaces. <code>sandbox.create</code> starts the lowest free number and is the only call that starts one; every mount names the Sandbox it goes in. There is no placement.</li>
-      <li><b>Image.</b> A local image digest, <code>sha256:</code> and 64 hex characters, <code>LAYERFS_IMAGE</code> by default. One project's Sandboxes may run different images.</li>
-      <li><b>Closing.</b> A Sandbox closes itself two minutes after its last Workspace is unmounted. <code>sandbox.close</code> closes one now; it is refused as <code>MountsActive</code> while any Workspace is mounted. The next <code>sandbox.create</code> reclaims a closed one and uses its number again.</li>
+      <li><b>Not bound to a project.</b> A Sandbox starts with no daemon. The first <code>workspace.mount</code> for a Store starts one daemon for that Store inside the Sandbox, and that daemon serves every project in the Store mounted there (up to 16 Workspaces per daemon by default, configurable via <code>--workspaces</code>).</li>
+      <li><b>Explicit lifecycle.</b> Created Sandboxes stay up until <code>sandbox.remove(name)</code> (no automatic idle close). Removing while a Workspace is mounted refuses <code>InUse</code> unless <code>{'{'} force: true {'}'}</code> is passed.</li>
+      <li><b>Host mode (<code>--host</code>).</b> On macOS and Linux (never Windows or as root), <code>workspace.mount(project, branch, {'{'} host: true, path? {'}'})</code> mounts directly as your user in the built-in <code>host</code> environment (handle <code>host:&lt;name&gt;</code>) with no <code>sandbox.create</code>. Unlike created Sandboxes, a host daemon exits automatically 60 seconds after its last Workspace unmounts.</li>
     </ul>
 
     <h3 id="workspace">The Workspace</h3>
     <p>
-      A complete, writable filesystem over a Branch's head, mounted at <code>/workspaces/1</code>,
-      <code>/workspaces/2</code> and so on in its Sandbox. It is <code>{'{'} sandbox, path {'}'}</code>, as the mount answered. It holds the whole tree, ignored files and dependencies included, so commands
-      run as they would in a fresh checkout that was already installed.
+      <code>workspace.mount</code> returns a handle <code>&lt;sandbox&gt;:&lt;name&gt;</code> and mount path (such as{' '}
+      <code>/layerfs/workspaces/&lt;name&gt;</code> in a <code>namespaces</code> Sandbox, or{' '}
+      <code>&lt;home&gt;/sandbox/&lt;sandbox&gt;/workspaces/&lt;name&gt;</code> on <code>macos-host</code>). The
+      mount exposes the entire tree — <code>.git</code>, <code>node_modules</code> and ignored files included — over
+      FUSE on Linux or loopback NFSv3 on macOS.
     </p>
     <ul>
-      <li><b>Mounting is cheap.</b> A mount doesn't scan, copy or install the tree. Its only new file is the Workspace's own small overlay database; content loads from the Store as it's read.</li>
-      <li><b>Running commands.</b> <code>workspace.exec</code> runs <code>bash -c</code> in the Workspace and returns the exit code, stdout and stderr. Any other process that can see the mount works through ordinary file calls too, whether you started it with <code>workspace.exec</code> or not.</li>
-      <li><b>Commit saves everything so far.</b> <code>workspace.commit</code> saves the Workspace as it stands, which can include several commands' changes. Nothing happens on its own: no automatic Commit, timeout or unmount.</li>
-      <li><b>One Workspace, many calls.</b> Mount one per tool call, or keep one for a whole task and Commit as you go. Several calls can share one Workspace at once.</li>
-      <li><b>Unmount ends it.</b> <code>workspace.unmount</code> deletes the overlay; the history stays. With changes not yet committed it's refused as <code>Dirty</code>, unless you pass <code>discard = true</code>.</li>
+      <li><b>Mounting is cheap.</b> No directory tree is scanned or copied. Mounting copies only the daemon's empty overlay template to a fresh <code>&lt;n&gt;.sqlite</code> file and opens a Store reader at the Branch snapshot.</li>
+      <li><b>Running commands.</b> <code>workspace.exec(ws, command, {'{'} cwd, env, stdin, stream {'}'})</code> runs <code>bash -c</code> and returns <code>exit_code</code> plus output (inline up to 1 MiB per stream; longer streams spill to disk and name <code>stdout_file</code> / <code>stderr_file</code>). Any other process that sees the mount works through normal filesystem calls too.</li>
+      <li><b>Commit saves everything so far.</b> <code>workspace.commit(ws, {'{'} message, expected, force {'}'})</code> captures the Workspace's overlay changes as one Commit; nothing commits or unmounts automatically. Use <code>workspace.status(ws)</code> to inspect uncommitted changes or whether the Branch moved.</li>
+      <li><b>Unmount ends it.</b> <code>workspace.unmount(ws, {'{'} discard, force {'}'})</code> deletes the overlay and any spilled exec output while keeping committed history. Uncommitted changes refuse <code>Dirty</code> unless <code>discard: true</code> is passed.</li>
     </ul>
   </section>
 
-  {/* 5 */}
+  {/* 6 */}
   <section>
-    <h2 id="merge"><span class="idea">05</span> Merge and conflicts</h2>
+    <h2 id="merge"><span class="idea">06</span> Merge and conflicts</h2>
     <p>
-      Changes meet in two places: when a <b>Commit</b> lands on a Branch whose head has moved, and when
-      <code>branch.merge</code> folds one Branch into another. Both merge three ways, against what the two sides
-      started from, and both decide a file changed on both sides the same way:
+      Changes meet in two places: when a <b>Commit</b> lands on a Branch whose head has moved, and when{' '}
+      <code>branch.merge</code> combines two Branches. Both run a three-way merge against their common base and resolve a
+      path changed on both sides the same way:
     </p>
     <div class="table"><table>
       <thead><tr><th>Case</th><th>Result</th></tr></thead>
       <tbody>
         <tr><td>only one side changed it</td><td>that side's version</td></tr>
-        <tr><td>a <code>/.lww</code> rule matches its path</td><td>the side with the newer modification time</td></tr>
+        <tr><td>a <code>/.lww</code> rule (or <code>--units</code>) matches</td><td>the side with the newer modification time</td></tr>
         <tr><td>both are text</td><td>a line merge; overlapping changes become marker blocks</td></tr>
         <tr><td>one isn't text</td><td>ours, unmarked</td></tr>
         <tr><td>one side deleted it</td><td>the kept text inside a marker block</td></tr>
       </tbody>
     </table></div>
     <p>
-      Overlapping changes are a <b>conflict</b>, and a conflict never half-lands: nothing is committed or created,
-      and nothing is retried. There are two ways through one: update the files until the two sides agree, or name the
-      paths in <code>/.lww</code> so the newer version wins. Each way is shown below as a scene and the calls that
-      drive it.
+      Overlapping changes are a <b>conflict</b>, and a conflict never half-publishes: nothing is committed or created,
+      and nothing is retried. Resolve one either by updating the files until both sides agree, or by naming generated
+      paths in <code>/.lww</code> (or grouping atomic sets with <code>units</code>) so the newer write wins.
     </p>
 
     <h3 id="merge-commit">Commit conflicts</h3>
     <p>
-      Many agents can write to one Branch at once. Each write merges with the head it finds when it publishes:
-      different files land on top as <code>Committed</code>; the same file is refused as <code>Conflict</code>, with
-      the paths in <code>detail.conflicts</code> and the head it met in <code>detail.head</code>.
+      Multiple writers can commit to one Branch concurrently. Each Commit merges with the head it meets at publish time:
+      different paths land together; overlapping paths are refused <code>Conflict</code>, carrying the moved head in{' '}
+      <code>commit</code> and the first 20 conflicting paths in <code>conflicts</code>.
     </p>
     <Figure caption="Both agents start from C1. Different files: the second Commit merges onto the first. The same file: the second is refused.">
       <TwoWriters />
@@ -234,79 +292,86 @@ await layerfs.fs.read("3f2a…", "/app/cart/total.ts", 1, 40);   // any Commit, 
 
     <h4 id="merge-commit-files"><span>1</span> Resolve by updating the files</h4>
     <p>
-      From a Workspace, the refused Commit leaves the merge in the Workspace, with a marker block
-      (<code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; workspace</code>, <code>=======</code>, <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; cart@&lt;head&gt;</code>)
-      in each conflicted file, and the Workspace now follows the new head. Fix the files with ordinary commands and
-      commit again; a Commit is refused while a conflicted file still holds a complete marker block. A file call
-      such as <code>fs.edit</code> leaves nothing behind: read the file at the new head and make the edit again.
+      From a Workspace, a refused <code>workspace.commit</code> installs the merge with marker blocks (<code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; workspace</code>,{' '}
+      <code>=======</code>, <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; &lt;branch&gt;@&lt;head&gt;</code>) into the Workspace
+      base and moves the Workspace to follow the new head. Fix the files with ordinary commands and commit again;
+      subsequent Commits are refused while any conflicted path still holds a complete marker block. Mountless{' '}
+      <code>file.*</code> writes leave nothing behind on conflict: read the file at the new head and apply the change
+      again.
     </p>
     <ConflictDemo kind="commit-edit" agent="bot" />
 
     <h4 id="merge-commit-lww"><span>2</span> Resolve with <code>.lww</code></h4>
     <p>
-      Tools rewrite some files wholesale (build output, lockfiles, caches), and a line merge of them is useless. Name
-      them in <code>/.lww</code> at the root, with gitignore-style patterns (<code>%include &lt;file&gt;</code> pulls in
-      more), and a path both sides changed goes to the side with the newer modification time, ours on a tie, with no
-      conflict. A Workspace Commit reads the rules on the Branch head it merges with, and lists each decision under
-      <code>lww</code> in the Commit.
+      Tools rewrite generated files wholesale (build output, lockfiles, caches) where a line merge makes no sense. List
+      them in <code>/.lww</code> at the root with gitignore-style patterns (<code>%include &lt;file&gt;</code> loads
+      more rules), and a path changed on both sides keeps the version with the newer modification time (ours on a tie),
+      reporting chosen paths under <code>overwritten</code>. A Workspace Commit reads <code>/.lww</code> from the Branch
+      head it merges with.
     </p>
     <ConflictDemo kind="commit-lww" agent="bot" />
     <p class="note">
-      A rule drops the older side's change, so use it for files a tool can regenerate, never for code people write.
-      It decides merges after it's on the head; it doesn't clear markers already written into a Workspace.
+      A rule drops the older side's change, so use it only for regenerable outputs, never for hand-authored code. It
+      governs merges once on the Branch head and does not clear markers already written into a Workspace.
     </p>
 
     <h3 id="merge-branch">Branch merge conflicts</h3>
     <p>
-      <code>branch.merge(a, b, name, message)</code> folds two Branches into a new Branch <code>name</code> and leaves
-      <code>a</code> and <code>b</code> as they were. If one side already holds the other it fast-forwards; otherwise
-      it merges against their merge base, and a clean result is one Commit with two parents. A conflict creates
-      nothing; the refusal's <code>detail</code> names the <code>conflicts</code> and the <code>mergeBase</code>.
+      <code>branch.merge(project, branch, from, {'{'} into, units, expected, message {'}'})</code> merges{' '}
+      <code>from</code> into <code>branch</code> (or writes the result to a new Branch when <code>into</code> is given,
+      leaving both sides untouched). If <code>branch</code> holds nothing <code>from</code> lacks it fast-forwards (<code>fast_forward: true</code>);
+      otherwise it merges against their merge base into a merge Commit with two parents. Any conflict creates nothing and
+      refuses <code>Conflict</code> with <code>commit</code> and <code>conflicts</code>.
     </p>
 
     <h4 id="merge-branch-files"><span>1</span> Resolve by updating the files</h4>
     <p>
-      Change the conflicted files until the two sides agree, then merge again: where both hold the same text, the
-      merge just takes it. To keep <code>a</code> and <code>b</code> as they are, make the changes on forks of each
-      (<code>branch.fork("cart.a.fix", "cart.a")</code>) and merge the forks.
+      Inspect the difference with <code>commit.diff</code>, update the conflicting files until both sides agree, and merge
+      again (or fork either side with <code>branch.fork</code> if you want to leave the original Branches unchanged).
     </p>
     <ConflictDemo kind="merge-edit" agent="penguin" />
 
     <h4 id="merge-branch-lww"><span>2</span> Resolve with <code>.lww</code></h4>
     <p>
-      A Branch merge reads the rules from <code>a</code>, its first side. Add the paths to <code>a</code>'s
-      <code>/.lww</code> and merge again; each decision is listed under <code>lww</code> in the result.
+      <code>branch.merge</code> reads <code>/.lww</code> rules from <code>branch</code>, its first positional Branch.
+      Add the generated paths to that Branch's <code>/.lww</code> and run the merge again; taken paths appear under{' '}
+      <code>overwritten</code>.
     </p>
     <ConflictDemo kind="merge-lww" agent="penguin" />
   </section>
 
-  {/* 6 */}
+  {/* 7 */}
   <section>
-    <h2 id="history"><span class="idea">06</span> History</h2>
+    <h2 id="history"><span class="idea">07</span> History</h2>
     <p>
-      Every Commit and Layer stays readable, so the history answers what changed, when, and in which tool call. Each
-      call below reads saved state; none of them writes.
+      Every Commit and published Layer stays readable, so you can trace what changed, when, and in which call. All calls
+      below read committed state without taking the write lane.
     </p>
     <Code code={history} lang="js" theme="github-light" />
     <div class="table"><table>
       <thead><tr><th>Call</th><th>Answers</th></tr></thead>
       <tbody>
-        <tr><td><code>branch.list_commits</code></td><td>a Branch's Commits, newest first along first parents</td></tr>
-        <tr><td><code>branch.diff_commits</code></td><td>the changed paths between two Commits, with line hunks</td></tr>
-        <tr><td><code>branch.diff_branches</code></td><td>the same between two Branches</td></tr>
-        <tr><td><code>fs.diff_files</code></td><td>one file against another, at any two refs</td></tr>
-        <tr><td><code>fs.blame</code></td><td>the Commit, and so the tool call, behind each line</td></tr>
-        <tr><td><code>branch.publish</code></td><td>in its answer, the main Layers that publish skipped</td></tr>
+        <tr><td><code>commit.list</code></td><td>a Branch's Commits (or <code>main</code>'s publications), newest first along first parents</td></tr>
+        <tr><td><code>commit.get</code></td><td>one Commit's metadata, parents, and optional <code>--detail</code> stats</td></tr>
+        <tr><td><code>commit.diff</code></td><td>changed paths between two Commits or Branches, with optional <code>with: ["patch"]</code> line hunks</td></tr>
+        <tr><td><code>file.history</code></td><td>Commits that changed one path, newest first (<code>provenance</code> or <code>branch</code> traversal)</td></tr>
+        <tr><td><code>file.blame</code></td><td>the Commit behind each line of a text file</td></tr>
+        <tr><td><code>file.read</code></td><td>text lines at a Branch head or pinned <code>at</code> Commit (or <code>{'{'} binary: true, size {'}'}</code>)</td></tr>
       </tbody>
     </table></div>
     <p>
-      Lists come in pages of <code>items</code> and <code>hasMore</code>: 50 by default, up to 1000. Ask for the next
-      page at <code>pagePos + items.length</code>. The two diffs also answer <code>nextCursor</code>; pass it back as
-      <code>cursor</code> to resume after the last path, and pass <code>hunks: false</code> to list paths without
-      their line changes.
+      List calls page with <code>limit</code> (1 to 1000, default 100) and return <code>items</code> plus{' '}
+      <code>next_cursor</code> while more rows remain; pass <code>cursor</code> back to resume from the same pinned
+      snapshot. Line-window calls (<code>file.read</code>, <code>file.blame</code>) page with <code>line</code>,{' '}
+      <code>limit</code> (up to 2000) and <code>next_line</code>.
     </p>
     <p class="note">
-      History is the filesystem only. It doesn't save running processes, memory, sockets or command output.
+      History records the committed filesystem only. Running processes, memory, sockets, uncommitted Workspace overlays
+      and command stdout/stderr are not stored unless written to files inside the Workspace before Commit.
+    </p>
+    <p class="font-mono text-[12.5px] text-muted">
+      Next: <a href="/docs/sdk/">SDK reference</a> · <a href="/architecture/">Architecture</a> ·{' '}
+      <a href="/docs/platform/">Platform and limits</a> · <a href="/docs/help/#glossary">Glossary</a>.
     </p>
   </section>
 </DocsLayout>

@@ -3,7 +3,7 @@
 // (ConflictDemo.astro). A scene is a list of shapes; a shape with `at: k` shows once the
 // terminal's call k has finished, and one with `before: k` until then. The page renders
 // the final state (every `before` shape hidden), so without script or with reduced motion
-// the scene shows how the conflict ended. Steps follow conflict-demos.ts.
+// the scene shows how the conflict ended. Steps follow conflict-demos.ts (2.0 API).
 import { C } from './palette';
 import type { ConflictCase } from '../conflict-demos';
 
@@ -127,7 +127,7 @@ const mergeEdit: Shape[] = [
   ...refused,
   { t: 'box', x: 140, y: 10, w: 140, h: 28, tone: 'blue', dash: true, at: 2, before: 3 },
   { t: 'box', x: 140, y: 168, w: 140, h: 28, tone: 'blue', dash: true, at: 2, before: 3 },
-  { t: 'text', x: 210, y: 107, text: 'diff_files', size: 10.5, tone: 'blue', anchor: 'middle', at: 2, before: 3 },
+  { t: 'text', x: 210, y: 107, text: 'commit.diff', size: 10.5, tone: 'blue', anchor: 'middle', at: 2, before: 3 },
   { t: 'line', x1: 221, y1: 56, x2: 369, y2: 56, tone: 'green', at: 3 },
   { t: 'line', x1: 221, y1: 150, x2: 369, y2: 150, tone: 'green', at: 3 },
   { t: 'dot', x: 380, y: 56, label: 'A3', tone: 'green', at: 3 },
