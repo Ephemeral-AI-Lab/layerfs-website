@@ -1,0 +1,210 @@
+[
+ {
+  "id": "n01",
+  "t": 0.5,
+  "end": 6.34,
+  "sub": "Hello, we're back. Bringing many agents together, and ending the pain of worktrees and Rust builds.",
+  "text": "Hello, we're back: bringing many agents together, and ending the pain of worktrees and Rust builds.",
+  "voice": "bm_george 70% + bm_fable 30%",
+  "speed": 1.0
+ },
+ {
+  "id": "n02",
+  "t": 6.5,
+  "end": 10.85,
+  "sub": "In 1.0, we shared six ideas. Some were only promises.",
+  "text": "In one point oh, we shared six ideas. Some were only promises.",
+  "voice": "bm_george",
+  "speed": 1.1
+ },
+ {
+  "id": "n03",
+  "t": 12.2,
+  "end": 14.33,
+  "sub": "And 2.0 makes them real!",
+  "text": "And two point oh makes them real!",
+  "voice": "bm_george 70% + bm_fable 30%",
+  "speed": 1.05
+ },
+ {
+  "id": "b1",
+  "t": 16.6,
+  "end": 23.7,
+  "sub": "We brought multiagent coordination from a single machine, to many decentralized computers, with a PostgreSQL Store.",
+  "text": "We brought multi-agent coordination from a single machine, to many decentralized computers, with a PostgreSQL Store.",
+  "voice": "bm_george 70% + bm_fable 30%",
+  "speed": 1.15
+ },
+ {
+  "id": "n05",
+  "t": 24.3,
+  "end": 30.89,
+  "sub": "Now many agents, on different computers, work in one project, sharing one history that's always in sync.",
+  "text": "Now many agents, on different computers, work in one project, sharing one history that's always in sync.",
+  "voice": "bm_george",
+  "speed": 1.1
+ },
+ {
+  "id": "n06",
+  "t": 32.3,
+  "end": 40.85,
+  "sub": "Every tool call, from every agent, is recorded as a commit. Agents on the same Branch see each other's commits at once, from any machine.",
+  "text": "Every tool call, from every agent, is recorded as a commit. Agents on the same branch see each other's commits at once, from any machine.",
+  "voice": "bm_george",
+  "speed": 1.1
+ },
+ {
+  "id": "n07",
+  "t": 44.6,
+  "end": 46.48,
+  "sub": "Worried about conflicts?",
+  "text": "Worried about conflicts?",
+  "voice": "bm_george 70% + bm_fable 30%",
+  "speed": 1.0
+ },
+ {
+  "id": "n08",
+  "t": 46.6,
+  "end": 52.57,
+  "sub": "They're caught at tool call time, right at commit. And a last-writer-wins rule lets agents coordinate.",
+  "text": "They're caught at tool call time, right at commit. And a last-writer-wins rule lets agents coordinate.",
+  "voice": "bm_george 70% + bm_fable 30%",
+  "speed": 1.12,
+  "lang": "en-gb"
+ },
+ {
+  "id": "n09",
+  "t": 52.85,
+  "end": 55.88,
+  "sub": "In 1.0, Docker was the only Sandbox.",
+  "text": "In one point oh, Docker was the only sandbox.",
+  "voice": "bm_george",
+  "speed": 1.1
+ },
+ {
+  "id": "n10",
+  "t": 56.0,
+  "end": 59.18,
+  "sub": "In 2.0, we add Apple container and Lima.",
+  "text": "In two point oh, we add Apple container, and Lima.",
+  "voice": "bm_george",
+  "speed": 1.1
+ },
+ {
+  "id": "n11",
+  "t": 59.3,
+  "end": 65.08,
+  "sub": "Most importantly, we add options to run Workspaces natively, on macOS or Linux.",
+  "text": "Most importantly, we add options to run workspaces natively, on mac O S or Linux.",
+  "voice": "bm_george",
+  "speed": 1.18
+ },
+ {
+  "id": "n12",
+  "t": 65.2,
+  "end": 69.68,
+  "sub": "Think we forgot about SQLite? We now add backup, to keep your data safe.",
+  "text": "Think we forgot about S Q Lite? We now add backup, to keep your data safe.",
+  "voice": "bm_george 70% + bm_fable 30%",
+  "speed": 1.08
+ },
+ {
+  "id": "n13",
+  "t": 69.8,
+  "end": 74.17,
+  "sub": "Stored in MinIO, or Cloudflare R2. New laptop? Restore.",
+  "text": "Stored in MinIO, or Cloudflare R two. New laptop? Restore.",
+  "voice": "bm_george",
+  "speed": 1.1
+ },
+ {
+  "id": "b4",
+  "t": 74.3,
+  "end": 76.45,
+  "sub": "Now, what does all that history cost?",
+  "text": "Now, what does all that history cost?",
+  "voice": "bm_george 70% + bm_fable 30%",
+  "speed": 1.05
+ },
+ {
+  "id": "n16",
+  "t": 76.6,
+  "end": 83.19,
+  "sub": "1.0 already showed strong storage optimization. But dropped branches still left bytes behind.",
+  "text": "One point oh already showed strong storage optimization. But dropped branches still left bytes behind.",
+  "voice": "bm_george",
+  "speed": 1.1
+ },
+ {
+  "id": "n17",
+  "t": 85.95,
+  "end": 88.7,
+  "sub": "2.0 doubles down: it compacts.",
+  "text": "Two point oh doubles down: it compacts.",
+  "voice": "bm_george",
+  "speed": 1.1
+ },
+ {
+  "id": "n18",
+  "t": 88.85,
+  "end": 93.64,
+  "sub": "It keeps all live history, and reclaims the bytes no Branch can reach.",
+  "text": "It keeps all live history, and reclaims the bytes no branch can reach.",
+  "voice": "bm_george",
+  "speed": 1.0
+ },
+ {
+  "id": "n14",
+  "t": 94.5,
+  "end": 96.48,
+  "sub": "Let's look at a real case.",
+  "text": "Let's look at a real case.",
+  "voice": "bm_george 70% + bm_fable 30%",
+  "speed": 1.05
+ },
+ {
+  "id": "n15",
+  "t": 96.7,
+  "end": 108.75,
+  "sub": "Last week, we built LayerFS in LayerFS, recursively: 186 Branches, 2,600 commits, every one kept, all in two gigabytes. Smaller than one worktree's Rust build.",
+  "text": "Last week, we built Layer F S in Layer F S, recursively: a hundred eighty-six branches, twenty-six hundred commits, every one kept, all in two gigabytes. Smaller than one worktree's Rust build.",
+  "voice": "bm_george",
+  "speed": 1.16
+ },
+ {
+  "id": "n19",
+  "t": 110.2,
+  "end": 114.77,
+  "sub": "We also built our own benchmarks: for speed, storage, and correctness.",
+  "text": "We also built our own benchmarks: for speed, storage, and correctness.",
+  "voice": "bm_george 70% + bm_fable 30%",
+  "speed": 1.05
+ },
+ {
+  "id": "n20",
+  "t": 114.9,
+  "end": 119.19,
+  "sub": "Every number is at layerfs.ai/benchmarks.",
+  "text": "Every number is at layer F S dot A.I. slash benchmarks.",
+  "voice": "bm_george",
+  "speed": 1.05
+ },
+ {
+  "id": "n21",
+  "t": 122.3,
+  "end": 127.44,
+  "sub": "LayerFS 2.0. Ephemeral Workspaces. Durable shared history.",
+  "text": "Layer F S two point oh. Ephemeral workspaces. Durable, shared history.",
+  "voice": "bm_george",
+  "speed": 1.1
+ },
+ {
+  "id": "n22",
+  "t": 127.6,
+  "end": 130.39,
+  "sub": "Open source, MIT licensed.",
+  "text": "Open source, M I T licensed.",
+  "voice": "bm_george 70% + bm_fable 30%",
+  "speed": 0.95
+ }
+]

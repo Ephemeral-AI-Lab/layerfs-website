@@ -161,6 +161,9 @@ public/
                                poster: the home page's WATCH VIDEO and the 2.0 entry on /releases/
   video/layerfs-v1.0.0-release.mp4  the v1.0 release video, and its poster: the 1.0 entry on /releases/
   robots.txt                   lets search engines and AI assistants crawl and cite; points at the sitemap
+video-src/
+  layerfs-v2.0.0-release/      the source of the 2.0 release video (lemo-opuscar); not part of the site build,
+                               see its README
 worker/
   index.js                     answers byte-range requests for the videos, which the assets layer cannot
 scripts/

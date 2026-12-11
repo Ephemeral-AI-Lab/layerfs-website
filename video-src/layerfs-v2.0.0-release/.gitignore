@@ -1,0 +1,4 @@
+# Renders: rebuilt by build.sh
+*.mp4
+out/
+music/score.wav

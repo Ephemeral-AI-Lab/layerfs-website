@@ -1,0 +1,15 @@
+LayerFS 2.0 release film (flat 2D version, in the style of the 1.0 release video): credits and licences
+
+Style: flat 2D motion graphics after the LayerFS 1.0 release video; Canvas 2D, rendered with the lemo-opuscar tools
+  (github.com/lemomo-ai/lemo-opuscar).
+Fonts: Instrument Sans and IBM Plex Mono, the LayerFS website's own fonts (SIL Open Font License; licence texts in fonts/).
+Critters: the LayerFS website sprites (layerfs-website/public/agents).
+Logo, Store graph, commands and colours: the LayerFS website (favicon.svg, docs ArchitectureLoop figure); commands are real
+  LayerFS 2.0 CLI calls, shown as illustrations.
+Benchmark card: real LayerFS 2.0 numbers from layerfs-website/data/bench/2.0.0 (sources in BENCH-DATA.md).
+Music and sound effects: synthesized for this film (audio/compose.py, foley.py, mix.py), no samples.
+Narration: synthetic voice "bm_george" from Kokoro-82M (Apache-2.0), generated offline with kokoro-onnx; 10 warm lines use a 70/30 blend of "bm_george" and "bm_fable"; script in vo/narration.json.
+Provider marks: Apple, Linux, Docker, MinIO and Cloudflare from Simple Icons (simpleicons.org, CC0); the Lima logo from
+  the Lima project (github.com/lima-vm/lima, Apache-2.0). Source SVGs in assets/icons/. These marks are trademarks of their
+  owners, used only to name the platforms LayerFS supports; the owners' brand guidelines apply.
+Other third-party names (PostgreSQL, SQLite, DeepSeek) appear as plain text only.

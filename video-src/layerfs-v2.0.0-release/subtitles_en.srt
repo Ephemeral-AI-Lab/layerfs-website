@@ -1,0 +1,142 @@
+1
+00:00:00,500 --> 00:00:01,573
+Hello, we're back.
+
+2
+00:00:01,573 --> 00:00:06,340
+Bringing many agents together, and ending
+the pain of worktrees and Rust builds.
+
+3
+00:00:06,500 --> 00:00:10,850
+In 1.0, we shared six ideas.
+Some were only promises.
+
+4
+00:00:12,200 --> 00:00:14,330
+And 2.0 makes them real!
+
+5
+00:00:16,600 --> 00:00:20,150
+We brought multiagent coordination
+from a single machine,
+
+6
+00:00:20,150 --> 00:00:23,700
+to many decentralized computers,
+with a PostgreSQL Store.
+
+7
+00:00:24,300 --> 00:00:28,203
+Now many agents, on different computers,
+work in one project,
+
+8
+00:00:28,203 --> 00:00:30,890
+sharing one history that's always in sync.
+
+9
+00:00:32,300 --> 00:00:36,009
+Every tool call, from every agent,
+is recorded as a commit.
+
+10
+00:00:36,009 --> 00:00:40,850
+Agents on the same Branch see each
+other's commits at once, from any machine.
+
+11
+00:00:44,600 --> 00:00:46,480
+Worried about conflicts?
+
+12
+00:00:46,600 --> 00:00:49,555
+They're caught at tool call time,
+right at commit.
+
+13
+00:00:49,555 --> 00:00:52,570
+And a last-writer-wins rule
+lets agents coordinate.
+
+14
+00:00:52,850 --> 00:00:55,880
+In 1.0, Docker was the only Sandbox.
+
+15
+00:00:56,000 --> 00:00:59,180
+In 2.0, we add Apple container and Lima.
+
+16
+00:00:59,300 --> 00:01:05,080
+Most importantly, we add options to run
+Workspaces natively, on macOS or Linux.
+
+17
+00:01:05,200 --> 00:01:09,680
+Think we forgot about SQLite?
+We now add backup, to keep your data safe.
+
+18
+00:01:09,800 --> 00:01:14,170
+Stored in MinIO, or Cloudflare R2.
+New laptop? Restore.
+
+19
+00:01:14,300 --> 00:01:16,450
+Now, what does all that history cost?
+
+20
+00:01:16,600 --> 00:01:19,967
+1.0 already showed strong
+storage optimization.
+
+21
+00:01:19,967 --> 00:01:23,190
+But dropped branches
+still left bytes behind.
+
+22
+00:01:25,950 --> 00:01:28,700
+2.0 doubles down: it compacts.
+
+23
+00:01:28,850 --> 00:01:33,640
+It keeps all live history, and
+reclaims the bytes no Branch can reach.
+
+24
+00:01:34,500 --> 00:01:36,480
+Let's look at a real case.
+
+25
+00:01:36,700 --> 00:01:41,766
+Last week, we built LayerFS in LayerFS,
+recursively: 186 Branches,
+
+26
+00:01:41,766 --> 00:01:45,757
+2,600 commits, every one kept,
+all in two gigabytes.
+
+27
+00:01:45,757 --> 00:01:48,750
+Smaller than one worktree's Rust build.
+
+28
+00:01:50,200 --> 00:01:54,770
+We also built our own benchmarks:
+for speed, storage, and correctness.
+
+29
+00:01:54,900 --> 00:01:59,190
+Every number is at layerfs.ai/benchmarks.
+
+30
+00:02:02,300 --> 00:02:07,440
+LayerFS 2.0. Ephemeral Workspaces.
+Durable shared history.
+
+31
+00:02:07,600 --> 00:02:10,390
+Open source, MIT licensed.
