@@ -63,10 +63,16 @@ function stripPreamble(md: string): string {
   return withoutStatus.replace(/^# [^\n]+\r?\n+/, '');
 }
 
-function replaceReleaseAssets(md: string): string {
+const releaseVideo = (v: string) =>
+  `<video controls playsinline preload="none" poster="/video/layerfs-v${v}-release-poster.jpg" class="release-video"><source src="/video/layerfs-v${v}-release.mp4" type="video/mp4" /></video>`;
+
+// The release videos. 1.0's notes link it as a GitHub asset, replaced here by the site's copy; 2.0's notes
+// have no video, so its film goes just before "What's new".
+function replaceReleaseAssets(md: string, folder: string): string {
+  if (folder === '2.0.0') return md.replace(/^## What's new/m, `${releaseVideo('2.0.0')}\n\n## What's new`);
   return md.replace(
     /^https:\/\/github\.com\/user-attachments\/assets\/70c25887-86a1-4d81-bd78-571cf1c09a18\s*$/m,
-    '<video controls playsinline preload="none" poster="/video/layerfs-v1.0.0-release-poster.jpg" class="release-video"><source src="/video/layerfs-v1.0.0-release.mp4" type="video/mp4" /></video>',
+    releaseVideo('1.0.0'),
   );
 }
 
@@ -112,9 +118,9 @@ for (const [path, meta] of Object.entries(metas)) {
 const processor = await createSatteriMarkdownProcessor({ gfm: true });
 
 const rendered = await Promise.all(
-  [...byFolder.values()].map(async ({ meta, md }) => {
+  [...byFolder.entries()].map(async ([folder, { meta, md }]) => {
     const id = meta.tag;
-    const cleaned = replaceReleaseAssets(stripPreamble(md));
+    const cleaned = replaceReleaseAssets(stripPreamble(md), folder);
     const { code } = await processor.render(cleaned);
     let html = scopeHtml(code, id);
     const extraMd = extraSectionsMd(meta);
