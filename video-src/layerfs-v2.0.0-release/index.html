@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><title>LayerFS 2.0 · flat (1.0 style)</title>
+<style>
+@font-face{font-family:IS;font-weight:400 700;src:url(fonts/InstrumentSans.ttf) format('truetype')}
+@font-face{font-family:PM;font-weight:500;src:url(fonts/IBMPlexMono-Medium.otf) format('opentype')}
+@font-face{font-family:PM;font-weight:600;src:url(fonts/IBMPlexMono-SemiBold.otf) format('opentype')}
+html,body{margin:0;background:#faf9f6;overflow:hidden;width:1920px;height:1080px}
+canvas{display:block;position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<canvas id="hud" width="1920" height="1080"></canvas>
+<script type="module">
+const q = new URLSearchParams(location.search);
+await import(q.get('preview') ? `./src/preview_${q.get('preview')}.js` : './src/main.js');
+</script>
+</body></html>
