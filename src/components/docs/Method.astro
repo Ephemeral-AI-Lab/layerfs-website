@@ -21,7 +21,14 @@ const cliRule = (rule: string) =>
     .trim();
 
 // Each argument as it is typed: `<project>` for a positional, `--at` for an option.
-const flagFor = (a: SdkArg) => {
+const flagFor = (a: SdkArg): string => {
+  // A row naming several options: each as its flag when the usage line shows one, else its name.
+  if (a.name.includes(', ')) {
+    return a.name
+      .split(', ')
+      .map((name) => (usage.includes(`--${name.replace(/_/g, '-')}`) ? `--${name.replace(/_/g, '-')}` : name))
+      .join(', ');
+  }
   if (a.name === 'on_progress') return '--progress';
   const dashed = a.name.replace(/_/g, '-');
   if (usage.includes(`--${dashed}`)) return `--${dashed}`;

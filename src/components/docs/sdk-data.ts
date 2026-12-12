@@ -420,14 +420,14 @@ function parseCallSection(
           throw parseError(file, tableLine, `unexpected Argument table headers in ${name}`);
         }
         table.rows.forEach((row, idx) => {
-          for (const parsed of parseArgNames(row[0], file, tableLine + 2 + idx)) {
-            args.push({
-              name: parsed.name,
-              kind: cleanText(row[1]),
-              rule: cleanText(row[2]),
-              optional: parsed.optional,
-            });
-          }
+          // Several names in one row stay one row, as options: `files_only, count`.
+          const names = parseArgNames(row[0], file, tableLine + 2 + idx);
+          args.push({
+            name: names.map((a) => a.name).join(', '),
+            kind: cleanText(row[1]),
+            rule: cleanText(row[2]),
+            optional: names.length > 1 || names[0].optional,
+          });
         });
       } else if (h0 === 'answer' && h1 === 'keys') {
         if (table.headers.length !== 2) {
