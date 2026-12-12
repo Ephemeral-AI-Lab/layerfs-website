@@ -1,82 +1,284 @@
 ---
-// Installation: what LayerFS needs, the install prompt for a coding agent, the same steps by
-// hand, and the doctors that check the result. Facts follow install-prompt.ts (the v2.0.0
-// setup guides) and data/support/2.0.0/SUPPORT.json.
+// Installation and setup: the install prompt for a coding agent, then the same steps by hand.
+// Follows the LayerFS install guide, docs/install/README.md on main (INSTALL_GUIDE): what to
+// build for what you use, prerequisites, build, the sealed Linux bundle, PATH and caller, the
+// home doctor, troubleshooting and removal. The agent skills are on /docs/skills/.
 import { Code } from 'astro:components';
 import DocsLayout from './DocsLayout.astro';
 import DocHero from './DocHero.astro';
 import CopyPrompt from './CopyPrompt.astro';
-import { prompt as installPrompt } from './install-prompt';
+import { INSTALL_GUIDE, prompt as installPrompt } from './install-prompt';
 import { GITHUB, TAG } from '../nav';
 
+const blob = (path: string) => `${GITHUB}/blob/main/${path}`;
+
 const toc = [
-  { id: 'requirements', text: 'Requirements' },
   { id: 'agent', text: 'Install with your agent' },
-  { id: 'by-hand', text: 'Install by hand' },
-  { id: 'check', text: 'Check the install' },
+  { id: 'what-you-need', text: 'What you need' },
+  { id: 'prerequisites', text: '1. Prerequisites' },
+  { id: 'build', text: '2. Clone and build' },
+  { id: 'bundle', text: '3. Seal the Linux bundle' },
+  { id: 'path', text: '4. PATH and caller' },
+  { id: 'check', text: '5. Check the install' },
+  { id: 'skills', text: '6. Add the agent skills' },
+  { id: 'troubleshooting', text: 'Troubleshooting' },
+  { id: 'remove', text: 'Remove what it made' },
 ];
-const build = `git clone --branch ${TAG} ${GITHUB}.git layerfs && cd layerfs
-cargo +1.85.1 build --release --locked -p layerfs-cli -p layerfs-daemon
-# On Linux, also build and seal the runtime bundle: tools/linux_bundle.py`;
-const init = `export LAYERFS_ROOT=~/.layerfs   # the default; set it only to move the home
-layerfs home init`;
-const check = `layerfs home doctor
-layerfs store create shop && layerfs store doctor shop
-# each → {"ok":true,…}; anything else names the problem and a fix`;
+
+const linuxPrereqs = `sudo apt-get update
+sudo apt-get install -y build-essential pkg-config libssl-dev fuse3 git
+rustup toolchain install 1.85.1`;
+const wsl = `wsl --set-default-version 2
+wsl --install -d Ubuntu-24.04`;
+const wslConf = `[boot]
+systemd=true`;
+const clone = `git clone ${GITHUB}.git ~/layerfs
+cd ~/layerfs`;
+const buildMac = `cargo +1.85.1 build --locked -p layerfs-cli -p layerfs-daemon`;
+const buildLinux = `cargo +1.85.1 build --locked -p layerfs-cli -p layerfs-daemon -p layerfs-sandbox \\
+  --bin layerfs --bin layerfs-daemon --bin layerfs-sandbox-helper`;
+const pull = `docker pull rust:1.85.1-bookworm
+docker pull node:24-bookworm`;
+const seal = `python3 tools/worktree.py register --worktree "$PWD" --owner "$USER" \\
+  --build-image rust:1.85.1-bookworm --runtime-image node:24-bookworm \\
+  --sandbox-image node:24-bookworm
+# prints the path of this clone's resources.json: use it as R below
+python3 tools/worktree.py prepare --resources R --platform linux
+python3 tools/linux_bundle.py daemon --resources R
+python3 tools/linux_bundle.py worker --resources R
+python3 tools/linux_bundle.py helper --resources R
+python3 tools/linux_bundle.py runtime --resources R
+python3 tools/linux_bundle.py seal --resources R --dest "$PWD/target"`;
+const path = `export PATH="$HOME/layerfs/target/debug:$PATH"
+export LAYERFS_CALLER="user_$USER"`;
+const check = `layerfs home init
+layerfs home doctor`;
+const docker = `layerfs machine start docker
+layerfs store create work --machine docker
+layerfs sandbox create tests --machine docker`;
+
+const troubles: [string, string, string][] = [
+  ['<code>every call needs a caller: pass --caller &lt;name&gt; or set LAYERFS_CALLER</code>', 'No caller was named', 'Set <code>LAYERFS_CALLER</code> (<a href="#path">step 4</a>)'],
+  ['<code>machine.bundle: the Linux bundle at &lt;dir&gt; is missing or of another build</code>', 'The bundle is not sealed, or was sealed from other source', 'Seal it (<a href="#bundle">step 3</a>)'],
+  ['<code>invalid mount path: … mount path must be absolute</code> from <code>seal</code>', '<code>--dest</code> was relative', 'Pass <code>--dest "$PWD/target"</code>'],
+  ["<code>ModuleNotFoundError: No module named 'tomllib'</code>", 'Python older than 3.11', 'Use Python 3.11 or newer'],
+  ['<code>machine docker is not running; start it with layerfs machine start docker</code>', 'The <code>docker</code> machine is stopped', '<code>layerfs machine start docker</code>'],
+  ['<code>Store &lt;s&gt; is on machine macos-host; its Workspaces mount in a Sandbox there</code>', 'The Store is on this computer, the Sandbox on <code>docker</code>', 'Make the Store on <code>docker</code> (<a href="#docker">Use <code>docker</code> Sandboxes</a>)'],
+  ['<code>no sealed Linux bundle at &lt;dir&gt;</code>', 'The bundle is not in the build folder', 'Seal it (<a href="#bundle">step 3</a>)'],
+  ['<code>no LayerFS daemon at &lt;dir&gt;/layerfs-daemon</code>', 'On macOS, <code>layerfs-daemon</code> was not built beside <code>layerfs</code>', 'Build both (<a href="#build">step 2</a>)'],
+  ['A bundle refused as <code>Unavailable</code>', 'It was sealed from another commit than this build', 'Build and seal again from the same source'],
+  ['<code>Unsupported</code> for a SQLite Store', 'The Store is not on a local ext4, xfs or btrfs (Linux) or apfs or hfs (macOS) disk', 'Keep <code>LAYERFS_ROOT</code> on a local disk; in WSL2, not under <code>/mnt/c</code>'],
+  ['Host mode refused as a non-root user on Linux', '<code>fusermount3</code> is missing', 'Install <code>fuse3</code>'],
+];
 ---
 <DocsLayout current="/docs/installation/" toc={toc}>
-  <DocHero eyebrow="Getting started" title="Installation" agents={[['crab', 36], ['sprout', 42]]}>
+  <DocHero eyebrow="Getting started" title="Installation and setup" agents={[['crab', 36], ['sprout', 42]]}>
     <p class="lede">
-      LayerFS {TAG} is a pre-release built from source. Let your coding agent do it with one prompt, or follow the
-      same steps by hand.
+      LayerFS {TAG} is source-only: no prebuilt 2.0 <code>layerfs</code> command is published yet, so every install
+      builds it. Hand your coding agent one prompt, or follow the same steps by hand on macOS, Linux or Windows (inside
+      WSL2).
     </p>
   </DocHero>
 
   <section>
-    <h2 id="requirements">Requirements</h2>
-    <table>
-      <thead><tr><th>This computer</th><th>Works</th><th>Workspaces on this computer</th></tr></thead>
-      <tbody>
-        <tr><td>macOS</td><td>Yes</td><td>Loopback NFS, as your user</td></tr>
-        <tr><td>Linux</td><td>Yes</td><td>FUSE through setuid <code>fusermount3</code>, never as root</td></tr>
-        <tr><td>Windows</td><td>Inside WSL2, as Linux</td><td>No Sandboxes on native Windows</td></tr>
-      </tbody>
-    </table>
-    <ul>
-      <li><b>Cargo 1.85.1</b>, plus OpenSSL development headers on Linux.</li>
-      <li>
-        <b>A local filesystem you own</b> for SQLite Stores: ext4, xfs or btrfs on Linux; APFS or HFS+ on macOS.
-      </li>
-      <li>
-        <b>Docker or a VM only if you want one.</b> Host mode needs neither; see <a href="/docs/concepts/machine/">Machines</a>.
-      </li>
-    </ul>
-  </section>
-
-  <section>
     <h2 id="agent">Install with your agent</h2>
     <p>
-      Paste this into your coding agent. It reads the setup guides, checks the requirements, builds{' '}
-      <code>layerfs</code>, imports your project and works on a Branch of its own. It stops and reports if a step fails.
+      Paste this into your coding agent. The <a href={INSTALL_GUIDE} target="_blank" rel="noopener">install guide</a>{' '}
+      tells it to work inside the clone, to ask you before every <code>sudo</code> command, system package and Docker
+      image, and to finish by showing you what <code>layerfs home doctor</code> answers and asking where to add the
+      skills.
     </p>
-    <CopyPrompt prompt={installPrompt} label="Install prompt for your agent" bodyClass="max-h-[260px]" />
+    <CopyPrompt prompt={installPrompt} label="Install prompt for your agent" />
   </section>
 
   <section>
-    <h2 id="by-hand">Install by hand</h2>
-    <p>Build the command and the daemon from the {TAG} tag:</p>
-    <Code code={build} lang="bash" theme="github-light" />
+    <h2 id="what-you-need">What you need</h2>
+    <p>What you build depends on what you will use:</p>
+    <table>
+      <thead><tr><th>You want</th><th>macOS</th><th>Linux and WSL2</th></tr></thead>
+      <tbody>
+        <tr><td>Store, project, Branch and file calls</td><td>the <code>layerfs</code> command</td><td>the <code>layerfs</code> command</td></tr>
+        <tr><td>Host mode (<code>workspace mount … --host</code>)</td><td>the command and <code>layerfs-daemon</code></td><td>the command and the sealed Linux bundle</td></tr>
+        <tr><td>Sandboxes on <code>host</code></td><td>the command and <code>layerfs-daemon</code></td><td>the command, the sealed Linux bundle, and root</td></tr>
+        <tr><td>Sandboxes on <code>docker</code>, <code>apple-container</code> or <code>lima</code></td><td>the command and the sealed Linux bundle</td><td>the command and the sealed Linux bundle (<code>docker</code> only)</td></tr>
+      </tbody>
+    </table>
     <p>
-      Put <code>target/release/layerfs</code> on your <code>PATH</code>, then create the{' '}
-      <a href="/docs/concepts/home/">home</a>:
+      The sealed Linux bundle is the Linux <code>layerfs</code> worker, <code>layerfs-daemon</code>,{' '}
+      <code>layerfs-sandbox-helper</code> and the Sandbox image, sealed into the build folder (<a href="#bundle">step 3</a>).
+      Only macOS host mode and macOS <code>host</code> Sandboxes work without it.
     </p>
-    <Code code={init} lang="bash" theme="github-light" />
   </section>
 
   <section>
-    <h2 id="check">Check the install</h2>
-    <p>Each doctor reads its part and answers whether it is healthy. Every command prints one JSON answer.</p>
+    <h2 id="prerequisites">1. Prerequisites</h2>
+    <h3>macOS</h3>
+    <ul>
+      <li>Git and the Xcode command-line tools (<code>xcode-select --install</code>).</li>
+      <li>Rust 1.85.1 through <a href="https://rustup.rs" target="_blank" rel="noopener">rustup</a>: <code>rustup toolchain install 1.85.1</code>.</li>
+      <li>Docker Desktop, if you will seal the Linux bundle (<a href="#bundle">step 3</a>) or run <code>docker</code> Sandboxes.</li>
+      <li>
+        Python 3.11 or newer for step 3 (<code>brew install python</code>): the system <code>/usr/bin/python3</code> (3.9)
+        cannot run <code>tools/linux_bundle.py</code>.
+      </li>
+    </ul>
+    <h3>Linux</h3>
+    <p>Debian and Ubuntu package names; use your distribution's equivalents elsewhere.</p>
+    <Code code={linuxPrereqs} lang="bash" theme="github-light" />
+    <p>
+      <code>fuse3</code> installs the setuid <code>fusermount3</code> that host mode needs as a non-root user. Step 3
+      needs Docker Engine and Python 3.11 or newer (<code>python3 --version</code>).
+    </p>
+    <h3>Windows (WSL2)</h3>
+    <p>LayerFS runs inside WSL2 as a Linux host; there is no native Windows build. In an elevated PowerShell:</p>
+    <Code code={wsl} lang="powershell" theme="github-light" />
+    <p>
+      Open Ubuntu and follow the <b>Linux</b> prerequisites there. For Sandboxes, also put these lines in{' '}
+      <code>/etc/wsl.conf</code>, then run <code>wsl --shutdown</code> in PowerShell and reopen Ubuntu:
+    </p>
+    <Code code={wslConf} lang="ini" theme="github-light" />
+    <p>
+      For Docker, use Docker Engine inside the distribution or Docker Desktop's WSL2 integration.{' '}
+      <a href={blob('docs/install/windows-wsl2.md')} target="_blank" rel="noopener">Run LayerFS on Windows with WSL2</a>{' '}
+      has the kernel checks, what was tested and the WSL2 troubleshooting table.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="build">2. Clone and build</h2>
+    <Code code={clone} lang="bash" theme="github-light" />
+    <p>On macOS:</p>
+    <Code code={buildMac} lang="bash" theme="github-light" />
+    <p>On Linux and WSL2:</p>
+    <Code code={buildLinux} lang="bash" theme="github-light" />
+    <p>
+      The build puts <code>layerfs</code> (and on macOS <code>layerfs-daemon</code> beside it) in{' '}
+      <code>target/debug/</code>. Add <code>--release</code> for optimized binaries in <code>target/release/</code>; the
+      rest of this page then reads <code>release</code> for <code>debug</code>.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="bundle">3. Seal the Linux bundle (when you need it)</h2>
+    <p>
+      Skip this step if <a href="#what-you-need">the table above</a> says you need only the command, or the command and{' '}
+      <code>layerfs-daemon</code>.
+    </p>
+    <p>
+      The bundle is built in Docker by <code>tools/linux_bundle.py</code>, with build resources registered by{' '}
+      <code>tools/worktree.py</code>. Registration names three Docker images and never pulls them, so pull them first.
+      These public images work (tested on macOS arm64):
+    </p>
+    <Code code={pull} lang="bash" theme="github-light" />
+    <table>
+      <thead><tr><th>Image</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>build (<code>rust:1.85.1-bookworm</code>)</td><td>builds the Linux binaries; any Debian image with Rust 1.85.1 for your machine's architecture, which names the bundle</td></tr>
+        <tr><td>sandbox (<code>node:24-bookworm</code>)</td><td>the root Sandbox commands see, saved into the bundle; any Linux image of your architecture</td></tr>
+        <tr><td>runtime (<code>node:24-bookworm</code>)</td><td>not used by the bundle, but <code>register</code> needs one; any local image</td></tr>
+      </tbody>
+    </table>
+    <p>Register the clone, fetch its dependencies, then build and seal, one command at a time, from the clone's folder:</p>
+    <Code code={seal} lang="bash" theme="github-light" />
+    <p>
+      <code>--dest</code> must be an absolute path. On an Apple silicon Mac, the steps took 14 s to 45 s each and the
+      bundle is about 1.4 GB.
+    </p>
+    <p>
+      Each build step stops at its time limit (120 s by default, <code>--timeout</code> up to 300). If a step stops
+      there, run the same command again: Cargo keeps what it already built. <code>runtime</code> and{' '}
+      <code>prepare</code> need the network; the other steps run offline. <code>seal</code> refuses unless the three
+      build steps built the source the clone has now.
+    </p>
+    <p>
+      The sealed bundle lands in <code>target/bundle/linux-&lt;arch&gt;/</code>, where the <code>layerfs</code> in{' '}
+      <code>target/debug/</code> finds it. A bundle sealed from another commit is refused as <code>Unavailable</code>:
+      after you pull new source, build and seal again.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="path">4. Put LayerFS on your PATH and name yourself</h2>
+    <Code code={path} lang="bash" theme="github-light" />
+    <p>
+      Every <code>layerfs</code> call names who makes it, with <code>--caller &lt;name&gt;</code> or{' '}
+      <code>LAYERFS_CALLER</code>; a call without one is refused. A person is <code>user_&lt;login&gt;</code>; an agent
+      uses its own name and session id, such as <code>claude_code_&lt;session id&gt;</code>. Add both lines to your
+      shell's startup file (<code>~/.zshrc</code> or <code>~/.bashrc</code>) to keep them. Run <code>layerfs</code>{' '}
+      from this folder, not a copy: it finds <code>layerfs-daemon</code> and the sealed bundle beside itself.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="check">5. Check the install</h2>
     <Code code={check} lang="bash" theme="github-light" />
-    <p>Next: the <a href="/docs/quickstart/">Quickstart</a> imports a project and walks through both kinds of work.</p>
+    <p>
+      <code>home init</code> creates the <a href="/docs/concepts/home/">home</a> in <code>~/.layerfs/home</code> (set{' '}
+      <code>LAYERFS_ROOT</code> first to use another root folder). <code>home doctor</code> checks the home and its
+      machines and changes nothing; it exits 0 even when it reports an error (add <code>--fail-on error</code> to make
+      it fail). What to expect:
+    </p>
+    <table>
+      <thead><tr><th>Your install</th><th><code>home doctor</code> reports for <code>machine:docker</code></th></tr></thead>
+      <tbody>
+        <tr><td>without step 3</td><td><code>error machine.bundle: the Linux bundle at &lt;dir&gt; is missing or of another build</code> (expected when you skip step 3)</td></tr>
+        <tr><td>with the bundle sealed</td><td><code>notice machine.provider: … it is stopped</code>, until you start the machine</td></tr>
+      </tbody>
+    </table>
+    <h3 id="docker">Use <code>docker</code> Sandboxes</h3>
+    <p>
+      The built-in <code>docker</code> machine starts when you start it, and a Workspace mounts only in a Sandbox on the
+      machine that holds its Store. Make the Store on <code>docker</code>:
+    </p>
+    <Code code={docker} lang="bash" theme="github-light" />
+    <p>
+      A Store on this computer (<code>macos-host</code> or <code>linux-host</code>) mounts with <code>--host</code> or in
+      a Sandbox on this computer; mounting it in a <code>docker</code> Sandbox is refused (<code>Unsupported</code>,
+      naming <code>store move</code>). <code>layerfs machine stop docker</code> stops the machine; its container, data
+      volume and image stay.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="skills">6. Add the agent skills</h2>
+    <p>
+      Two skills teach a coding agent to use LayerFS: <code>develop-in-layerfs</code> for work on any project inside
+      LayerFS, and <code>contribute-to-layerfs</code> for issues and pull requests on a LayerFS repository.{' '}
+      <a href="/docs/skills/">Agent skills</a> shows how to add them to Claude Code, Codex and other agents, and how to
+      use them.
+    </p>
+    <p>Next: the <a href="/docs/quickstart/">Quickstart</a> walks through a Store, a project, Branches, a Workspace and a Commit.</p>
+  </section>
+
+  <section>
+    <h2 id="troubleshooting">Troubleshooting</h2>
+    <table>
+      <thead><tr><th>You see</th><th>Why</th><th>Do</th></tr></thead>
+      <tbody>
+        {troubles.map(([see, why, fix]) => (
+          <tr><td set:html={see} /><td set:html={why} /><td set:html={fix} /></tr>
+        ))}
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="remove">Remove what the install made</h2>
+    <ul>
+      <li>The clone, and the LayerFS root (<code>~/.layerfs</code>, or your <code>LAYERFS_ROOT</code>).</li>
+      <li>
+        From step 3: the registration's state in <code>~/.cache/layerfs-worktrees/&lt;id&gt;</code> and its two Docker
+        volumes, <code>lfs-dev-&lt;id&gt;-target</code> and <code>lfs-dev-&lt;id&gt;-cargo</code>.
+      </li>
+      <li>
+        From the <code>docker</code> machine: <code>layerfs machine stop docker</code>, then its container{' '}
+        <code>layerfs-&lt;home id&gt;-docker</code>, its volume <code>layerfs-&lt;home id&gt;-docker-data</code> and the{' '}
+        <code>layerfs-cache/sandbox:&lt;digest&gt;</code> image.
+      </li>
+    </ul>
+    <p>
+      More: <a href="/docs/platform/">Platform and limits</a> and the{' '}
+      <a href={INSTALL_GUIDE} target="_blank" rel="noopener">install guide</a> this page follows.
+    </p>
   </section>
 </DocsLayout>

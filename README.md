@@ -18,9 +18,9 @@ ranges (seeking, and Safari). To publish the current tree (sign in once with `np
 npm run build && npx wrangler@4 deploy
 ```
 
-https://plugins.layerfs.ai is a Worker of its own that redirects every request to the same page
-under https://layerfs.ai/plugins/ (`redirects/plugins/`). It changes only when that folder does;
-publish it with:
+https://plugins.layerfs.ai is a Worker of its own that redirects every request to the home page
+https://layerfs.ai/ (`redirects/plugins/`); the plugin pages were removed on 2026-12-12. It changes
+only when that folder does; publish it with:
 
 ```
 npx wrangler@4 deploy -c redirects/plugins/wrangler.jsonc
@@ -39,11 +39,12 @@ src/
     docs/sdk/[family].astro    /docs/sdk/<family>/ (10 SDK family pages)
     docs/sdk/cli.astro         /docs/sdk/cli/
     docs/sdk/agent.astro       /docs/sdk/agent/ (noindex redirect to /docs/sdk/cli/)
+    docs/installation.astro    /docs/installation/ (installation and setup, from the LayerFS install guide)
+    docs/skills.astro          /docs/skills/ (the two agent skills: add them, use them)
     docs/migration.astro       /docs/migration/ (coming from 1.1.0)
     docs/platform.astro        /docs/platform/
     docs/help.astro            /docs/help/
     docs/compare.astro         /docs/compare/ (LayerFS against git worktrees, copies, overlayfs, snapshots)
-    plugins/                   /plugins/, /plugins/<id>/, and /plugins/submit/
     benchmarks/index.astro     /benchmarks/
     benchmarks/fs-storage/              /benchmarks/fs-storage/ (2.0: dedupe, deltas, compression, history-growth, compact)
     benchmarks/fs-workspace-lifecycle/  /benchmarks/fs-workspace-lifecycle/ (2.0: branch-count, history-depth, concurrent-commits, repeat-cycles)
@@ -87,7 +88,9 @@ src/
       SkillRef.astro           the "Reference" line under SDK headings (pinned GitHub links)
       DocsHome.astro           /docs/: one screen from 1280×700; headline, the install prompt
                                (scrolls in its box), sections 01–06; the 14 agents float beside it
-      install-prompt.ts        the install prompt's text, shown on the docs home
+      install-prompt.ts        the install prompt (the LayerFS README's): follow docs/install/README.md on main
+      InstallationPage.astro   /docs/installation/: the install guide's steps, troubleshooting and removal
+      SkillsPage.astro         /docs/skills/: the agent skills, from the install guide's step 6 and the skills
       CoreIdeasPage.astro      /docs/core-ideas/: Core idea 1 to n, one card each, from ideas.ts
       IdeaProse.astro          each idea's brief and How it works
       Example.astro            one example as a terminal that types its calls, then their output
@@ -157,12 +160,12 @@ public/
   agents/*.png                 the 14 pixel agents
   favicon.svg
   github-preview.png           the GitHub social preview (1280 × 640): mark, slogan, hero agent scenes
-  video/layerfs-v2.0.0-release.mp4  the 2.0 release video (1080p30, under the 25 MiB asset limit; subtitles burned in), and its
-                               poster: the home page's WATCH VIDEO and the 2.0 entry on /releases/
+  video/layerfs-v2.0.0-release.mp4  the 2.0 release video (the 2026-12-12 cut, 960 × 544, 2:16, 11 MB; subtitles burned
+                               in), and its poster (its end card): the home page's WATCH VIDEO and the 2.0 entry on /releases/
   video/layerfs-v1.0.0-release.mp4  the v1.0 release video, and its poster: the 1.0 entry on /releases/
   robots.txt                   lets search engines and AI assistants crawl and cite; points at the sitemap
 video-src/
-  layerfs-v2.0.0-release/      the source of the 2.0 release video (lemo-opuscar); not part of the site build,
+  layerfs-v2.0.0-release/      the source of the first 2.0 release video (lemo-opuscar); not part of the site build,
                                see its README
 worker/
   index.js                     answers byte-range requests for the videos, which the assets layer cannot
@@ -263,10 +266,9 @@ and history share one clock, so the history speeds up with the work, and every v
 changes when its terminal prints the line. In
 `npm run dev`, `window.__sim.step()` fast-forwards the demo.
 
-The header shows the logo, a version pill that opens Releases, three page links (Docs,
-Plugins, Benchmarks; Benchmarks is shortened to Bench from 768px to 1024px) and a
-GitHub button; below 768px a menu button opens a sheet with all five. The footer lists all
-five too. Links and the version live in `src/components/nav.ts`; each page has a component
+The header shows the logo, a version pill that opens Releases, two page links (Docs and
+Benchmarks; Benchmarks is shortened to Bench from 768px to 1024px) and a GitHub button;
+below 768px a menu button opens a sheet with all of them. The footer lists them too. Links and the version live in `src/components/nav.ts`; each page has a component
 folder and a route; they show a placeholder until designed.
 
 ## Benchmarks

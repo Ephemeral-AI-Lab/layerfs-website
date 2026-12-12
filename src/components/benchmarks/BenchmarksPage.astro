@@ -164,7 +164,7 @@ const legendCls = 'm-0 mt-1 flex flex-wrap gap-x-3 font-mono text-[10.5px] text-
   <Fragment slot="lede">
     LayerFS 2.0 against the five suites of{' '}
     <a href={benchTreeUrl('')} target="_blank" rel="noopener" class="text-blue no-underline hover:underline">layerfs-benchmark</a>:
-    storage, Workspace lifecycle and one-shot speed, direct Store calls, and standard filesystem tools. Pre-release, one
+    storage, Workspace lifecycle and one-shot speed, direct Store calls, and standard filesystem tools. Release build of main before the v2.0.0 tag, one
     sample per row; failures are shown as recorded. <a href="#how-we-measure" class="text-blue no-underline hover:underline">How we measure ↓</a>
   </Fragment>
 
@@ -400,7 +400,7 @@ const legendCls = 'm-0 mt-1 flex flex-wrap gap-x-3 font-mono text-[10.5px] text-
     </div>
     <dl class="m-0 grid grid-cols-1 gap-px overflow-hidden rounded-card border border-line bg-line text-[14px] sm:grid-cols-[max-content_1fr]">
       {[
-        ['LayerFS', <><code>main @ c85cef5569</code>, release build (pre-release)</>],
+        ['LayerFS', <><code>main @ c85cef5569</code>, release build (before the v2.0.0 tag)</>],
         ['Backends', <>SQLite <code>normal</code> · PostgreSQL 17.12 (<code>synchronous_commit=local</code>)</>],
         ['Host', <>built-in docker on x86_64 WSL2, 24 CPUs / 19 GiB</>],
         ['Runs', <>one sample per row, uncontrolled caches; failures and timeouts kept as recorded</>],

@@ -107,7 +107,7 @@ const fmtPg = (pg: (typeof rows)[number]['postgresql']) =>
         <code>Unsupported</code> with no fallback. PostgreSQL Stores dial a URL directly from any attached machine.
       </li>
       <li>
-        <b>Packaging &amp; 1.1.0 compatibility:</b> <code>{TAG}</code> is a source-only pre-release; Linux artifacts
+        <b>Packaging &amp; 1.1.0 compatibility:</b> <code>{TAG}</code> is source-only; Linux artifacts
         require <code>glibc 2.39</code> or later, and creating <code>docker</code> / VM machines requires the sealed Linux bundle at{' '}
         <code>&lt;cache&gt;/layerfs/bundle/2.0.0/</code>. Homes and Stores from 1.1.0 are intentionally refused with no
         automatic conversion.

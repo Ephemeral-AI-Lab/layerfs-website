@@ -1,14 +1,14 @@
 {
-  "version": "2.0.0-rc.2",
-  "tag": "v2.0.0-rc.2",
-  "title": "LayerFS v2.0.0-rc.2",
-  "subtitle": "2.0 pre-release",
-  "date": "2026-12-01",
-  "prerelease": true,
+  "version": "2.0.0",
+  "tag": "v2.0.0",
+  "title": "LayerFS v2.0.0",
+  "subtitle": "Ephemeral Workspaces, durable shared history",
+  "date": "2026-12-12",
+  "prerelease": false,
   "migration": {
     "banner": "2.0 breaks 1.1 code, homes and Stores",
-    "label": "Migration guide (v2.0.0-rc.2)",
-    "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0-rc.2/docs/versioned/2.0.0/migration.md"
+    "label": "Migration guide (v2.0.0)",
+    "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0/docs/versioned/2.0.0/migration.md"
   },
   "compatibility": [
     {
@@ -53,9 +53,9 @@
     }
   ],
   "knownLimits": {
-    "lead": "From the rc.2 release record; see the",
+    "lead": "From the 2.0.0 release record; see the",
     "linkLabel": "full limitations page",
-    "linkUrl": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0-rc.2/docs/versioned/2.0.0/limitations.md",
+    "linkUrl": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0/docs/versioned/2.0.0/limitations.md",
     "items": [
       "No power-loss guarantee (Normal profile enabled ahead of its safety gate; Durable is disabled).",
       "`workspace exec` output arrives after the command ends; streams over 1 MiB return the last 1 MiB plus the file holding all of it.",
@@ -69,15 +69,15 @@
   "links": [
     {
       "label": "GitHub release",
-      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/releases/tag/v2.0.0-rc.2"
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/releases/tag/v2.0.0"
     },
     {
       "label": "Release record",
-      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0-rc.2/docs/release-notes/2.0.0/README.md"
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0/docs/release-notes/2.0.0/README.md"
     },
     {
       "label": "2.0.0 manual",
-      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0-rc.2/docs/versioned/2.0.0/README.md"
+      "url": "https://github.com/Ephemeral-AI-Lab/layerfs/blob/v2.0.0/docs/versioned/2.0.0/README.md"
     }
   ]
 }

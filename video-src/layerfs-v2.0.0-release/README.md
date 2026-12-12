@@ -1,6 +1,10 @@
 # LayerFS 2.0 release video: source
 
-The source of `public/video/layerfs-v2.0.0-release.mp4` (2:16, flat 2D in the style of the 1.0
+> The site now serves a later cut of the film (2026-12-12, 960 × 544, a new layout and end
+> card), which was not built from this folder. This folder is the source of the first cut
+> (2026-12-11, 1080p), which `public/video/layerfs-v2.0.0-release.mp4` held before.
+
+The source of the first `public/video/layerfs-v2.0.0-release.mp4` (2:16, flat 2D in the style of the 1.0
 release video), made in code with the [lemo-opuscar](https://github.com/lemomo-ai/lemo-opuscar)
 library: Canvas 2D scenes rendered headless in Chrome, a synthesized score and foley, and Kokoro
 narration. Nothing here is part of the site build.

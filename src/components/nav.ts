@@ -6,14 +6,13 @@
 export const VERSION = 'v2.0.0';
 export const PREVIOUS = 'v1.1.0';
 export const GITHUB = 'https://github.com/Ephemeral-AI-Lab/layerfs';
-// Pinned upstream tag for 2.0 docs and architecture links; switch to v2.0.0 when tagged upstream.
-export const TAG = 'v2.0.0-rc.2';
+// Pinned upstream tag for 2.0 docs and architecture links.
+export const TAG = 'v2.0.0';
 // The version badge and Releases links open the site's changelog at /releases/.
 export const RELEASES = '/releases/';
 
 // `short` is the label between 768px and 1024px, where the full one doesn't fit.
 export const pages: { label: string; short?: string; href: string }[] = [
   { label: 'Docs', href: '/docs/' },
-  { label: 'Plugins', href: '/plugins/' },
   { label: 'Benchmarks', short: 'Bench', href: '/benchmarks/' },
 ];

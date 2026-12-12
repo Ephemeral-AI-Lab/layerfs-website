@@ -1,0 +1,179 @@
+---
+// Agent skills: the two skills in the LayerFS repository's skills/ folder, how to add them to an
+// agent and how to use them. Follows step 6 of the install guide (docs/install/README.md on main)
+// and the skills' own SKILL.md files.
+import { Code } from 'astro:components';
+import DocsLayout from './DocsLayout.astro';
+import DocHero from './DocHero.astro';
+import { GITHUB } from '../nav';
+
+const blob = (path: string) => `${GITHUB}/blob/main/${path}`;
+const skill = (name: string, path = 'SKILL.md') => blob(`skills/${name}/${path}`);
+
+const toc = [
+  { id: 'skills', text: 'The two skills' },
+  { id: 'add', text: 'Add them' },
+  { id: 'use', text: 'Use them' },
+  { id: 'task', text: 'What a task looks like' },
+  { id: 'rules', text: 'Rules the agent keeps' },
+  { id: 'more', text: 'Where the details are' },
+];
+
+const claudeProject = `# Claude Code, this project only
+mkdir -p .claude/skills
+cp -R ~/layerfs/skills/develop-in-layerfs ~/layerfs/skills/contribute-to-layerfs .claude/skills/`;
+const claudeUser = `# Claude Code, every project
+mkdir -p ~/.claude/skills
+cp -R ~/layerfs/skills/develop-in-layerfs ~/layerfs/skills/contribute-to-layerfs ~/.claude/skills/`;
+const agents = `# Codex and other agents that read .agents/skills
+mkdir -p .agents/skills
+cp -R ~/layerfs/skills/develop-in-layerfs ~/layerfs/skills/contribute-to-layerfs .agents/skills/`;
+const installer = `node ~/layerfs/api/skills/bin/layerfs-skills install --project <your project>`;
+
+const task = `# 1. once per task: fork
+layerfs branch fork --caller <caller> <project> <task> main
+
+# 2. read, then edit or create; each change is a Commit
+layerfs file grep --caller <caller> <project> <task> 'parseHeader' /src --include '*.ts'
+layerfs file edit --caller <caller> <project> <task> /src/parser.ts \\
+  --old-string '<old>' --new-string '<new>' -m 'parser: <why>' || exit
+
+# 3. build and test: mount, run, always unmount, keep the build's exit code
+layerfs workspace mount --caller <caller> <project> <task> --sandbox <sandbox> --name <task> || exit
+layerfs workspace exec --caller <caller> <sandbox>:<task> '<build and test>'
+rc=$?
+layerfs workspace unmount --caller <caller> <sandbox>:<task> --discard
+exit $rc`;
+
+const examples: [string, string][] = [
+  ['"Import this repo into LayerFS and set it up."', 'proposes the machine, Store and how to keep dependencies, asks you, then imports the project once'],
+  ['"In LayerFS, fix the failing parser test and deliver it."', 'forks a task Branch, edits with <code>file</code> calls, builds and tests in a Sandbox, publishes to <code>main</code> and keeps the Branch as the record'],
+  ['"Have three agents try different fixes in LayerFS; keep the best."', `gives each agent its own Branch and merges the best one (<a href="${skill('develop-in-layerfs', 'examples/multi-agent.md')}" target="_blank" rel="noopener">multi-agent example</a>)`],
+  ['"Use contribute-to-layerfs to fix issue 1234."', 'does the work inside LayerFS with <code>develop-in-layerfs</code> and opens the pull request with its evidence'],
+];
+
+const refs: [string, string, string][] = [
+  ['develop-in-layerfs', 'references/setup.md', 'choosing the machine and Store, importing a project once'],
+  ['develop-in-layerfs', 'references/work.md', 'a task: edits, builds, freshness, the gate before delivery'],
+  ['develop-in-layerfs', 'references/deliver.md', 'merging onto the latest main and publishing'],
+  ['develop-in-layerfs', 'references/diagnose.md', 'refusals, lost Sandboxes and stale builds'],
+  ['develop-in-layerfs', 'references/cleanup.md', 'unmounting and removing what a task made'],
+  ['develop-in-layerfs', 'references/cli.md', 'every call and option the skill uses'],
+  ['develop-in-layerfs', 'examples/node-typescript.md', 'a Node and TypeScript project, end to end'],
+  ['develop-in-layerfs', 'examples/rust-layerfs.md', 'a Rust project: LayerFS itself'],
+  ['contribute-to-layerfs', 'references/evidence.md', 'the evidence block generated from the call log'],
+];
+---
+<DocsLayout current="/docs/skills/" toc={toc}>
+  <DocHero eyebrow="Getting started" title="Agent skills" agents={[['bot', 44], ['frog', 36]]}>
+    <p class="lede">
+      Two skills teach a coding agent to use LayerFS: give every task its own Branch, build and test in a Sandbox, and
+      deliver to <code>main</code>. Each is a folder in the LayerFS clone; copy it where your agent looks for skills.
+    </p>
+  </DocHero>
+
+  <section>
+    <h2 id="skills">The two skills</h2>
+    <table>
+      <thead><tr><th>Skill</th><th>For</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><a href={skill('develop-in-layerfs')} target="_blank" rel="noopener"><code>develop-in-layerfs</code></a></td>
+          <td>working on any project inside LayerFS: import it once, then per task a Branch, edits, builds and tests in a Sandbox, and delivery to <code>main</code></td>
+        </tr>
+        <tr>
+          <td><a href={skill('contribute-to-layerfs')} target="_blank" rel="noopener"><code>contribute-to-layerfs</code></a></td>
+          <td>filing an issue or opening a pull request on a LayerFS repository, with evidence from the call log; it needs <code>develop-in-layerfs</code></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="note">
+      The skills expect <code>layerfs</code> on your <code>PATH</code> and name a caller on every call (<a
+        href="/docs/installation/#path">Installation, step 4</a>). On macOS their default machine is <code>docker</code>,
+      which needs the sealed Linux bundle (<a href="/docs/installation/#bundle">step 3</a>).
+    </p>
+  </section>
+
+  <section>
+    <h2 id="add">Add them</h2>
+    <p>From your project's folder, copy each skill folder where your agent looks for skills:</p>
+    <Code code={claudeProject} lang="bash" theme="github-light" />
+    <Code code={claudeUser} lang="bash" theme="github-light" />
+    <Code code={agents} lang="bash" theme="github-light" />
+    <p>
+      Add <code>contribute-to-layerfs</code> only if you will contribute to LayerFS. After a <code>git pull</code> in the
+      clone, copy again to update.
+    </p>
+    <p>
+      With Node 22 or newer, the clone's installer can add both skills instead, to <code>.claude/skills/</code> and{' '}
+      <code>.agents/skills/</code>, and later tell you when a copy is out of date (<code>list</code>) or bring it up to
+      date (<code>update</code>). It needs nothing from npm:
+    </p>
+    <Code code={installer} lang="bash" theme="github-light" />
+  </section>
+
+  <section>
+    <h2 id="use">Use them</h2>
+    <p>
+      Claude Code picks a skill up when your request matches it; you can also name it with{' '}
+      <code>/develop-in-layerfs</code>. With Codex and other agents, ask for the skill by name ("use the
+      develop-in-layerfs skill"). For example:
+    </p>
+    <table>
+      <thead><tr><th>You say</th><th>The agent</th></tr></thead>
+      <tbody>
+        {examples.map(([say, does]) => (
+          <tr><td>{say}</td><td set:html={does} /></tr>
+        ))}
+      </tbody>
+    </table>
+    <p>
+      Before the first task, the agent proposes a setup and you decide: the machine (on macOS <code>docker</code>, then{' '}
+      <code>apple-container</code> or <code>lima</code>; on Linux <code>docker</code>), the Store (SQLite unless you ask
+      for PostgreSQL), and whether dependencies and build output are committed or rebuilt per mount.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="task">What a task looks like</h2>
+    <p>
+      With <code>develop-in-layerfs</code>, the agent forks a Branch, edits files with <code>layerfs file</code> calls
+      (each change is a Commit), then mounts a Workspace in a Sandbox to build and test, and unmounts it every time:
+    </p>
+    <Code code={task} lang="bash" theme="github-light" />
+    <p>
+      It repeats the edit and the build until the tests pass, then merges onto the latest <code>main</code>, publishes
+      once and keeps the task Branch as the record. Every write ends with <code>|| exit</code>, so a refused write stops
+      the step instead of scrolling past.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="rules">Rules the agent keeps</h2>
+    <ul>
+      <li><b>Commit what must be kept.</b> Mounts and Sandboxes are disposable; it commits often and unmounts at the end of every step.</li>
+      <li><b>One writer per Branch.</b> Each agent works on its own Branch; work meets only through <code>branch merge</code>.</li>
+      <li><b>Work through <code>layerfs</code>, never through copies.</b> It edits with <code>file</code> calls on its Branch and runs every check with <code>workspace exec</code> in a Sandbox, never on your computer.</li>
+      <li><b>Guard every write.</b> New files with <code>file write --create</code>; replacements with <code>--unchanged-since &lt;commit&gt;</code>, so another agent's change is never overwritten.</li>
+      <li><b>Deliver once, never <code>--force</code>.</b> It merges onto the latest <code>main</code> and publishes after its checks.</li>
+      <li><b>You decide what is removed, compacted or upgraded.</b></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="more">Where the details are</h2>
+    <p>Each skill keeps its details in references the agent reads when a step needs them:</p>
+    <table>
+      <thead><tr><th>File</th><th>What it covers</th></tr></thead>
+      <tbody>
+        {refs.map(([name, path, what]) => (
+          <tr>
+            <td><a href={skill(name, path)} target="_blank" rel="noopener"><code>{name}/{path}</code></a></td>
+            <td>{what}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p>Next: the <a href="/docs/quickstart/">Quickstart</a> runs the same calls by hand.</p>
+  </section>
+</DocsLayout>
