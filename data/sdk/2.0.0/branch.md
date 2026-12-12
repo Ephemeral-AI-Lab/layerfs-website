@@ -67,7 +67,6 @@ A project's Branches, main included, in name order.
 ```text
 CLI     layerfs branch list <project> [--prefix P] [--exclude-prefix P] [--limit 100] [--cursor C]
 Node    await layerfs.branch.list(project, { prefix, exclude_prefix, limit, cursor })
-Python  layerfs.branch.list(project, *, prefix=None, exclude_prefix=None, limit=None, cursor=None)
 ```
 
 | Argument | Kind | Rule |
@@ -115,7 +114,6 @@ One Branch and its head Commit.
 ```text
 CLI     layerfs branch get <project> <branch>
 Node    await layerfs.branch.get(project, branch)
-Python  layerfs.branch.get(project, branch)
 ```
 
 | Argument | Kind | Rule |
@@ -141,7 +139,6 @@ A new Branch from another Branch's head, or from a Commit.
 ```text
 CLI     layerfs branch fork <project> <name> [from] [--at C]
 Node    await layerfs.branch.fork(project, name, from?, { at })
-Python  layerfs.branch.fork(project, name, from_=None, *, at=None)
 ```
 
 | Argument | Kind | Rule |
@@ -183,7 +180,6 @@ Merge one Branch into another, or into a new Branch.
 ```text
 CLI     layerfs branch merge <project> <branch> <from> [--into NEW] [--units JSON] [--expected C] [-m msg]
 Node    await layerfs.branch.merge(project, branch, from, { into, units, expected, message })
-Python  layerfs.branch.merge(project, branch, from_, *, into=None, units=None, expected=None, message=None)
 ```
 
 | Argument | Kind | Rule |
@@ -202,13 +198,24 @@ Python  layerfs.branch.merge(project, branch, from_, *, into=None, units=None, e
 | long | `commit, unchanged, fast_forward, overwritten, overwritten_count, outcome, branch, parent, second_parent, merge_base, root, units, units_count` |
 | call | writes one call-log line; MCP `admin` |
 
-Merges `from` into `branch`. When `branch` holds nothing `from` lacks, the
-merge is a fast-forward (`fast_forward`) and no Commit is made; when
-`branch` already holds `from`, nothing changes and the answer says
-`unchanged`; otherwise one merge Commit is made on `branch`, `parent` being
-`branch`'s head and `second_parent` `from`'s. `--into NEW` writes the result
-to a new Branch and changes neither side. `main` takes changes only by
-`publish`: merging into it without `--into` is `InvalidInput`.
+Merges `from` into `branch`. An advance to a descendant reuses its node
+(`fast_forward`) when the destination gains no new or changed file contents.
+That preserves the incoming node's metadata, including any explicit mtime
+changes. If `branch` already holds `from`, merging in place answers `unchanged`.
+A divergent merge or an advance that brings in file contents writes one
+merge Commit, with `branch`'s head as `parent` when it is a Commit and
+`from`'s head as `second_parent`. In a merge Commit, new and content-changed
+files take the merge time, and unchanged files keep the destination's time,
+as do folders whose listing (names and the inodes they bind) is unchanged.
+The merge time is the merge's own wall clock (later when a changed file
+already holds a later time), so a source the merge changed looks newer than
+output built before it. Two merges of the same sides therefore give the
+same files but not the same `root`: they differ in those files' times
+alone, and `commit diff` between the two results lists each such path as
+`mtime` (no content, mode, kind or inode change), never as `modified`
+(Quarry v3). `--into NEW`
+writes the result to a new Branch and changes neither side. `main` takes
+changes through `publish`. Merging into it without `--into` is `InvalidInput`.
 
 The `/.lww` rules of `branch` decide paths both sides changed:
 `overwritten` lists the paths a newer-write-wins rule took (the first 20,
@@ -222,7 +229,7 @@ the final publish holds it.
 
 | Refusal | When | Next |
 | --- | --- | --- |
-| `Conflict` | conflicting paths: nothing is changed, and `conflicts` lists them; or `branch`'s head is not `--expected`, with `commit` naming the head | merge again from the head |
+| `Conflict` | conflicting paths: nothing is changed, and `conflicts` lists them (a `/.lww` rule holding a `#` after whitespace, whose note is then part of its pattern, is named in the message and in `lwwComments`); or `branch`'s head is not `--expected`, with `commit` naming the head | merge again from the head |
 | `Exists` | the `--into` name is taken | `fix`: the same merge with `--into <into>-2` |
 | `InvalidInput` | merging into `main` without `--into`; the sides share no history (raised `NoMergeBase`); a bad `--units`; an ambiguous prefix (`matches`) | |
 | `NotFound` | `branch` or `from` is missing | |
@@ -242,7 +249,6 @@ A Branch's head or Commit as main's next head, refusing a stale base.
 ```text
 CLI     layerfs branch publish <project> <branch> [--at C] [--expected C] [--force]
 Node    await layerfs.branch.publish(project, branch, { at, expected, force })
-Python  layerfs.branch.publish(project, branch, *, at=None, expected=None, force=None)
 ```
 
 | Argument | Kind | Rule |
@@ -263,7 +269,25 @@ Publishes the Branch's head, or with `--at` one Commit of its history, as
 `main`'s next head. `commit` is `main`'s new head. A Commit `main` already
 holds, or whose tree equals `main`'s head, answers `unchanged` with
 `main`'s head. `previous` is `main`'s head before, when it was not the
-Branch's base.
+Branch's base. The new Layer prepares mtimes relative to the
+previous `main`: new or content-changed files get the publication clock,
+and unchanged inodes retain the destination's time: a file with the same
+bytes and a folder with the same listing keep it even when the Branch
+saved a new time for them (a `touch`), so a Branch whose only changes are
+times publishes as `unchanged`. A byte-identical replacement at the same
+path also keeps that time when its new inode has one link, and so does a
+folder replaced by one with the same listing. The Layer's `root`
+is its own immutable tree. `source_commit` still identifies the original
+Branch Commit, including when that Commit came from a Git checkout in a
+Workspace. Historical pins read the metadata recorded by their own roots
+([`history/branch.rs`](../../../../engine/crates/layerfs-store-service/src/history/branch.rs)).
+A Layer records no message or caller of its own: `commit list <project>
+main` and `commit get` answer the published Commit's `message`
+([`history/listing.rs`](../../../../engine/crates/layerfs-store-service/src/history/listing.rs)),
+so give the message to the Commit published (`file write -m`, `workspace
+commit -m`, `branch merge -m`). A Commit's message is part of its identity
+and a Commit whose tree equals its parent's is `unchanged`, so a head's
+message is not changed after the fact; there is no `publish -m`.
 
 Without `--force` the publish is refused `Conflict` when `main` gained a
 publication since the Branch forked, so no work on `main` is dropped: merge
@@ -300,7 +324,6 @@ Remove one Branch; its name stays taken until compaction.
 ```text
 CLI     layerfs branch remove <project> <branch>
 Node    await layerfs.branch.remove(project, branch)
-Python  layerfs.branch.remove(project, branch)
 ```
 
 | Argument | Kind | Rule |
@@ -340,7 +363,7 @@ $ layerfs branch remove shop/api merged
 | --- | --- | --- |
 | `InvalidInput` | a bad argument, a cursor of other filters or another call, an ambiguous Commit prefix (`matches`); out of scope | [`guard/arguments.rs`](../../../../api/crates/layerfs-api/src/dispatch/guard/arguments.rs), [`guard/scope.rs`](../../../../api/crates/layerfs-api/src/dispatch/guard/scope.rs) |
 | `NotFound` | the project's Store, the project, a Branch or a Commit is missing (raised `NoSuchStore`, `NoSuchProject`, `NoSuchBranch`, `NoSuchCommit`) | [`resolve.rs`](../../../../control/crates/layerfs-store/src/admin/route/resolve.rs), [`src/lookup.rs`](../../../../engine/crates/layerfs-store-service/src/lookup.rs) |
-| `Busy`, `Unresolved` | a move or remove holds the Store, or left its outcome unknown | [`intent.rs`](../../../../control/crates/layerfs-home/src/record/intent.rs) |
+| `Busy` | a live move, remove or upgrade holds the Store (dead Store ops settle into `last_op` under the Store lock) | [`intent.rs`](../../../../control/crates/layerfs-home/src/record/intent.rs) |
 | `Unavailable` | the Store's worker is not recorded or does not answer; a PostgreSQL server is unreachable. Nothing starts a stopped machine: `fix: layerfs machine start <machine>` | [`executor.rs`](../../../../control/crates/layerfs-store/src/admin/route/executor.rs) |
 | `Unsupported` | a sqlite Store reached from another kernel, or on a removed platform's machine | [`guard/platform_policy.rs`](../../../../api/crates/layerfs-api/src/dispatch/guard/platform_policy.rs) |
 | `Unknown` | a worker's answer was lost, or the Store reported an unknown outcome; after a fork, merge or publish, read `branch get` first | [`guest/client.rs`](../../../../control/crates/layerfs-machine/src/route/guest/client.rs) |

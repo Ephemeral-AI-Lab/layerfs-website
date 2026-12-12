@@ -36,6 +36,7 @@ The `project` calls: import a folder on this computer into a Store as `<store>/<
 | [`project.delete`](#projectdelete) | `{ ok }`, or `{ home_entry_kept }` | `admin` |
 | [`project.hide_path`](#projecthide_path) | `{ ok }`, or `{ unchanged }` | `admin` |
 | [`project.doctor`](#projectdoctor) | the doctor report | `admin` |
+| [`project.verify`](#projectverify) | the data audit report | `admin` |
 
 A `project` argument is `<store>/<project>`: both parts 1 to 63 characters
 of `a-z 0-9 _ . -`, starting and ending with a letter or digit, not a
@@ -64,7 +65,6 @@ Import a folder on this computer as a new project into an existing Store.
 ```text
 CLI     layerfs project init <project> <folder> [--timeout 3600000] [--progress]
 Node    await layerfs.project.init(project, folder, { timeout, on_progress })
-Python  layerfs.project.init(project, folder, *, timeout=None, on_progress=None)
 ```
 
 | Argument | Kind | Rule |
@@ -76,21 +76,32 @@ Python  layerfs.project.init(project, folder, *, timeout=None, on_progress=None)
 
 | Answer | Keys |
 | --- | --- |
-| short | `commit` |
-| long | `commit, outcome, project, store, engine, machine, root, created_at` |
+| short | `commit`; when set: `unchanged` |
+| long | `commit, unchanged, outcome, project, store, engine, machine, root, created_at` |
 | call | sends progress; writes one call-log line; MCP `admin` |
 
 `init` never creates a Store; a missing one is `NotFound`. `folder` is read
-whole, with no Git-ignore filtering. The project's entry is claimed first
-(a name the home already holds is `Exists`), so the project is listed `busy`
-while Init runs; a refusal removes the entry, and an outcome that is not
-known (a lost reply) keeps it `broken` `unresolved`
+whole, with no Git-ignore filtering. On a clean entry whose recorded source
+`folder` matches an existing live project in the Store, re-running `init`
+converges idempotently (`{"commit": …, "unchanged": true}`, long
+`outcome: "unchanged"`); a different `folder` or a project no longer active in
+the Store still refuses `Exists`. Before Store commit on a worker route, the
+worker does not pre-create the `<root>/store/<store>/project/<name>/`
+directory. Otherwise the home's project entry is claimed first
+(a name the home already holds with another folder is `Exists`), so the
+project is listed `busy` while Init runs; a refusal before Store commit removes
+the entry (recording `init_staged` in Store `leftovers` on a `send` `Unknown`
+or an `install` `Unavailable` after staging), and an outcome not settled by the
+owner (`Unknown` or `Stopped` in `install`, or process crash) keeps it
+`broken` `unresolved` until a subsequent write or maintenance call forward-settles
+or removes it against Store truth (without changing any behavior on reads)
 ([`init/run.rs`](../../../../control/crates/layerfs-store/src/data/project/init/run.rs),
-[`init/sqlite.rs`](../../../../control/crates/layerfs-store/src/data/project/init/sqlite.rs)).
-`commit` is main's first publication; the long form adds `outcome`
-(`created`), `project`, `store`, `engine`, `machine`, `root` and
-`created_at`. Progress events are `{phase, done, total}`: `check`, `send`
-(bytes, to a worker only), `install`, `record`.
+[`init/sqlite.rs`](../../../../control/crates/layerfs-store/src/data/project/init/sqlite.rs),
+[`settle.rs`](../../../../control/crates/layerfs-store/src/data/project/record/settle.rs)).
+`commit` is main's first publication; the long form adds `unchanged`,
+`outcome` (`created` or `unchanged`), `project`, `store`, `engine`, `machine`,
+`root` and `created_at`. Progress events are `{phase, done, total}`: `check`,
+`send` (bytes, to a worker only), `install`, `record`.
 
 | Store | Runs in |
 | --- | --- |
@@ -107,6 +118,7 @@ known (a lost reply) keeps it `broken` `unresolved`
 | `Capacity` | worker route: the machine's free disk is below the copy plus headroom | [`init/send.rs`](../../../../control/crates/layerfs-store/src/data/project/init/send.rs) |
 | `Unsupported` | the kernel guard refuses the Store's directory | [`kernel_guard.rs`](../../../../engine/crates/layerfs-store-service/src/store/kernel_guard.rs) |
 | `Failed` | the deadline passed, a read error, or another engine failure | [`init/sqlite.rs`](../../../../control/crates/layerfs-store/src/data/project/init/sqlite.rs) |
+| `Stopped` | stopped by the caller before `install` commits (`detail { phase, committed: false, where }`, where `where` is the Store's machine for sqlite, `null` for PostgreSQL) | |
 | `Unknown` | worker route: a stage or the answer was lost; the entry stays `broken` `unresolved` until `project delete` | [`guest/client.rs`](../../../../control/crates/layerfs-machine/src/route/guest/client.rs) |
 
 Run on macOS (`macos-host`) with a debug build:
@@ -126,7 +138,6 @@ Every project in the home, or one Store's.
 ```text
 CLI     layerfs project list [--store S] [--limit 100] [--cursor C] [--with stats]
 Node    await layerfs.project.list({ store, limit, cursor, with })
-Python  layerfs.project.list(*, store=None, limit=None, cursor=None, with_=None)
 ```
 
 | Argument | Kind | Rule |
@@ -169,7 +180,6 @@ One project: its Store, state and main's head.
 ```text
 CLI     layerfs project get <project>
 Node    await layerfs.project.get(project)
-Python  layerfs.project.get(project)
 ```
 
 | Argument | Kind | Rule |
@@ -196,9 +206,8 @@ $ layerfs project get shop/api
 Entry counts and size of the tree at a Branch's head or a Commit.
 
 ```text
-CLI     layerfs project stats <project> [--branch B] [--at C]
-Node    await layerfs.project.stats(project, { branch, at })
-Python  layerfs.project.stats(project, *, branch=None, at=None)
+CLI     layerfs project stats <project> [--branch B] [--at C] [--path P]
+Node    await layerfs.project.stats(project, { branch, at, path })
 ```
 
 | Argument | Kind | Rule |
@@ -206,6 +215,7 @@ Python  layerfs.project.stats(project, *, branch=None, at=None)
 | `project` | project | `<store>/<project>` |
 | `branch` option | name | the Branch counted; default `main` |
 | `at` option | name | read as of this Commit: a full id, or a prefix of 8 or more characters |
+| `path` option | text | count only what is below this folder, or this one file or symlink: an absolute path in the project |
 
 | Answer | Keys |
 | --- | --- |
@@ -215,13 +225,22 @@ Python  layerfs.project.stats(project, *, branch=None, at=None)
 
 Counts files, folders and symlinks by a bounded walk of the tree at the
 Branch's head (`main` by default) or, with `--at`, at one Commit of its
-history. The pin is resolved once; uncommitted Workspace changes are not
-counted. The root folder is excluded, hard links count per path and
+history. A Commit pin on a named Branch must be on the current head's
+first-parent chain, and a Commit outside that chain returns `NotFound`.
+The counts describe the saved tree and exclude uncommitted Workspace changes.
+The root folder is excluded, hard links count per path and
 symlinks are not followed. `size` is the length the counted node records,
 less the files `project hide-path` hides. The walk shares the saved-read
 work bound; past it the counts are partial and `partial: true`, never a
 silent cap. An object read error is a refusal, not a partial answer
 ([`tree/stats.rs`](../../../../engine/crates/layerfs-store-service/src/filesystem/tree/stats.rs)).
+
+With `--path`, only what is below that folder is counted (the folder
+itself left out), or that one file or symlink. `size` is then the summed
+length of the visible files it reached, a hard link once per path: the
+bytes `project export --path` writes, so a client can show an export's
+progress against it. A missing path is refused `NotFound`, and a path
+`project hide-path` hides is refused like a read of it.
 
 ```console
 $ layerfs project stats shop/api
@@ -233,9 +252,9 @@ $ layerfs project stats shop/api
 Export a Branch's committed tree to a folder on this computer.
 
 ```text
-CLI     layerfs project export <project> <destination> [--branch B] [--at C] [--progress]
-Node    await layerfs.project.export(project, destination, { branch, at, on_progress })
-Python  layerfs.project.export(project, destination, *, branch=None, at=None, on_progress=None)
+CLI     layerfs project export <project> <destination> [--branch B] [--at C] [--path P] [--build-against C] [--progress]
+Node    await layerfs.project.export(project, destination, { branch, at, path, build_against, on_progress })
+MCP     project_export { "project": "...", "destination": "...", "build_against": "..." }
 ```
 
 | Argument | Kind | Rule |
@@ -244,6 +263,8 @@ Python  layerfs.project.export(project, destination, *, branch=None, at=None, on
 | `destination` | text | an absolute path on this computer: absent, or an empty folder |
 | `branch` option | name | the Branch exported; default `main` |
 | `at` option | name | export this Commit instead of the Branch's head: a full id, or a prefix of 8 or more characters |
+| `path` option | text | export only this folder, file or symlink: an absolute path in the project (`/` is the whole tree) |
+| `build_against` option | name | compare against the Commit or Layer that fed the existing build, by id or unambiguous prefix of 8 or more characters in this project |
 | `on_progress` option | function |  |
 
 | Answer | Keys |
@@ -259,13 +280,43 @@ later writes and Workspace overlays are not in it. Short: `{ file_count,
 size }` (`size` the bytes written); the long form adds `dir_count`,
 `symlink_count`, `commit` (the exported node, its full id) and `root`.
 
+With `path`, only that entry of the pinned tree is exported, with the same
+fidelity: a folder becomes the destination folder (its contents, its own mode
+and time); a file or symlink becomes the destination itself, which must then
+be absent (an existing empty folder is refused `Exists`). A missing path, or
+one under a file, is refused `NotFound`, and a path hidden by
+`project.hide_path` is refused `NotFound` (raised `Removed`) like a read of
+it, before anything is written. The answer counts only the exported entries; `commit` and `root`
+still name the pinned snapshot.
+
+```console
+$ layerfs project export shop/api /tmp/app --path /src/app
+{"file_count":12,"size":48211}
+$ layerfs project export shop/api /tmp/README.md --path /README.md --at 5c77a1d0
+{"file_count":1,"size":905}
+```
+
 `destination` must be absent or an empty real folder, outside the home, with
 an existing parent. Everything is written into a private `0700` staging
-folder beside it, then renamed onto it once complete; any failure removes
-this call's staging folder only
+folder beside it, tracked under `store/<store>/export-staging/<id>.json` with
+an exclusive `flock`, owner identity and `(dev, ino)` (created and locked under
+the `export-staging` folder's own lock, which a sweep takes first; that folder
+is never removed, so concurrent exports never lose it), then renamed onto it once
+complete; any cooperative failure removes this call's staging folder, and a
+killed export's verified staging folder is swept on the next `project.export`
+or Store maintenance call without touching concurrent or unrelated folders
 ([`project/export/`](../../../../control/crates/layerfs-store/src/data/project/export/mod.rs)).
 Progress events are `{phase, done, total}`: `prepare`, `export` and
-`finalize`, `done` the bytes written so far and `total` null; `finalize`
+`finalize`, `done` the bytes written so far and `total` the pinned node's
+recorded logical bytes (one record read, no prescan; a worker sends it in
+its `prepare` event, and from a worker that sends none, an older build,
+`total` is null until `finalize`). With `path`, `total` is the file's
+length for a file, 0 for a symlink, and null until `finalize` for a folder
+(no record counts a folder; `project.stats` counts it). `total` is an estimate until `finalize`: a hard
+link's bytes are written once per path, so the export can exceed it and
+`total` follows `done` up (never below it); hidden paths are skipped, so
+the export can end below it; `finalize` sends `done == total`, the bytes
+written. `finalize`
 comes only once the folder is in place, and `export` events come at most
 every 200 ms ([`export/writer.rs`](../../../../control/crates/layerfs-store/src/data/project/export/writer.rs)).
 
@@ -273,8 +324,16 @@ every 200 ms ([`export/writer.rs`](../../../../control/crates/layerfs-store/src/
 | --- | --- |
 | Entries | every folder (empty ones too), `.git`, ignored files, dependencies and caches; exact file bytes through bounded buffers |
 | Symlinks | the original target (relative, absolute or dangling); never followed |
-| Metadata | permission bits (folder modes after their children) and modification times with nanoseconds, where the host supports them |
+| Metadata | permission bits (folder modes after their children) and stored modification times with nanoseconds by default, where the host supports them |
 | Not kept | hard-link identity, ownership, ACLs, extended attributes, sparse allocation, creation time |
+
+With `build_against`, export compares the selected snapshot with the pinned
+comparison at matching paths. New regular files and symlinks, and those with
+different bytes or targets, receive the caller's export clock. Equal files
+keep the comparison snapshot's recorded time, and folders keep the selected
+snapshot's time. The answer still identifies the selected stored snapshot.
+Both snapshots and their metadata stay immutable
+([`export/walk.rs`](../../../../control/crates/layerfs-store/src/data/project/export/walk.rs)).
 
 | Store | Reader | Writer |
 | --- | --- | --- |
@@ -285,20 +344,22 @@ every 200 ms ([`export/writer.rs`](../../../../control/crates/layerfs-store/src/
 | Refusal | When |
 | --- | --- |
 | `InvalidInput` | a bad path or Branch; a destination that is not empty (raised `NotEmpty`) or whose parent is not a folder (raised `NotDirectory`); an ambiguous prefix (`matches`) |
-| `NotFound` | the Branch, the `--at` Commit or the destination's parent is missing |
-| `Exists` | the destination is a file or symlink (not followed) |
+| `NotFound` | the Branch, the `--at` Commit, the comparison snapshot, the `path` or the destination's parent is missing |
+| `Unsupported` | the worker did not confirm it applied build timestamps or the `path` |
+| `Exists` | the destination is a file or symlink (not followed); with a `path` that names a file or symlink, the destination exists at all |
 | `Conflict` | host names collide (a case-insensitive filesystem); nothing is overwritten |
 | `Unavailable` | a required worker is stopped or not reached; nothing starts it |
+| `Stopped` | stopped by the caller before `finalize` (`detail { phase, committed: false, where: null }`) |
 | `Capacity`, `Failed` | a local write or metadata failure; a Store format this build does not open |
 
 Export only reads history: a lost reply changes nothing in the Store.
 
 ```console
 $ layerfs project export shop/api /tmp/demo/export --branch agent --progress
-{"phase":"prepare","done":null,"total":null}
-{"phase":"export","done":0,"total":null}
-{"phase":"export","done":14,"total":null}
-{"phase":"finalize","done":14,"total":null}
+{"phase":"prepare","done":null,"total":14}
+{"phase":"export","done":0,"total":14}
+{"phase":"export","done":14,"total":14}
+{"phase":"finalize","done":14,"total":14}
 {"file_count":2,"size":14}
 ```
 
@@ -309,7 +370,6 @@ Retire one project in its Store and remove its home entry.
 ```text
 CLI     layerfs project delete <project>
 Node    await layerfs.project.delete(project)
-Python  layerfs.project.delete(project)
 ```
 
 | Argument | Kind | Rule |
@@ -341,7 +401,7 @@ doctor point at).
 | Refusal | When | Source |
 | --- | --- | --- |
 | `NotFound` | the Store or project is missing (or already retired) | [`delete/run.rs`](../../../../control/crates/layerfs-store/src/data/project/delete/run.rs) |
-| `Busy` | a Sandbox of the project is recorded (`detail.related` lists each), or another call's `op` holds the project | same |
+| `Busy` | a Sandbox of the project is recorded (`detail.related` lists each), or another call's `op` holds the project. The host environment holds it only through a daemon of the project's Store that is not gone (a busy one holds): a gone one holds nothing, its Workspaces closed (one-root §3.4a, [sandboxes](../../control/sandboxes/README.md)) | same |
 | `InUse` | a Workspace of the project is mounted (raised `MountsActive`) | [`history/gc_admission.rs`](../../../../engine/crates/layerfs-store-service/src/history/gc_admission.rs) |
 | `Unknown` | worker route: the answer was lost; the intent stays | [`guest/client.rs`](../../../../control/crates/layerfs-machine/src/route/guest/client.rs) |
 
@@ -352,7 +412,6 @@ Hide one absolute path from the project's whole history; frees no bytes.
 ```text
 CLI     layerfs project hide-path <project> <path>
 Node    await layerfs.project.hide_path(project, path)
-Python  layerfs.project.hide_path(project, path)
 ```
 
 | Argument | Kind | Rule |
@@ -376,6 +435,14 @@ path of at most 4096 bytes and 256 components
 ([`path.rs`](../../../../core/crates/layerfs-history/src/catalog/path.rs)).
 It was `project.remove_file`, removed with no alias.
 
+The call checks the path against every tree a read of the project sees (main's
+head and every Branch head) and names those heads to its marker: the marker
+is written only while every head of the project is one of them. A head that
+moves, or a Branch that appears at an unchecked node, between the check and
+the write refuses the call `Conflict` with nothing written; the caller's next
+call checks the new trees. A Branch removed meanwhile, or forked at a checked
+head, adds no unchecked tree and does not refuse it.
+
 ```console
 $ layerfs project hide-path shop/api /x.txt
 {"ok":true}
@@ -383,52 +450,18 @@ $ layerfs project hide-path shop/api /x.txt
 
 ### project.doctor
 
-Check one project's record; with --full, also read and check its data.
-
 ```text
-CLI     layerfs project doctor <project> [--full] [--progress]
-Node    await layerfs.project.doctor(project, { full, on_progress })
-Python  layerfs.project.doctor(project, *, full=None, on_progress=None)
+layerfs project doctor <store>/<project> [--progress]
+layerfs.project.doctor("store>/<project")
 ```
 
-| Argument | Kind | Rule |
-| --- | --- | --- |
-| `project` | project | `<store>/<project>` |
-| `full` option | bool | also read and check everything the project's Branches reach; can take minutes |
-| `on_progress` option | function |  |
+Check its record, Store listing and manifest.
 
-| Answer | Keys |
-| --- | --- |
-| short | each when set: `ok`, `findings`, `not_checked` |
-| long | `ok, findings, not_checked, status, counts, observed_at, tree` |
-| `findings[]` short | `<thing>`, `check`, `severity`, `message`; when set: `fix`, `from` |
-| `findings[]` long | `<thing>, check, severity, message, fix, from, evidence` |
-| `not_checked[]` short | `<thing>`; when set: `check`, `blocked_by`, `reason` |
-| `not_checked[]` long | `<thing>, check, blocked_by, reason` |
-| call | sends progress; writes one call-log line; MCP `admin` |
+The [finding contract](../../control/doctor/findings.md) defines status, rollup, evidence and
+remedies. `--detail` includes all checked nodes. In the CLI, `--fail-on`
+sets which finding status exits 1.
 
-One of [the doctors](../../control/doctor/README.md), with their one report
-shape. Its checks, in order: `project.record` (the home's record of the
-project and its folder read, and its Store on record), `project.listed` (the
-Store's own list holds the project, by its stack id, or by its name for a
-record without one; a record the Store does not list is a `notice` whose
-`fix` `layerfs project delete <project>` removes the entry) and, with
-`--full` only, `project.data`: everything main's head and each Branch's head
-reach (what a mount can reach) is read and checked where the Store's calls
-run. `--full` writes nothing to the Store: its visited set is a temporary
-database outside the Store, removed when the walk ends, so memory does not
-grow with the project. While it reads it sends `{phase: "data", done,
-total}` events counting trees, then the `self` event with the project's
-node.
-
-Run on macOS (`macos-host`) with a debug build:
-
-```console
-$ layerfs project doctor shop/api
-{"ok":true}
-$ layerfs project doctor shop/api --full --detail
-{"ok":true,"findings":[],"not_checked":[],"status":"ok","counts":{"ok":1,"notice":0,"warning":0,"error":0,"not_checked":0},"observed_at":"2026-11-18T22:05:32Z","tree":{"project":"shop/api","status":"ok","coverage":"full","checks":[{"check":"project.record","outcome":"pass","from":null},{"check":"project.listed","outcome":"pass","from":null},{"check":"project.data","outcome":"pass","from":null}],"blocked_by":null,"reason":null}}
-```
+Source: [`project.doctor`](../../../../api/crates/layerfs-api/src/families/project/doctor.rs).
 
 ## Family errors
 
@@ -440,6 +473,20 @@ when the Store's worker is not recorded or not reached, with `fix: layerfs
 machine start <machine>`; nothing starts a machine
 ([`executor.rs`](../../../../control/crates/layerfs-store/src/admin/route/executor.rs)). The
 catalog is in [errors and events](../calls/errors-and-events.md).
+
+### project.verify
+
+Audits the project’s history and the content of main and each live Branch. The physical layer reports `not_checked` with `reason: project_scope`.
+
+```js
+const report = await layerfs.project.verify("shop/web", {
+  on_progress: console.log,
+  signal: controller.signal,
+});
+```
+
+The result and cancellation rules are in [data verification](../../../versioned/2.0.0/calls.md#data-verification).
+Source: [`project.verify`](../../../../api/crates/layerfs-api/src/families/project/verify.rs).
 
 ## Related
 

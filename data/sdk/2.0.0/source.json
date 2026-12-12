@@ -1,7 +1,7 @@
 {
   "repo": "https://github.com/Ephemeral-AI-Lab/layerfs",
-  "ref": "v2.0.0-rc.2",
-  "commit": "ae1fa30241e98bcff202131723e5717a315cc158",
+  "ref": "v2.0.0",
+  "commit": "1a8d46c24de70d217fa95e510c85beb2575ecfc6",
   "path": "docs/architecture/api/sdk",
   "files": [
     "README.md",

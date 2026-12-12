@@ -1,6 +1,6 @@
-// SDK 2.0 helpers derived from sdk-data.ts (SDK_SOURCE.ref): family grouping, public refusal
-// codes, GitHub skill links, render-time inline formatting (without mentioning Python), and
-// conversion of console blocks into Example terminal sessions.
+// CLI reference helpers derived from sdk-data.ts (SDK_SOURCE.ref): family grouping, public refusal
+// codes, render-time inline formatting (without mentioning Python), and conversion of console
+// blocks into Example terminal sessions.
 import type { CliStep } from './cli-examples';
 import type { Example, Step } from './examples';
 import {
@@ -135,8 +135,6 @@ export const WITH_CALLS: SdkCall[] = SDK_CALLS.filter((c) =>
   /--with\b/.test(c.signatures.cli),
 );
 
-export const WORK_MCP_CALLS: SdkCall[] = SDK_CALLS.filter((c) => c.mcp === 'work');
-export const ADMIN_ONLY_MCP_CALLS: SdkCall[] = SDK_CALLS.filter((c) => c.mcp === 'admin');
 
 export const callAnchor = (family: string, method: string): string => `${family}-${method}`;
 
@@ -186,45 +184,3 @@ export function consoleToExample(title: string, code: string): { example: Exampl
   if (steps.length === 0) return null;
   return { example: { title, steps }, cli };
 }
-
-const blob = (path: string, anchor = '') => `${REPO_URL}/blob/${GITHUB_TAG}/${path}${anchor}`;
-
-export const skill = {
-  dir: `${REPO_URL}/tree/${GITHUB_TAG}/.agents/skills/layerfs-js-sdk`,
-  main: blob('.agents/skills/layerfs-js-sdk/SKILL.md'),
-};
-
-export type SkillPart =
-  | 'overview'
-  | 'cli'
-  | 'migration'
-  | 'errors'
-  | (typeof WORK_FAMILY_IDS)[number]
-  | (typeof ADMIN_FAMILY_IDS)[number];
-
-export const skillRefs: Record<SkillPart, [string, string][]> = {
-  overview: [
-    ['SKILL.md', blob('.agents/skills/layerfs-js-sdk/SKILL.md')],
-    ['2.0 manual · calls.md', blob('docs/versioned/2.0.0/calls.md')],
-  ],
-  cli: [
-    ['front-ends · CLI', blob('docs/architecture/api/front-ends/README.md', '#the-layerfs-command')],
-    ['2.0 manual · calls.md', blob('docs/versioned/2.0.0/calls.md')],
-  ],
-  migration: [
-    ['2.0 manual · migration.md', blob('docs/versioned/2.0.0/migration.md')],
-  ],
-  errors: [
-    ['SKILL.md · Rules', blob('.agents/skills/layerfs-js-sdk/SKILL.md', '#rules')],
-    ['errors-and-events.md', blob('docs/architecture/api/calls/errors-and-events.md')],
-  ],
-  ...Object.fromEntries(
-    SDK_FAMILIES.map((f) => [
-      f.id,
-      [
-        [`methods/${f.id}.md`, blob(`.agents/skills/layerfs-js-sdk/references/methods/${f.id}.md`)],
-        [`architecture/api/sdk/${f.id}.md`, f.githubUrl],
-      ],
-    ]),
-  ),
-} as Record<SkillPart, [string, string][]>;
