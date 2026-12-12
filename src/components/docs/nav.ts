@@ -27,6 +27,7 @@ const docs: NavSection[] = [
     items: [
       { title: 'Introduction', href: '/docs/introduction/' },
       { title: 'Installation', href: '/docs/installation/' },
+      { title: 'Agent skills', href: '/docs/skills/' },
       { title: 'Quickstart', href: '/docs/quickstart/' },
       { title: 'Files or Workspace?', href: '/docs/files-or-workspace/' },
     ],
