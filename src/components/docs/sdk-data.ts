@@ -57,7 +57,7 @@ export interface SdkCall {
   refuses: SdkRefusalRow[];
   examples: SdkExample[];
   extraTables: SdkTable[];
-  mcp: McpProfile;
+  mcp?: McpProfile;
   sourceLine: number;
 }
 
@@ -204,15 +204,14 @@ function cleanText(raw: string): string {
   return out;
 }
 
-function parseArgName(cell: string, file: string, lineNumber: number): { name: string; optional: boolean } {
-  const m = /^`([a-z0-9_]+)`(\s+option|\s+\(optional\))?$/.exec(cell);
+// One argument cell: `name`, `name` option, `name` (optional), or several names that share a
+// row (`before_context`, `after_context`, `context`).
+function parseArgNames(cell: string, file: string, lineNumber: number): { name: string; optional: boolean }[] {
+  const m = /^((?:`[a-z0-9_]+`)(?:,\s*`[a-z0-9_]+`)*)(\s+options?|\s+\(optional\))?$/.exec(cell);
   if (!m) {
     throw parseError(file, lineNumber, `invalid argument cell "${cell}"`);
   }
-  return {
-    name: m[1],
-    optional: Boolean(m[2]),
-  };
+  return [...m[1].matchAll(/`([a-z0-9_]+)`/g)].map((n) => ({ name: n[1], optional: Boolean(m[2]) }));
 }
 
 function parseRefusalTable(headers: string[], rows: string[][], file: string, startLine: number): SdkRefusalRow[] {
@@ -304,7 +303,7 @@ function parseCallSection(
   endIdx: number,
   familyId: string,
   file: string,
-): SdkCall {
+): SdkCall | null {
   const headingLine = lines[startIdx].trim();
   const sourceLine = startIdx + 1;
   const headingMatch = /^###\s+([a-z0-9_]+)\.([a-z0-9_]+)$/.exec(headingLine);
@@ -325,12 +324,14 @@ function parseCallSection(
     summaryLines.push(lines[i]);
     i += 1;
   }
-  const summary = cleanText(summaryLines.join(' '));
-  if (!summary) {
-    throw parseError(file, sourceLine, `missing summary paragraph for ${name}`);
-  }
+  let summary = cleanText(summaryLines.join(' '));
   if (i >= endIdx || lines[i].trim() !== '```text') {
-    throw parseError(file, i < endIdx ? i + 1 : sourceLine, `expected \`\`\`text signature block for ${name}`);
+    // A section with no signature block documents only the Node call (project.verify at
+    // v2.0.0): the CLI reference leaves it out, and the self-check counts it as skipped.
+    if (!summary || (i < endIdx && !lines[i].trim().startsWith('```'))) {
+      throw parseError(file, i < endIdx ? i + 1 : sourceLine, `expected \`\`\`text signature block for ${name}`);
+    }
+    return null;
   }
 
   // Parse signature block (CLI and Node; Python omitted per site spec).
@@ -341,12 +342,19 @@ function parseCallSection(
   while (i < endIdx && lines[i].trim() !== '```') {
     const rawSig = lines[i].trim();
     if (rawSig) {
-      const mSig = /^(CLI|Node|Python)\s+(.+)$/.exec(rawSig);
-      if (!mSig) {
+      // A line is labelled (`CLI  layerfs …`, `Node  await layerfs.…`) or, in newer pages, bare:
+      // `layerfs …` is the command and `layerfs.…` or `await layerfs.…` the Node call.
+      const mSig = /^(CLI|Node|Python|MCP)\s+(.+)$/.exec(rawSig);
+      if (mSig) {
+        if (mSig[1] === 'CLI') cli = mSig[2].trim();
+        else if (mSig[1] === 'Node') node = mSig[2].trim();
+      } else if (/^layerfs\s/.test(rawSig)) {
+        cli = rawSig;
+      } else if (/^(await\s+)?layerfs\./.test(rawSig)) {
+        node = rawSig.startsWith('await') ? rawSig : `await ${rawSig}`;
+      } else {
         throw parseError(file, i + 1, `unexpected signature line "${rawSig}" in ${name}`);
       }
-      if (mSig[1] === 'CLI') cli = mSig[2].trim();
-      else if (mSig[1] === 'Node') node = mSig[2].trim();
     }
     i += 1;
   }
@@ -357,6 +365,20 @@ function parseCallSection(
     throw parseError(file, sigStartLine, `missing CLI signature for ${name}`);
   }
   i += 1;
+
+  // Newer pages put the summary after the signature: the first paragraph there.
+  if (!summary) {
+    while (i < endIdx && !lines[i].trim()) i += 1;
+    const after: string[] = [];
+    while (i < endIdx && lines[i].trim() && !/^(```|\||#)/.test(lines[i].trim())) {
+      after.push(lines[i]);
+      i += 1;
+    }
+    summary = cleanText(after.join(' '));
+  }
+  if (!summary) {
+    throw parseError(file, sourceLine, `missing summary paragraph for ${name}`);
+  }
 
   const args: SdkArg[] = [];
   const returns: SdkReturnRow[] = [];
@@ -398,13 +420,14 @@ function parseCallSection(
           throw parseError(file, tableLine, `unexpected Argument table headers in ${name}`);
         }
         table.rows.forEach((row, idx) => {
-          const parsed = parseArgName(row[0], file, tableLine + 2 + idx);
-          args.push({
-            name: parsed.name,
-            kind: cleanText(row[1]),
-            rule: cleanText(row[2]),
-            optional: parsed.optional,
-          });
+          for (const parsed of parseArgNames(row[0], file, tableLine + 2 + idx)) {
+            args.push({
+              name: parsed.name,
+              kind: cleanText(row[1]),
+              rule: cleanText(row[2]),
+              optional: parsed.optional,
+            });
+          }
         });
       } else if (h0 === 'answer' && h1 === 'keys') {
         if (table.headers.length !== 2) {
@@ -438,14 +461,10 @@ function parseCallSection(
     i += 1;
   }
 
-  if (returns.length === 0) {
-    throw parseError(file, sourceLine, `missing Answer table for ${name}`);
-  }
+  // Doctor and tree pages describe their answer in prose and have no Answer table, so neither
+  // the table nor its MCP profile is required.
   const callRow = returns.find((r) => r.form === 'call');
   const mcpMatch = callRow ? /\bMCP\s+`(work|admin)`/.exec(callRow.keys) : null;
-  if (!mcpMatch) {
-    throw parseError(file, sourceLine, `missing MCP profile in Answer table for ${name}`);
-  }
 
   return {
     name,
@@ -459,9 +478,30 @@ function parseCallSection(
     refuses,
     examples,
     extraTables,
-    mcp: mcpMatch[1] as McpProfile,
+    mcp: mcpMatch ? (mcpMatch[1] as McpProfile) : undefined,
     sourceLine,
   };
+}
+
+// A call section that a page puts after ## Family errors or ## Related (project.verify at
+// v2.0.0) moves back to the end of ## Calls, so it parses as a call and not as family errors.
+function moveStrayCalls(lines: string[]): string[] {
+  const callsIdx = lines.findIndex((l) => l.trim() === '## Calls');
+  if (callsIdx < 0) return lines;
+  const tailIdx = lines.findIndex((l, idx) => idx > callsIdx && /^##\s+(?:Family errors|Related)\s*$/.test(l.trim()));
+  if (tailIdx < 0) return lines;
+  const kept: string[] = [];
+  const moved: string[] = [];
+  let inFence = false;
+  let inStray = false;
+  for (let i = tailIdx; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line.trim().startsWith('```')) inFence = !inFence;
+    if (!inFence && /^#{2,3}\s/.test(line)) inStray = /^###\s+[a-z0-9_]+\.[a-z0-9_]+\s*$/.test(line.trim());
+    (inStray ? moved : kept).push(line);
+  }
+  if (moved.length === 0) return lines;
+  return [...lines.slice(0, tailIdx), ...moved, '', ...kept];
 }
 
 function parseFamilyFile(
@@ -470,8 +510,8 @@ function parseFamilyFile(
   familyId: string,
   shortDescription: string,
   source: SdkSource,
-): { family: SdkFamily; headingCount: number } {
-  const lines = content.split(/\r?\n/);
+): { family: SdkFamily; headingCount: number; skipped: number } {
+  const lines = moveStrayCalls(content.split(/\r?\n/));
 
   // Title (# <family> family)
   const h1Idx = lines.findIndex((l) => /^#\s+/.test(l));
@@ -528,10 +568,11 @@ function parseFamilyFile(
     throw parseError(file, callsH2Idx + 1, 'no ### family.call headings found under ## Calls');
   }
 
-  const calls: SdkCall[] = callHeadingIndices.map((startIdx, idx) => {
+  const parsed = callHeadingIndices.map((startIdx, idx) => {
     const endIdx = idx + 1 < callHeadingIndices.length ? callHeadingIndices[idx + 1] : callsEndIdx;
     return parseCallSection(lines, startIdx, endIdx, familyId, file);
   });
+  const calls = parsed.filter((c): c is SdkCall => c !== null);
 
   // Parse ## Family errors if present.
   const familyErrors: SdkRefusalRow[] = [];
@@ -554,9 +595,9 @@ function parseFamilyFile(
     if (cleanedNote) familyErrorsNote = cleanedNote;
   }
 
-  const mcpProfiles = new Set(calls.map((c) => c.mcp));
+  const mcpProfiles = new Set(calls.flatMap((c) => (c.mcp ? [c.mcp] : [])));
   const mcpGroup: SdkFamily['mcpGroup'] =
-    mcpProfiles.size === 1 ? (calls[0].mcp as McpProfile) : 'mixed';
+    mcpProfiles.size === 1 ? [...mcpProfiles][0] : 'mixed';
 
   return {
     family: {
@@ -572,6 +613,7 @@ function parseFamilyFile(
       githubUrl: `${source.repo}/blob/${source.ref}/${source.path}/${familyId}.md`,
     },
     headingCount: callHeadingIndices.length,
+    skipped: parsed.length - calls.length,
   };
 }
 
@@ -652,9 +694,9 @@ export function parseSdkDataset(files: Record<string, string>, source: SdkSource
     if (!entry) {
       throw new Error(`sdk-data.ts: missing "${id}.md" listed in README.md`);
     }
-    const { family } = parseFamilyFile(entry.content, entry.path, id, shortDescription, source);
+    const { family, skipped } = parseFamilyFile(entry.content, entry.path, id, shortDescription, source);
     families.push(family);
-    headingCounts.set(id, countRawCallHeadings(entry.content));
+    headingCounts.set(id, countRawCallHeadings(entry.content) - skipped);
   }
 
   assertSdkDataIntegrity(families, headingCounts);

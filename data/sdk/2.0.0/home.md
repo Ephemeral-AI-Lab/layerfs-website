@@ -45,7 +45,7 @@ call to list or remove it. `home.doctor` is one of
 | [`home.get`](#homeget) | `{ home, state, version }` + `generation`, `reason`, `fix` when news | `{ home, state, version, generation, reason, fix, message, layout, mode, bundle, daemon, cache }` |
 | [`home.log`](#homelog) | `{ items }` + `next_cursor` when there is a next page | `{ items, next_cursor, skipped }` |
 | [`home.clear_log`](#homeclear_log) | `{ ok: true }` | `{ ok, outcome: "cleared", line_count }` |
-| [`home.doctor`](#homedoctor) | `{ ok: true }`, or `findings` and `not_checked` | `{ ok, findings, not_checked, status, counts, observed_at, tree }` |
+| [`home.doctor`](#homedoctor) | `{ ok: true }` or `{ id: "home", … }` with paths to findings | `{ id: "home", status, observed_at, took_ms, … }` with all walked nodes |
 | [`home.move`](#homemove) | `{ home }` + `left` when anything stayed | `{ home, from, outcome: "moved", moved, left, rewritten }` |
 
 All six are `admin` in the MCP server.
@@ -58,7 +58,6 @@ is missing; a current home is left as it is.
 ```text
 CLI     layerfs home init [--adopt]
 Node    await layerfs.home.init({ adopt })
-Python  layerfs.home.init(adopt=True)
 ```
 
 | Answer | Keys |
@@ -121,7 +120,6 @@ The home's state and build; with --with, the platforms this computer supports or
 ```text
 CLI     layerfs home get [--with platforms,tree]
 Node    await layerfs.home.get({ with })
-Python  layerfs.home.get(*, with_=None)
 ```
 
 | Answer | Keys |
@@ -144,8 +142,8 @@ and it answers for a home that does not exist yet, creating nothing.
 | `generation` | the home's [generation](../../control/home/README.md#the-generation-counter): a number that moves when a record is written or removed and never for a read. Null unless the home is ready |
 | `message` | a sentence saying what is wrong, null when ready |
 | `layout`, `mode` | the layout `layerfs.json` records, and the folder's permission bits as text (`"0700"`); `layout` is null for a missing or foreign home, `mode` when there is no folder. Whether the mode is owner-only is the doctor's finding, not this call's |
-| `bundle` | The Linux bundle this build would deploy: `{ path, source, present, commit, dirty, matches }`; `source` is `env:LAYERFS_BUNDLE`, `runtime` (an installed runtime's own, `<runtime>/bundle/linux-<arch>` beside `<runtime>/bin/layerfs`) or `cache` (`<cache>/layerfs/bundle/<version>/linux-<arch>`, shared by every build of the version); `commit` and `dirty` from `bundle.json` `source` |
-| `daemon` | macOS: `macos-host`'s daemon, `{ path, source, present, commit, dirty, matches }`, `source` `recorded` (`macos-host`'s record) or `default` (beside the macOS bundle). Null elsewhere |
+| `bundle` | The Linux bundle this build would deploy: `{ path, source, present, commit, dirty, matches }`; `source` is `runtime` (the build's own, `bundle/linux-<arch>` beside the `bin/` the running `layerfs` sits in, links resolved) or `env:LAYERFS_BUILD` (the build folder the internal setting names, for a process that sits in no build folder, such as node or a test binary; a `layerfs` with a sealed bundle beside it ignores it); there is no cache place; `commit` and `dirty` from `bundle.json` `source` |
+| `daemon` | macOS: `macos-host`'s daemon, `{ path, source, present, commit, dirty, matches }`, `source` `default` (the `layerfs-daemon` beside the running `layerfs`) or `env:LAYERFS_BUILD` (`bin/layerfs-daemon` of the build folder the internal setting names); a `daemon` an older home's record holds is ignored. Null elsewhere |
 | `cache` | `{ path }`: `XDG_CACHE_HOME`, else `~/.cache` |
 
 What is wrong with a bundle, a daemon or the folder's mode is the home
@@ -178,7 +176,12 @@ it dials nothing, and is null unless the home is ready.
 | machine | `machine, platform, cpus, memory_bytes, state, op, reason, fix, stores, sandboxes` | `machine`, `platform`; its state and companion unless ready; `cpus`, `memory_bytes`, `stores` and `sandboxes` when set |
 | Store | `store, engine, projects, machines, state, op, blocked_by, reason, fix` | `store`, `engine`; `projects` and `machines` (the attached machines' names) unless empty; its state unless ready |
 | Sandbox | `sandbox, project, image, workspaces, workspaces_not_listed, state, op, blocked_by, reason, fix` | `sandbox`, `project`; `image`, `workspaces` (`[{ workspace, branch }]`) unless empty; `workspaces_not_listed` when true; its state unless ready |
-| bucket | `bucket, provider` | `bucket`, `provider` |
+| bucket | `bucket, provider, url, access_key` | `bucket`, `provider` |
+
+A bucket's `url` is the URL `backup connect` was given (`r2://<account>/<bucket>/<prefix>`,
+with `?jurisdiction=`, or `http(s)://<host>/<bucket>/<prefix>`) and its
+`access_key` is the key's id, both from its record and null where the record
+cannot be read or names none; the key's secret is never answered.
 
 A sqlite Store is under its machine; a PostgreSQL Store lives on no machine
 and is in the top-level `stores`, with `machines` naming the machines
@@ -210,7 +213,7 @@ $ layerfs home get --with live
 layerfs: home.get: --with names `live`; this call takes platforms, tree
 ```
 
-The last is a wrong command line (exit 2); from Node or Python the same
+The last is a wrong command line (exit 2); from Node the same
 request is refused `InvalidInput`.
 
 ### home.log
@@ -218,28 +221,34 @@ request is refused `InvalidInput`.
 The calls made against this home, newest first.
 
 ```text
-CLI     layerfs home log [--call C] [--project P] [--client C] [--tag T] [--outcome O] [--since T] [--limit 200] [--cursor C]
-Node    await layerfs.home.log({ call, project, client, tag, outcome, since, limit, cursor })
-Python  layerfs.home.log(*, call=None, project=None, client=None, tag=None, outcome=None, since=None, limit=None, cursor=None)
+CLI     layerfs home log [--call C] [--project P] [--client C] [--tag T] [--store S] [--outcome O] [--by callers] [--workspace W] [--not-by callers]... [--not-tag T]... [--untagged] [--writes] [--since T] [--limit 200] [--cursor C]
+Node    await layerfs.home.log({ call, project, client, tag, store, outcome, by, workspace, not_by, not_tag, untagged, writes, since, limit, cursor })
 ```
 
 | Argument | Kind | Rule |
 | --- | --- | --- |
 | `call` option | text | only this call: a family alone (`file`), or `family.call` (`file.write`) |
 | `project` option | project | only calls that named this project |
-| `client` option | name | only calls from this front end: cli, node, python or rust |
+| `client` option | name | only calls from this front end: cli, node or rust |
 | `tag` option | text | only calls made with this log tag: the whole tag, or a prefix that ends in `:` |
+| `store` option | name | only calls that named this Store: one of its projects, the Store argument of a `store` or `backup` call, or the value of `--store` |
 | `outcome` option | text | only calls with this outcome word or refusal code |
+| `by` option | text | only calls made by these callers: a whole caller, a prefix ending in `_` that also matches the bare name, or a comma list |
+| `workspace` option | text | only calls that named this Workspace, by handle or 64-hex id |
+| `not_by` option | text, repeatable | leave out calls by these callers, each matched as `by` matches |
+| `not_tag` option | text, repeatable | leave out calls made with this log tag: the whole tag, or a prefix that ends in `:` |
+| `untagged` option | bool | only calls made with no log tag |
+| `writes` option | bool | only calls of the write class, whatever their outcome |
 | `since` option | int | only calls at or after this time, in milliseconds since 1970, as today |
-| `limit` option | int | the most lines in one page, 1 to 1000; default `200` |
+| `limit` option | int | the most lines in one page, 1 to 1000; default `200`; a page ends early only past 1 MiB of stored lines |
 | `cursor` option | text | the `next_cursor` of the page before; it carries the filters |
 
 | Answer | Keys |
 | --- | --- |
 | short | `items`; when set: `next_cursor` |
 | long | `items, next_cursor, skipped` |
-| `items[]` short | `call`, `outcome`, `logged_at`; when set: `project`, `error` |
-| `items[]` long | `call, outcome, logged_at, project, error, duration_ms, client, argv, commit, tag` |
+| `items[]` short | `call`, `outcome`, `logged_at`, `caller`; when set: `project`, `error` |
+| `items[]` long | `call, outcome, logged_at, caller, project, error, duration_ms, client, argv, commit, tag, workspace, workspace_id, sandbox, exit_code, fast_forward` |
 | call | pages by `limit` and `cursor`; writes no call-log line; MCP `admin` |
 
 The calls made against this home, newest first, from `trace/calls.jsonl`
@@ -249,15 +258,22 @@ then `trace/calls.1.jsonl`. Every option given must match.
 | --- | --- |
 | `call` | `family` or `family.call` (`file`, `file.write`; `-` and `_` are the same) |
 | `project` | lines whose `argv` names this project |
-| `client` | `cli`, `node`, `python` or `rust` |
+| `client` | `cli`, `node` or `rust` (a line from before the Python binding was removed may say `python`) |
 | `tag` | an exact tag, or a prefix ending in `:` |
+| `store` | a word of the line's `argv` after the call: a project `<store>/<name>` of this Store, the Store argument of a `store` call (its first positional), of `backup create` (the first) or of `backup restore` (the third), or the word after `--store`; a machine or bucket of the same name does not match. A word shaped like a project (a path `src/x` matches a Store `src`) counts, as it does for `project`. No project list is read, so a removed project's calls still match; a Workspace call that names only its handle does not (match it with `workspace`). Refused `InvalidInput` when it is no Store name |
 | `outcome` | a row's `outcome` (`ok`, `refused`, a result's word such as `committed`) or its `error` (a public refusal code) |
+| `by` | each comma-separated entry matches the whole caller; one ending in `_` also matches the bare name without that `_` |
+| `workspace` | the line's Workspace handle, or its 64-hex `workspace_id` |
+| `not_by` | leaves out a line whose caller matches an entry as `by` matches it; a comma list, and the option may repeat (the entries add up); a line with no caller stays |
+| `not_tag` | leaves out a line whose tag is an entry, or starts with one ending in `:`; the option may repeat; a line with no tag stays; an entry that is empty, over 128 bytes or holds a control character is refused `InvalidInput` |
+| `untagged` | only lines with no tag; refused `InvalidInput` with `tag` |
+| `writes` | only calls whose table entry is of the write class (the table's `writes`, true for every call but the read class, such as the lists, gets, reads, trees, doctors, logs, stats and verifies; `form.writes` says it for each call. A read may still refresh a recorded state or reason, as `sandbox.get` and `machine.get`/`list --with live` do, or export to a host folder, as `project.export` does), refused ones included; the class is this build's, applied at read time, so older lines are classed too, and a call this build does not know is left out |
 | `since` | lines that started at or after this time (ms since 1970) |
 | `limit` | 1 to 1000 (`MAX_LIMIT`); default 200 (`DEFAULT_LIMIT`) |
 | `cursor` | `next_cursor` from a previous page |
 
 A stored line is `{ v, at, ms, client, argv, outcome, kind?, commit?, layer?,
-tag? }` ([the call log](../calls/README.md#the-call-log)). A row answers it
+tag?, caller?, workspace?, workspace_id?, sandbox?, exit_code?, fast_forward? }` ([the call log](../calls/README.md#the-call-log)). A row answers it
 as:
 
 | Row key | From the line |
@@ -268,10 +284,17 @@ as:
 | `project` | the first `<store>/<project>` word of `argv`, or null |
 | `error` | a refused call's code, folded to its public one; null otherwise |
 | `duration_ms`, `client`, `argv`, `commit`, `tag` | `ms`, `client`, `argv` (redacted arguments as byte counts), `commit`, `tag` |
+| `caller` | the checked caller of the call, whole; null when the call was refused before one was read |
+| `workspace`, `workspace_id`, `sandbox` | the Workspace the call named or resolved, its record id, and its Sandbox; null when none applied |
+| `exit_code`, `fast_forward` | the answer's exit code of `workspace.exec`, or fast-forward flag of `branch.merge`; null otherwise |
 
 `skipped` (long form) counts lines of the page that do not parse (a torn
 tail after a crash), which are never answered. A page ends at `limit` rows,
-or early past 64 KiB (`PAGE_BYTES`), with a cursor. `next_cursor` carries
+or early past 1 MiB of stored lines (`PAGE_BYTES`, so a page of 1000 lines
+of up to 1 KiB each is whole), with a cursor: a
+page shorter than `limit` with a `next_cursor` is that budget, never a
+partial scan. The filters are applied while the log is read, however far
+back the next match is. `next_cursor` carries
 the call it is for and the filters that made it: a later call may leave the
 filters out, a filter given again must be the same, and a cursor of another
 call is refused. Errors: `InvalidInput` (a bad option, `limit` out of range,
@@ -293,7 +316,6 @@ Clear this home's call log.
 ```text
 CLI     layerfs home clear-log
 Node    await layerfs.home.clear_log()
-Python  layerfs.home.clear_log()
 ```
 
 | Answer | Keys |
@@ -313,52 +335,23 @@ writes meanwhile lands before or after the clear and is never torn. A
 
 ### home.doctor
 
-Check the home, then each machine, PostgreSQL Store and bucket, shallowly.
-
 ```text
-CLI     layerfs home doctor [--progress]
-Node    await layerfs.home.doctor({ on_progress })
-Python  layerfs.home.doctor(*, on_progress=None)
+layerfs home doctor [--full] [--progress] [--detail] [--fail-on STATUS]
+layerfs.home.doctor({ full: true, detail: true, signal })
 ```
 
-| Argument | Kind | Rule |
-| --- | --- | --- |
-| `on_progress` option | function |  |
+Check the home and its machines, Stores and buckets.
+The default checks one level of children. `--full` checks all descendants.
 
-| Answer | Keys |
-| --- | --- |
-| short | each when set: `ok`, `findings`, `not_checked` |
-| long | `ok, findings, not_checked, status, counts, observed_at, tree` |
-| `findings[]` short | `<thing>`, `check`, `severity`, `message`; when set: `fix`, `from` |
-| `findings[]` long | `<thing>, check, severity, message, fix, from, evidence` |
-| `not_checked[]` short | `<thing>`; when set: `check`, `blocked_by`, `reason` |
-| `not_checked[]` long | `<thing>, check, blocked_by, reason` |
-| call | sends progress; writes one call-log line; MCP `admin` |
+The short answer is `{"ok":true}` when every node is `ok` or `notice`.
+Otherwise it includes the paths to findings. The root is identified by
+`"id":"home"`. A detailed answer includes every walked node, a rollup where
+children were walked or a list could not be read, and the root's observation
+time and duration. Child lists appear when they contain entries. In the CLI,
+`--fail-on` chooses the finding status that exits 1. An SDK abort returns
+the partial report. See the [finding contract](../../control/doctor/findings.md).
 
-Checks the home itself, then gives each machine, PostgreSQL Store and bucket
-its own shallow check; a Store on a machine and a Sandbox are
-`machine doctor`'s. The home's checks, in order: `home.build`,
-`home.prerequisites`, `home.layout`, `home.records` (every record in the
-home: references between records, file modes, leases and half-finished
-operations; a finding names the thing it is about, at any depth),
-`home.bundle`, `home.host_daemon`, `home.artifacts`, `home.capacity`; a
-check that does not apply is left out. A stopped machine is not a problem:
-its record and state are checked, and the checks that need it running do not
-apply. No option changes what it checks and there is no timeout option: each
-thing has its own time budget, and a check still running when it ends is
-`not_checked` with `reason: timeout`. `--progress` sends one event per
-finished thing, `{phase, done, total, node}`, `phase` `self` then
-`machines`, `stores`, `buckets`. It changes nothing (no lock, no record, no
-lease removed, no machine started) and exits 0 once its report is made. The
-report shape is in [the doctors](../../control/doctor/README.md). There is
-no `layerfs doctor` command: it was removed with no alias.
-
-Run on macOS (`macos-host`) with a debug build:
-
-```console
-$ layerfs home doctor
-{"ok":true}
-```
+Source: [`home.doctor`](../../../../api/crates/layerfs-api/src/families/home/doctor.rs).
 
 ### home.move
 
@@ -367,7 +360,6 @@ Move this home into another folder on the same filesystem; client folders stay.
 ```text
 CLI     layerfs home move <to>
 Node    await layerfs.home.move(to)
-Python  layerfs.home.move(to)
 ```
 
 | Argument | Kind | Rule |
@@ -404,8 +396,8 @@ drive the same machines.
 | `<to>` relative, holding `..`, inside a moved entry, or its parent missing | `InvalidInput` | yes |
 | `<to>` not empty | `Exists` | yes |
 | `<to>` on another filesystem | `Unsupported` | yes |
-| an open host-machine Sandbox (its record has a runtime `id` or an `op`; the built-in host environment only while a daemon of it runs, since it is never removed) | `InUse`, fix `layerfs sandbox remove <name>` | yes |
-| a live Store lease, or the host worker running | `InUse` | yes |
+| an open host-machine Sandbox (its record has a runtime `id` or an `op`; the built-in host environment only while a daemon of it is not gone: a gone one holds nothing, a busy one holds, one-root §3.4a) | `InUse`, fix `layerfs sandbox remove <name>` for each other one, chained; never for the host environment, which is never removed: the message says what frees it ([`inventory.rs`](../../../../control/crates/layerfs-sandbox/src/status/inventory.rs) `freed_by`) | yes |
+| a live Store lease, the host worker running, or a backup restore downloading into the home (the lock of its folder under `store/` is held) | `InUse` | yes |
 | a rename fails | `Failed`; the entries already moved are put back | the move is undone |
 | a path cannot be rewritten | `Failed`, naming the new home | the home has moved |
 

@@ -2,7 +2,7 @@
 
 > **Status:** Current architecture guide for LayerFS 2.0.0; maintained with the source.
 
-Every call a program can make: **85 calls in 10 families**, the same names and arguments in JavaScript, Python, the MCP server and the `layerfs` command, one page per family.
+Every call a program can make: **92 calls in 10 families**, the same names and arguments in JavaScript, the MCP server and the `layerfs` command, one page per family.
 
 | | |
 | --- | --- |
@@ -45,7 +45,7 @@ against the built table.
  +---------------------------+          +-------------------------------+
  backup: buckets <-> sqlite Store files      home: the home's state, call
                                                    log, doctor
- each of home, project, sandbox, machine, store, backup has its doctor
+ each of home, project, sandbox, workspace, machine, store, backup has its doctor
 ```
 
 ## What it does
@@ -53,15 +53,15 @@ against the built table.
 | Family | Calls, in help order | Runs by default | Source |
 | --- | --- | --- | --- |
 | [`home`](home.md) (6) | [`init`](home.md#homeinit), [`get`](home.md#homeget), [`log`](home.md#homelog), [`clear_log`](home.md#homeclear_log), [`doctor`](home.md#homedoctor), [`move`](home.md#homemove) | the caller's process; `get` reads files only and never opens the home; `doctor` asks running machines' workers; `move` renames the home's own entries into another folder | [`home/`](../../../../api/crates/layerfs-api/src/families/home) |
-| [`project`](project.md) (8) | [`init`](project.md#projectinit), [`list`](project.md#projectlist), [`get`](project.md#projectget), [`stats`](project.md#projectstats), [`export`](project.md#projectexport), [`delete`](project.md#projectdelete), [`hide_path`](project.md#projecthide_path), [`doctor`](project.md#projectdoctor) | `list`, `get`: home records, then each ready Store's own list; the rest where the Store's calls run | [`project/`](../../../../api/crates/layerfs-api/src/families/project) |
+| [`project`](project.md) (9) | [`init`](project.md#projectinit), [`list`](project.md#projectlist), [`get`](project.md#projectget), [`stats`](project.md#projectstats), [`doctor`](project.md#projectdoctor), [`verify`](project.md#projectverify), [`export`](project.md#projectexport), [`delete`](project.md#projectdelete), [`hide_path`](project.md#projecthide_path) | `list`, `get`: home records, then each ready Store's own list; the rest where the Store's calls run | [`project/`](../../../../api/crates/layerfs-api/src/families/project) |
 | [`branch`](branch.md) (6) | [`list`](branch.md#branchlist), [`get`](branch.md#branchget), [`fork`](branch.md#branchfork), [`merge`](branch.md#branchmerge), [`publish`](branch.md#branchpublish), [`remove`](branch.md#branchremove) | where the Store's calls run | [`branch/`](../../../../api/crates/layerfs-api/src/families/branch) |
 | [`commit`](commit.md) (3) | [`list`](commit.md#commitlist), [`get`](commit.md#commitget), [`diff`](commit.md#commitdiff) | where the Store's calls run | [`commit/`](../../../../api/crates/layerfs-api/src/families/commit) |
 | [`file`](file.md) (14) | [`read`](file.md#fileread), [`stat`](file.md#filestat), [`list`](file.md#filelist), [`glob`](file.md#fileglob), [`grep`](file.md#filegrep), [`history`](file.md#filehistory), [`blame`](file.md#fileblame), [`write`](file.md#filewrite), [`edit`](file.md#fileedit), [`rm`](file.md#filerm), [`mkdir`](file.md#filemkdir), [`mv`](file.md#filemv), [`cp`](file.md#filecp), [`apply`](file.md#fileapply) | where the Store's calls run | [`file/`](../../../../api/crates/layerfs-api/src/families/file) |
-| [`sandbox`](sandbox.md) (7) | [`create`](sandbox.md#sandboxcreate), [`list`](sandbox.md#sandboxlist), [`get`](sandbox.md#sandboxget), [`remove`](sandbox.md#sandboxremove), [`files`](sandbox.md#sandboxfiles), [`log`](sandbox.md#sandboxlog), [`doctor`](sandbox.md#sandboxdoctor) | records here; start and stop on the Sandbox's machine; `files`, `log`: where the Sandbox's run folder is | [`sandbox/`](../../../../api/crates/layerfs-api/src/families/sandbox) |
-| [`workspace`](workspace.md) (8) | [`list`](workspace.md#workspacelist), [`mount`](workspace.md#workspacemount), [`exec`](workspace.md#workspaceexec), [`cancel`](workspace.md#workspacecancel), [`commit`](workspace.md#workspacecommit), [`unmount`](workspace.md#workspaceunmount), [`status`](workspace.md#workspacestatus), [`changes`](workspace.md#workspacechanges) | the Sandbox's daemon; `exec` and `cancel` in the Sandbox's runtime; `list` from Workspace records | [`workspace/`](../../../../api/crates/layerfs-api/src/families/workspace) |
-| [`machine`](machine.md) (14) | [`list`](machine.md#machinelist), [`get`](machine.md#machineget), [`images`](machine.md#machineimages), [`load_image`](machine.md#machineload_image), [`prune`](machine.md#machineprune), [`stats`](machine.md#machinestats), [`files`](machine.md#machinefiles), [`log`](machine.md#machinelog), [`start`](machine.md#machinestart), [`stop`](machine.md#machinestop), [`create`](machine.md#machinecreate), [`remove`](machine.md#machineremove), [`update`](machine.md#machineupdate), [`doctor`](machine.md#machinedoctor) | the caller's process, through the platform adapter; `stats`, `files`, `log`: where the machine's data is | [`machine/`](../../../../api/crates/layerfs-api/src/families/machine) |
-| [`store`](store.md) (13) | [`list`](store.md#storelist), [`get`](store.md#storeget), [`create`](store.md#storecreate), [`connect`](store.md#storeconnect), [`disconnect`](store.md#storedisconnect), [`attach`](store.md#storeattach), [`detach`](store.md#storedetach), [`move`](store.md#storemove), [`remove`](store.md#storeremove), [`repair_mount_holders`](store.md#storerepair_mount_holders), [`compact`](store.md#storecompact), [`upgrade`](store.md#storeupgrade), [`doctor`](store.md#storedoctor) | the caller's process; sqlite file steps in the Store machine's worker | [`store/`](../../../../api/crates/layerfs-api/src/families/store) |
-| [`backup`](backup.md) (6) | [`connect`](backup.md#backupconnect), [`disconnect`](backup.md#backupdisconnect), [`list`](backup.md#backuplist), [`create`](backup.md#backupcreate), [`restore`](backup.md#backuprestore), [`doctor`](backup.md#backupdoctor) | the caller's process; `create` stages on the Store's machine | [`backup/`](../../../../api/crates/layerfs-api/src/families/backup) |
+| [`sandbox`](sandbox.md) (8) | [`create`](sandbox.md#sandboxcreate), [`list`](sandbox.md#sandboxlist), [`get`](sandbox.md#sandboxget), [`remove`](sandbox.md#sandboxremove), [`files`](sandbox.md#sandboxfiles), [`log`](sandbox.md#sandboxlog), [`tree`](sandbox.md#sandboxtree), [`doctor`](sandbox.md#sandboxdoctor) | records here; start and stop on the Sandbox's machine; `files`, `log`: where the Sandbox's run folder is | [`sandbox/`](../../../../api/crates/layerfs-api/src/families/sandbox) |
+| [`workspace`](workspace.md) (9) | [`list`](workspace.md#workspacelist), [`mount`](workspace.md#workspacemount), [`exec`](workspace.md#workspaceexec), [`cancel`](workspace.md#workspacecancel), [`commit`](workspace.md#workspacecommit), [`unmount`](workspace.md#workspaceunmount), [`status`](workspace.md#workspacestatus), [`changes`](workspace.md#workspacechanges), [`doctor`](workspace.md#workspacedoctor) | the Sandbox's daemon; `exec` and `cancel` in the Sandbox's runtime; `list` from Workspace records | [`workspace/`](../../../../api/crates/layerfs-api/src/families/workspace) |
+| [`machine`](machine.md) (15) | [`list`](machine.md#machinelist), [`get`](machine.md#machineget), [`images`](machine.md#machineimages), [`load_image`](machine.md#machineload_image), [`prune`](machine.md#machineprune), [`stats`](machine.md#machinestats), [`files`](machine.md#machinefiles), [`log`](machine.md#machinelog), [`start`](machine.md#machinestart), [`stop`](machine.md#machinestop), [`create`](machine.md#machinecreate), [`remove`](machine.md#machineremove), [`update`](machine.md#machineupdate), [`tree`](machine.md#machinetree), [`doctor`](machine.md#machinedoctor) | the caller's process, through the platform adapter; `stats`, `files`, `log`: where the machine's data is | [`machine/`](../../../../api/crates/layerfs-api/src/families/machine) |
+| [`store`](store.md) (15) | [`list`](store.md#storelist), [`get`](store.md#storeget), [`create`](store.md#storecreate), [`connect`](store.md#storeconnect), [`disconnect`](store.md#storedisconnect), [`attach`](store.md#storeattach), [`detach`](store.md#storedetach), [`move`](store.md#storemove), [`remove`](store.md#storeremove), [`compact`](store.md#storecompact), [`upgrade`](store.md#storeupgrade), [`repair_mount_holders`](store.md#storerepair_mount_holders), [`tree`](store.md#storetree), [`doctor`](store.md#storedoctor), [`verify`](store.md#storeverify) | the caller's process; sqlite file steps in the Store machine's worker | [`store/`](../../../../api/crates/layerfs-api/src/families/store) |
+| [`backup`](backup.md) (7) | [`connect`](backup.md#backupconnect), [`disconnect`](backup.md#backupdisconnect), [`list`](backup.md#backuplist), [`create`](backup.md#backupcreate), [`restore`](backup.md#backuprestore), [`doctor`](backup.md#backupdoctor), [`test_write`](backup.md#backuptest_write) | the caller's process; `create` stages on the Store's machine | [`backup/`](../../../../api/crates/layerfs-api/src/families/backup) |
 
 "Where the Store's calls run" is the caller's process for a PostgreSQL Store
 and for a sqlite Store on a locally executing machine (the host machine, except on
@@ -72,12 +72,11 @@ paging, progress, refusals) are stated once in the
 [API layer page](../README.md#calling-conventions) and in
 [Calls](../calls/README.md).
 
-Each family page gives, per call: the shell line, the Node and Python
-calls, the positionals and options as built (kind, default, required), the
+Each family page gives, per call: the shell line, the Node
+call, the positionals and options as built (kind, default, required), the
 short and long keys of the answer, its `--with` sections, paging and
 progress, the refusals the call names with their `fix`, and its MCP profile
-(`work` for the table's `agent` profile, `admin` for `full`). Python spells
-`with` as `with_` and `from` as `from_`.
+(`work` for the table's `agent` profile, `admin` for `full`).
 
 | To get | You first need | Made by |
 | --- | --- | --- |
@@ -106,7 +105,7 @@ The 1.x names below are gone in 2.0; nothing answers to them.
 | `machine.load`, `machine.status`, `machine.space`, `machine.platforms` | `machine.load_image`, `machine.get --with live`, `machine.stats --with space`, `home.get --with platforms` |
 | `store.status`, `store.stats`, `store.push`, `store.pull` | `store.get --with live`, `store.get --with stats`, `store.move` |
 | the `logs` family (`logs.*`, among them `logs.machine` and `logs.sandbox`) | `home.log`, `home.clear_log`, `machine.log`, `sandbox.log` |
-| `doctor.fix` and the shell's `layerfs doctor` | the six family doctors; leftovers are removed by LayerFS itself (v20) |
+| `doctor.fix` and the shell's `layerfs doctor` | the seven family doctors; leftovers are removed by LayerFS itself (v20) |
 | `home.leftovers`, `home.prune` (v20) | none: LayerFS removes what interrupted operations left ([Checks: leftovers](../../control/doctor/checks.md#leftovers)) |
 | paging by `page`, `page_size`, `page_pos`, `has_more`, `next_page_pos`, `continuation` | `--limit N --cursor C` in, `{items, next_cursor}` out |
 

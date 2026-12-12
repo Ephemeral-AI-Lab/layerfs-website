@@ -1,7 +1,7 @@
 // Vendor LayerFS SDK reference markdown files from a pinned git ref (never the upstream
 // working tree) into data/sdk/<version>/ alongside a source.json provenance record.
 //
-//   node scripts/vendor-sdk.mjs [--repo /data/src/layerfs] [--ref v2.0.0-rc.2] [--out data/sdk/2.0.0]
+//   node scripts/vendor-sdk.mjs [--repo /data/src/layerfs] [--ref v2.0.0] [--out data/sdk/2.0.0]
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -14,7 +14,7 @@ const GITHUB_REPO = 'https://github.com/Ephemeral-AI-Lab/layerfs';
 function parseArgs(argv) {
   const opts = {
     repo: '/data/src/layerfs',
-    ref: 'v2.0.0-rc.2',
+    ref: 'v2.0.0',
     out: join(ROOT, 'data/sdk/2.0.0'),
   };
   for (let i = 0; i < argv.length; i += 1) {
